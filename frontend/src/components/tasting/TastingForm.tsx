@@ -56,7 +56,7 @@ function ScalePicker({
               className="min-h-10 rounded-xl text-sm font-telemetry font-medium border cursor-pointer"
               style={{
                 backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                color: active ? "#FFFFFF" : "var(--text-primary)",
+                color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                 borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
               }}
             >

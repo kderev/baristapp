@@ -227,7 +227,7 @@ export function EquipmentPage() {
               className="px-3.5 py-2 rounded-lg cursor-pointer"
               style={
                 tab === key
-                  ? { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" }
+                  ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
                   : { color: "var(--text-secondary)" }
               }
             >

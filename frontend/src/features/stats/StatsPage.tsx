@@ -75,10 +75,10 @@ export function StatsPage() {
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className="px-3 py-1.5 rounded-lg cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full cursor-pointer"
               style={
                 tab === key
-                  ? { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" }
+                  ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
                   : { color: "var(--text-secondary)" }
               }
             >
@@ -91,14 +91,14 @@ export function StatsPage() {
       {tab === "overview" && (
         <>
           <div className="flex flex-wrap gap-2.5">
-            <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="w-40">
+            <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="sm:max-w-48">
               <option value="all">{isFr ? "Toute la période" : "All time"}</option>
               <option value="7d">{isFr ? "7 derniers jours" : "Last 7 days"}</option>
               <option value="30d">{isFr ? "30 derniers jours" : "Last 30 days"}</option>
               <option value="90d">{isFr ? "90 derniers jours" : "Last 90 days"}</option>
               <option value="365d">{isFr ? "12 derniers mois" : "Last 12 months"}</option>
             </Select>
-            <Select value={method} onChange={(e) => setMethod(e.target.value)} className="w-40">
+            <Select value={method} onChange={(e) => setMethod(e.target.value)} className="sm:max-w-48">
               <option value="">{t("app.all")}</option>
               <option value="espresso">Espresso</option>
               <option value="v60">V60</option>
@@ -121,19 +121,19 @@ export function StatsPage() {
             />
           ) : (
             <div className="flex flex-col gap-5">
-              {/* KPI Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Card className="p-4">
-                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+              {/* Unified Horizontal KPI Ledger Ribbon */}
+              <div className="surface-card rounded-2xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x overflow-hidden">
+                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Extractions" : "Extractions"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">{o.total_extractions}</div>
                   <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                     {o.total_grams_brewed} g
                   </div>
-                </Card>
-                <Card className="p-4">
-                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                </div>
+                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Note moyenne" : "Avg rating"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
@@ -144,9 +144,9 @@ export function StatsPage() {
                       σ = {o.rating_consistency_stddev}
                     </div>
                   )}
-                </Card>
-                <Card className="p-4">
-                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                </div>
+                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Coût moyen / tasse" : "Avg cost / cup"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
@@ -155,9 +155,9 @@ export function StatsPage() {
                   <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Mois" : "Month"}: {o.monthly_spend} €
                   </div>
-                </Card>
-                <Card className="p-4">
-                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                </div>
+                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Ratio / Durée moy." : "Avg Ratio / Time"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
@@ -166,23 +166,23 @@ export function StatsPage() {
                   <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                     {o.avg_duration_s != null ? `${o.avg_duration_s} s` : "—"}
                   </div>
-                </Card>
+                </div>
               </div>
 
               {/* Monthly Volume Chart */}
               {Array.isArray(o.monthly_series) && o.monthly_series.length > 0 && (
                 <Card>
-                  <h2 className="font-editorial text-lg font-semibold mb-4">
+                  <h2 className="font-editorial text-xl font-medium mb-4">
                     {isFr ? "Consommation mensuelle (extractions)" : "Monthly brews"}
                   </h2>
                   <div className="h-56 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={o.monthly_series}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
                         <Tooltip />
-                        <Bar dataKey="extractions" fill="var(--accent-primary)" radius={[8, 8, 0, 0]} />
+                        <Bar dataKey="extractions" fill="var(--accent-warm)" radius={[8, 8, 0, 0]} maxBarSize={64} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

@@ -2,11 +2,12 @@ import React, { useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/app/AuthProvider";
 import { useI18n } from "@/i18n";
-import { Button, Card, Field, Input } from "@/components/ui/Primitives";
+import { Button, Field, Input } from "@/components/ui/Primitives";
 
 export function AuthPage() {
   const { status, applySession } = useAuth();
   const { locale, setLocale, t } = useI18n();
+  const isFr = locale !== "en";
 
   const isBootstrap = status !== null && !status.initialized;
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -55,157 +56,216 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-center p-4 safe-top safe-bottom">
-      <div className="w-full max-w-md flex flex-col gap-6 animate-enter">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src="/icons/icon.svg" alt="BaristApp" className="w-11 h-11 rounded-2xl shadow-sm" />
+    <div className="min-h-dvh flex items-center justify-center p-4 sm:p-8 safe-top safe-bottom">
+      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-[1.08fr_1fr] gap-6 lg:gap-8 items-stretch animate-enter">
+        {/* Editorial Brand Showcase Panel (Desktop) */}
+        <aside className="hidden lg:flex surface-hero rounded-3xl p-10 flex-col justify-between relative overflow-hidden">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 360 360"
+            className="pointer-events-none absolute -right-16 -bottom-16 w-80 h-80 opacity-[0.09]"
+          >
+            <circle cx="180" cy="180" r="150" fill="none" stroke="#DF9E64" strokeWidth="1.5" />
+            <circle cx="180" cy="180" r="112" fill="none" stroke="#DF9E64" strokeWidth="1" strokeDasharray="5 7" />
+            <circle cx="180" cy="180" r="74" fill="none" stroke="#DF9E64" strokeWidth="1" />
+          </svg>
+
+          <div className="flex items-center gap-3.5 relative">
+            <img src="/icons/icon.svg" alt="BaristApp" className="w-11 h-11 rounded-2xl shadow-md" />
             <div>
-              <div className="font-editorial text-2xl font-semibold leading-none">BaristApp</div>
-              <div className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+              <div className="font-editorial text-2xl font-semibold leading-none tracking-[-0.03em]">
+                BaristApp
+              </div>
+              <div className="text-xs mt-1 font-editorial italic text-[#FAF5EE]/65">
                 {t("app.slogan")}
               </div>
             </div>
           </div>
 
-          <div
-            className="inline-flex rounded-xl p-1 border text-xs font-semibold"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            {(["fr", "en"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setLocale(code)}
-                className="px-2.5 py-1 rounded-lg uppercase cursor-pointer"
-                style={
-                  locale === code
-                    ? { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" }
-                    : { color: "var(--text-secondary)" }
-                }
-              >
-                {code}
-              </button>
-            ))}
+          <div className="my-12 relative">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DF9E64]">
+              {isFr ? "Carnet de spécialité" : "Specialty Coffee Atelier"}
+            </p>
+            <h2 className="font-editorial text-4xl font-medium mt-3 leading-[1.1] tracking-[-0.03em]">
+              {isFr
+                ? "Chaque tasse raconte un réglage précis."
+                : "Every cup tells a story of precision."}
+            </h2>
+            <p className="text-sm mt-4 leading-relaxed text-[#FAF5EE]/70 max-w-sm">
+              {isFr
+                ? "Journal d'extraction, chronomètre de précision, dial-in guidé et bibliothèque de lots — auto-hébergé, privé et pensé pour votre rituel quotidien."
+                : "Extraction journal, precision stopwatch, guided dial-in and coffee cellar — self-hosted, private, and crafted for your daily brew."}
+            </p>
           </div>
-        </div>
 
-        <Card className="p-6 sm:p-7">
-          <h1 className="font-editorial text-2xl font-semibold">
-            {activeMode === "bootstrap"
-              ? t("auth.setupTitle")
-              : activeMode === "register"
-                ? t("auth.registerTitle")
-                : t("auth.loginTitle")}
-          </h1>
-          <p className="text-sm mt-1.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            {activeMode === "bootstrap"
-              ? t("auth.setupSubtitle")
-              : activeMode === "register"
-                ? t("auth.registerSubtitle")
-                : t("auth.loginSubtitle")}
-          </p>
+          <div className="grid grid-cols-3 gap-4 pt-6 border-t border-white/10 text-xs relative">
+            <div>
+              <div className="font-telemetry text-sm font-semibold text-[#DF9E64]">100%</div>
+              <div className="text-[#FAF5EE]/60 mt-0.5">{isFr ? "Auto-hébergé" : "Self-hosted"}</div>
+            </div>
+            <div>
+              <div className="font-telemetry text-sm font-semibold text-[#DF9E64]">PWA</div>
+              <div className="text-[#FAF5EE]/60 mt-0.5">{isFr ? "Hors-ligne iOS" : "Offline-ready"}</div>
+            </div>
+            <div>
+              <div className="font-telemetry text-sm font-semibold text-[#DF9E64]">0 €</div>
+              <div className="text-[#FAF5EE]/60 mt-0.5">{isFr ? "Sans clé API" : "No API needed"}</div>
+            </div>
+          </div>
+        </aside>
 
-          <form
-            key={activeMode}
-            method="post"
-            autoComplete="on"
-            onSubmit={handleSubmit}
-            className="mt-6 flex flex-col gap-4"
-          >
-            {(activeMode === "bootstrap" || activeMode === "register") && (
-              <Field label={t("auth.displayName")} hint={t("app.optional")} htmlFor="auth-name">
+        {/* Auth Form Panel */}
+        <div className="w-full max-w-md mx-auto lg:max-w-none flex flex-col justify-center gap-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3 lg:hidden">
+              <img src="/icons/icon.svg" alt="BaristApp" className="w-10 h-10 rounded-xl shadow-xs" />
+              <div>
+                <div className="font-editorial text-2xl font-semibold leading-none">BaristApp</div>
+                <div className="text-xs italic font-editorial mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  {t("app.slogan")}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="inline-flex rounded-full p-1 border text-xs font-semibold ml-auto"
+              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+            >
+              {(["fr", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLocale(code)}
+                  className="px-3 py-1 rounded-full uppercase cursor-pointer"
+                  style={
+                    locale === code
+                      ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
+                      : { color: "var(--text-secondary)" }
+                  }
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="surface-card rounded-3xl p-6 sm:p-8">
+            <h1 className="font-editorial text-3xl font-medium tracking-[-0.025em]">
+              {activeMode === "bootstrap"
+                ? t("auth.setupTitle")
+                : activeMode === "register"
+                  ? t("auth.registerTitle")
+                  : t("auth.loginTitle")}
+            </h1>
+            <p className="text-sm mt-2 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {activeMode === "bootstrap"
+                ? t("auth.setupSubtitle")
+                : activeMode === "register"
+                  ? t("auth.registerSubtitle")
+                  : t("auth.loginSubtitle")}
+            </p>
+
+            <form
+              key={activeMode}
+              method="post"
+              autoComplete="on"
+              onSubmit={handleSubmit}
+              className="mt-7 flex flex-col gap-4"
+            >
+              {(activeMode === "bootstrap" || activeMode === "register") && (
+                <Field label={t("auth.displayName")} hint={t("app.optional")} htmlFor="auth-name">
+                  <Input
+                    id="auth-name"
+                    name="display_name"
+                    type="text"
+                    autoComplete="name"
+                    className="text-base sm:text-sm"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={t("onboarding.namePlaceholder")}
+                  />
+                </Field>
+              )}
+
+              <Field label={t("auth.email")} htmlFor="auth-email">
                 <Input
-                  id="auth-name"
-                  name="display_name"
-                  type="text"
-                  autoComplete="name"
+                  id="auth-email"
+                  name="username"
+                  type="email"
+                  inputMode="email"
+                  required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   className="text-base sm:text-sm"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={t("onboarding.namePlaceholder")}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="vous@exemple.com"
                 />
               </Field>
-            )}
 
-            <Field label={t("auth.email")} htmlFor="auth-email">
-              <Input
-                id="auth-email"
-                name="username"
-                type="email"
-                inputMode="email"
-                required
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                className="text-base sm:text-sm"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="vous@exemple.com"
-              />
-            </Field>
-
-            <Field
-              label={t("auth.password")}
-              hint={activeMode !== "login" ? t("auth.passwordHint") : undefined}
-              htmlFor="auth-password"
-            >
-              <Input
-                id="auth-password"
-                name="password"
-                type="password"
-                required
-                minLength={activeMode === "login" ? 1 : 10}
-                autoComplete={activeMode === "login" ? "current-password" : "new-password"}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                className="text-base sm:text-sm"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-
-            {error && (
-              <div
-                role="alert"
-                className="rounded-xl px-3.5 py-2.5 text-sm border"
-                style={{
-                  backgroundColor: "var(--danger-soft)",
-                  borderColor: "var(--danger)",
-                  color: "var(--danger)",
-                }}
+              <Field
+                label={t("auth.password")}
+                hint={activeMode !== "login" ? t("auth.passwordHint") : undefined}
+                htmlFor="auth-password"
               >
-                {error}
+                <Input
+                  id="auth-password"
+                  name="password"
+                  type="password"
+                  required
+                  minLength={activeMode === "login" ? 1 : 10}
+                  autoComplete={activeMode === "login" ? "current-password" : "new-password"}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="text-base sm:text-sm"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </Field>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl px-3.5 py-2.5 text-sm border"
+                  style={{
+                    backgroundColor: "var(--danger-soft)",
+                    borderColor: "var(--danger)",
+                    color: "var(--danger)",
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <Button type="submit" size="lg" disabled={submitting} className="w-full mt-2">
+                {submitting
+                  ? t("app.loading")
+                  : activeMode === "login"
+                    ? t("auth.signIn")
+                    : t("auth.createAccount")}
+              </Button>
+            </form>
+
+            {!isBootstrap && status?.allow_registration && (
+              <div className="mt-6 pt-5 border-t text-center" style={{ borderColor: "var(--border-subtle)" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setMode(mode === "login" ? "register" : "login");
+                  }}
+                  className="text-sm font-medium cursor-pointer underline underline-offset-4"
+                  style={{ color: "var(--accent-warm)" }}
+                >
+                  {mode === "login" ? t("auth.switchToRegister") : t("auth.switchToLogin")}
+                </button>
               </div>
             )}
-
-            <Button type="submit" size="lg" disabled={submitting} className="w-full mt-1">
-              {submitting
-                ? t("app.loading")
-                : activeMode === "login"
-                  ? t("auth.signIn")
-                  : t("auth.createAccount")}
-            </Button>
-          </form>
-
-          {!isBootstrap && status?.allow_registration && (
-            <div className="mt-5 pt-4 border-t text-center" style={{ borderColor: "var(--border-subtle)" }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setMode(mode === "login" ? "register" : "login");
-                }}
-                className="text-sm font-medium cursor-pointer underline underline-offset-4"
-                style={{ color: "var(--accent-primary)" }}
-              >
-                {mode === "login" ? t("auth.switchToRegister") : t("auth.switchToLogin")}
-              </button>
-            </div>
-          )}
-        </Card>
+          </div>
+        </div>
       </div>
     </div>
   );

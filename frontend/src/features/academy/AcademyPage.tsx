@@ -75,7 +75,7 @@ export function AcademyPage() {
             className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
             style={{
               backgroundColor: trackFilter === val ? "var(--accent-primary)" : "var(--bg-surface)",
-              color: trackFilter === val ? "#FFFFFF" : "var(--text-secondary)",
+              color: trackFilter === val ? "var(--accent-primary-fg)" : "var(--text-secondary)",
               borderColor: trackFilter === val ? "var(--accent-primary)" : "var(--border-subtle)",
             }}
           >

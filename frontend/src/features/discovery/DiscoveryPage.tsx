@@ -51,7 +51,7 @@ export function DiscoveryPage() {
             className="px-3 py-1.5 rounded-lg cursor-pointer"
             style={
               mode === "match"
-                ? { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" }
+                ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
                 : { color: "var(--text-secondary)" }
             }
           >

@@ -18,7 +18,6 @@ import {
 } from "@/lib/calculations";
 import type { TimerConvention } from "@/lib/types";
 import { useI18n } from "@/i18n";
-import { Button, Select } from "@/components/ui/Primitives";
 
 function playChime(frequency = 660, durationMs = 90) {
   try {
@@ -99,7 +98,6 @@ export function ExtractionTimer({
     }
   }, []);
 
-  // Recalculate elapsed time from timestamps on animation frame AND on visibilitychange (iOS background safe!)
   useEffect(() => {
     if (!isRunning) {
       setDisplayMs(timerState.accumulatedMs);
@@ -175,37 +173,36 @@ export function ExtractionTimer({
 
   const secondsValue = elapsedMsToSeconds(displayMs);
 
-  const timerBody = (
+  return (
     <div
       className={
         fullscreen
-          ? "fixed inset-0 z-50 flex flex-col justify-between p-6 safe-top safe-bottom"
-          : "surface-card rounded-2xl p-5"
+          ? "fixed inset-0 z-50 flex flex-col justify-between p-6 safe-top safe-bottom surface-instrument"
+          : "surface-instrument rounded-3xl p-5 sm:p-6"
       }
-      style={fullscreen ? { backgroundColor: "var(--bg-canvas)" } : undefined}
     >
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>
-            {t("timer.title")}
-          </h2>
-          {wakeLockActive && (
-            <span className="text-[11px]" style={{ color: "var(--accent-primary)" }}>
-              {t("timer.wakeLockActive")}
-            </span>
-          )}
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`w-2 h-2 rounded-full ${isRunning ? "animate-pulse-soft" : ""}`}
+            style={{ backgroundColor: isRunning ? "#DF9E64" : "rgba(247, 242, 234, 0.25)" }}
+          />
+          <div>
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FAF5EE]/75">
+              {t("timer.title")}
+            </h2>
+            {wakeLockActive && (
+              <span className="text-[10px] text-[#DF9E64]">{t("timer.wakeLockActive")}</span>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSoundEnabled((v) => !v)}
             aria-label={soundEnabled ? t("timer.soundOn") : t("timer.soundOff")}
-            className="min-h-10 min-w-10 grid place-items-center rounded-xl border"
-            style={{
-              backgroundColor: "var(--bg-subtle)",
-              borderColor: "var(--border-subtle)",
-              color: soundEnabled ? "var(--accent-primary)" : "var(--text-muted)",
-            }}
+            className="min-h-9 min-w-9 grid place-items-center rounded-full border border-white/12 bg-white/5 hover:bg-white/12 cursor-pointer"
+            style={{ color: soundEnabled ? "#DF9E64" : "rgba(247, 242, 234, 0.55)" }}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
@@ -213,81 +210,98 @@ export function ExtractionTimer({
             type="button"
             onClick={() => setFullscreen((v) => !v)}
             aria-label={fullscreen ? t("timer.exitFullscreen") : t("timer.fullscreen")}
-            className="min-h-10 min-w-10 grid place-items-center rounded-xl border"
-            style={{
-              backgroundColor: "var(--bg-subtle)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-secondary)",
-            }}
+            className="min-h-9 min-w-9 grid place-items-center rounded-full border border-white/12 bg-white/5 hover:bg-white/12 text-[#FAF5EE]/75 cursor-pointer"
           >
             {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Main tabular-nums readout */}
-      <div className={`text-center ${fullscreen ? "my-auto py-8" : "py-5"}`}>
+      {/* Precision Instrument Digital Readout */}
+      <div className={`text-center ${fullscreen ? "my-auto py-8" : "py-6"}`}>
         <div
           data-testid="timer-display"
-          className={`font-telemetry font-semibold tracking-tight select-none ${
-            fullscreen ? "text-7xl sm:text-8xl" : "text-5xl sm:text-6xl"
+          className={`font-telemetry font-medium tracking-[-0.04em] select-none leading-none ${
+            fullscreen ? "text-7xl sm:text-9xl" : "text-6xl sm:text-7xl"
           }`}
-          style={{ color: isRunning ? "var(--accent-warm)" : "var(--text-primary)" }}
+          style={{ color: isRunning ? "#E8AE78" : "#FAF5EE" }}
         >
           {formatTimerSeconds(displayMs)}
-          <span className="text-xl font-normal ml-1" style={{ color: "var(--text-muted)" }}>
-            s
-          </span>
+          <span className="text-xl sm:text-2xl font-normal ml-1.5 text-[#FAF5EE]/45">s</span>
         </div>
 
-        <div className="mt-4 max-w-xs mx-auto">
-          <Select
+        <div className="mt-5 max-w-xs mx-auto">
+          <select
             aria-label={t("extractions.fields.timerConvention")}
             value={convention}
             onChange={(e) => onConventionChange(e.target.value as TimerConvention)}
+            className="w-full min-h-9 rounded-full px-4 py-1.5 text-xs text-center border border-white/12 bg-white/[0.06] text-[#FAF5EE]/85 focus:outline-none focus:border-[#DF9E64]"
           >
-            <option value="pump_start">{t("timer.conventions.pump_start")}</option>
-            <option value="first_drop">{t("timer.conventions.first_drop")}</option>
-            <option value="preinfusion_end">{t("timer.conventions.preinfusion_end")}</option>
-            <option value="custom">{t("timer.conventions.custom")}</option>
-          </Select>
+            <option value="pump_start" className="bg-[#1c1511] text-[#faf5ee]">
+              {t("timer.conventions.pump_start")}
+            </option>
+            <option value="first_drop" className="bg-[#1c1511] text-[#faf5ee]">
+              {t("timer.conventions.first_drop")}
+            </option>
+            <option value="preinfusion_end" className="bg-[#1c1511] text-[#faf5ee]">
+              {t("timer.conventions.preinfusion_end")}
+            </option>
+            <option value="custom" className="bg-[#1c1511] text-[#faf5ee]">
+              {t("timer.conventions.custom")}
+            </option>
+          </select>
         </div>
       </div>
 
-      {/* Controls */}
+      {/* Tactile Instrument Controls */}
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         {!isRunning ? (
-          <Button
-            size="lg"
-            variant="warm"
+          <button
+            type="button"
             onClick={handleStartOrResume}
-            className="flex-1 sm:flex-none min-w-36"
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-7 rounded-full text-sm font-semibold cursor-pointer active:scale-[0.97] hover:opacity-95 flex-1 sm:flex-none min-w-36"
+            style={{
+              backgroundColor: "#DF9E64",
+              color: "#16110D",
+              boxShadow: "0 8px 20px -6px rgba(223, 158, 100, 0.5)",
+            }}
           >
             <Play className="w-4 h-4 fill-current" />
             {displayMs > 0 ? t("timer.resume") : t("timer.start")}
-          </Button>
+          </button>
         ) : (
-          <Button size="lg" variant="secondary" onClick={handlePause} className="flex-1 sm:flex-none min-w-32">
+          <button
+            type="button"
+            onClick={handlePause}
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-6 rounded-full text-sm font-medium border border-white/15 bg-white/10 text-[#FAF5EE] cursor-pointer active:scale-[0.97] hover:bg-white/15 flex-1 sm:flex-none min-w-32"
+          >
             <Pause className="w-4 h-4" />
             {t("timer.pause")}
-          </Button>
+          </button>
         )}
 
         {(isRunning || displayMs > 0) && (
-          <Button size="lg" variant="primary" onClick={handleStopAndApply} className="flex-1 sm:flex-none min-w-36">
-            {isRunning ? <Square className="w-4 h-4 fill-current" /> : <Check className="w-4 h-4" />}
+          <button
+            type="button"
+            onClick={handleStopAndApply}
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-6 rounded-full text-sm font-semibold bg-[#FAF5EE] text-[#16110D] cursor-pointer active:scale-[0.97] hover:opacity-90 flex-1 sm:flex-none min-w-36"
+          >
+            {isRunning ? <Square className="w-3.5 h-3.5 fill-current" /> : <Check className="w-4 h-4" />}
             {isRunning ? t("timer.stop") : t("timer.applyToForm", { seconds: secondsValue })}
-          </Button>
+          </button>
         )}
 
         {displayMs > 0 && (
-          <Button size="lg" variant="ghost" onClick={handleReset} aria-label={t("timer.reset")}>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label={t("timer.reset")}
+            className="min-h-11 min-w-11 grid place-items-center rounded-full border border-white/12 bg-white/5 text-[#FAF5EE]/75 hover:bg-white/12 cursor-pointer"
+          >
             <RotateCcw className="w-4 h-4" />
-          </Button>
+          </button>
         )}
       </div>
     </div>
   );
-
-  return timerBody;
 }

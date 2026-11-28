@@ -242,7 +242,7 @@ export function SettingsPage() {
                   className="min-h-11 rounded-xl text-sm font-medium border cursor-pointer"
                   style={{
                     backgroundColor: locale === code ? "var(--accent-primary)" : "var(--bg-subtle)",
-                    color: locale === code ? "#FFFFFF" : "var(--text-primary)",
+                    color: locale === code ? "var(--accent-primary-fg)" : "var(--text-primary)",
                     borderColor: locale === code ? "var(--accent-primary)" : "var(--border-subtle)",
                   }}
                 >
@@ -262,7 +262,7 @@ export function SettingsPage() {
                   className="min-h-11 rounded-xl text-xs font-medium border cursor-pointer"
                   style={{
                     backgroundColor: theme === mode ? "var(--accent-primary)" : "var(--bg-subtle)",
-                    color: theme === mode ? "#FFFFFF" : "var(--text-primary)",
+                    color: theme === mode ? "var(--accent-primary-fg)" : "var(--text-primary)",
                     borderColor: theme === mode ? "var(--accent-primary)" : "var(--border-subtle)",
                   }}
                 >

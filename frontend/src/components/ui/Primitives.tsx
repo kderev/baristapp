@@ -16,32 +16,47 @@ export function Button({
 }: ButtonProps) {
   const sizeClass =
     size === "sm"
-      ? "min-h-9 px-3 text-xs rounded-lg"
+      ? "min-h-9 px-3.5 text-xs rounded-full"
       : size === "lg"
-        ? "min-h-12 px-5 text-base rounded-xl"
-        : "min-h-11 px-4 text-sm rounded-xl";
+        ? "min-h-12 px-6 text-sm rounded-full"
+        : "min-h-10 px-4.5 text-sm rounded-full";
 
   let variantStyle: React.CSSProperties = {};
   if (variant === "primary") {
-    variantStyle = { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" };
+    variantStyle = {
+      backgroundColor: "var(--accent-primary)",
+      color: "var(--accent-primary-fg)",
+      boxShadow: "0 1px 2px rgba(26, 19, 15, 0.14)",
+    };
   } else if (variant === "warm") {
-    variantStyle = { backgroundColor: "var(--accent-warm)", color: "#FFFFFF" };
+    variantStyle = {
+      backgroundColor: "var(--accent-warm)",
+      color: "#FFFFFF",
+      boxShadow: "0 2px 10px -2px rgba(181, 97, 44, 0.42)",
+    };
   } else if (variant === "secondary") {
     variantStyle = {
-      backgroundColor: "var(--bg-subtle)",
+      backgroundColor: "var(--bg-surface)",
       color: "var(--text-primary)",
-      border: "1px solid var(--border-subtle)",
+      border: "1px solid var(--border-strong)",
+      boxShadow: "0 1px 2px rgba(26, 19, 15, 0.04)",
     };
   } else if (variant === "danger") {
-    variantStyle = { backgroundColor: "var(--danger)", color: "#FFFFFF" };
+    variantStyle = {
+      backgroundColor: "var(--danger)",
+      color: "#FFFFFF",
+    };
   } else {
-    variantStyle = { backgroundColor: "transparent", color: "var(--text-secondary)" };
+    variantStyle = {
+      backgroundColor: "transparent",
+      color: "var(--text-secondary)",
+    };
   }
 
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] hover:brightness-95 ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-medium tracking-[-0.005em] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.97] hover:opacity-90 ${sizeClass} ${className}`}
       style={{ ...variantStyle, ...style }}
       {...props}
     />
@@ -59,11 +74,16 @@ export function Card({
   onClick?: () => void;
   style?: React.CSSProperties;
 }) {
+  const hasZeroPad = /\bp-0\b/.test(className);
   return (
     <div
       onClick={onClick}
       style={style}
-      className={`surface-card rounded-2xl p-5 ${onClick ? "cursor-pointer hover:border-[var(--border-strong)]" : ""} ${className}`}
+      className={`surface-card rounded-2xl ${hasZeroPad ? "" : "p-5 sm:p-6"} ${
+        onClick
+          ? "cursor-pointer hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)]"
+          : ""
+      } ${className}`}
     >
       {children}
     </div>
@@ -83,11 +103,11 @@ export function Badge({
     neutral: {
       backgroundColor: "var(--bg-subtle)",
       color: "var(--text-secondary)",
-      borderColor: "var(--border-subtle)",
+      borderColor: "transparent",
     },
     olive: {
-      backgroundColor: "var(--accent-primary-soft)",
-      color: "var(--accent-primary)",
+      backgroundColor: "var(--accent-sage-soft)",
+      color: "var(--accent-sage)",
       borderColor: "transparent",
     },
     warm: {
@@ -103,7 +123,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-[0.01em] ${className}`}
       style={styles[tone]}
     >
       {children}
@@ -124,13 +144,13 @@ export function Field({ label, hint, htmlFor, children }: FieldProps) {
       <div className="flex items-baseline justify-between gap-2">
         <label
           htmlFor={htmlFor}
-          className="text-xs font-semibold tracking-wide uppercase"
+          className="text-[11px] font-semibold tracking-[0.08em] uppercase"
           style={{ color: "var(--text-secondary)" }}
         >
           {label}
         </label>
         {hint && (
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
             {hint}
           </span>
         )}
@@ -141,12 +161,13 @@ export function Field({ label, hint, htmlFor, children }: FieldProps) {
 }
 
 const inputBaseClass =
-  "w-full min-h-11 rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/30";
+  "w-full min-h-11 rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20";
 
 const inputBaseStyle: React.CSSProperties = {
-  backgroundColor: "var(--bg-subtle)",
-  borderColor: "var(--border-subtle)",
+  backgroundColor: "var(--bg-surface)",
+  borderColor: "var(--border-strong)",
   color: "var(--text-primary)",
+  boxShadow: "inset 0 1px 2px rgba(26, 19, 15, 0.03)",
 };
 
 export function Input({ className = "", style, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
@@ -164,7 +185,7 @@ export function Textarea({
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={`w-full rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/30 ${className}`}
+      className={`w-full rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20 ${className}`}
       style={{ ...inputBaseStyle, ...style }}
       rows={3}
       {...props}
@@ -175,7 +196,7 @@ export function Textarea({
 export function Skeleton({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`animate-pulse rounded-xl ${className}`}
+      className={`animate-pulse rounded-2xl ${className}`}
       style={{ backgroundColor: "var(--bg-subtle)" }}
     />
   );
@@ -198,12 +219,12 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      style={{ backgroundColor: "rgba(20, 18, 16, 0.55)" }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-xs"
+      style={{ backgroundColor: "rgba(18, 13, 10, 0.56)" }}
       onClick={onClose}
     >
       <div
-        className="animate-enter w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl p-6 safe-bottom border"
+        className="animate-enter w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-6 sm:p-7 safe-bottom border"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border-subtle)",
@@ -211,16 +232,19 @@ export function Modal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 pb-4 mb-4 border-b" style={{ borderColor: "var(--border-subtle)" }}>
-          <h2 className="font-editorial text-xl font-semibold">{title}</h2>
+        <div
+          className="flex items-center justify-between gap-4 pb-4 mb-5 border-b"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <h2 className="font-editorial text-2xl font-medium">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="min-h-10 min-w-10 grid place-items-center rounded-xl hover:bg-[var(--bg-subtle)]"
+            className="min-h-9 min-w-9 grid place-items-center rounded-full hover:bg-[var(--bg-subtle)] cursor-pointer"
             style={{ color: "var(--text-secondary)" }}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
         {children}
@@ -241,18 +265,20 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <Card className="flex flex-col items-center text-center py-10 px-6 gap-3">
+    <div
+      className="surface-card rounded-3xl flex flex-col items-center text-center py-12 px-6 gap-3.5"
+    >
       <div
-        className="w-12 h-12 rounded-2xl grid place-items-center"
-        style={{ backgroundColor: "var(--bg-subtle)", color: "var(--accent-warm)" }}
+        className="w-12 h-12 rounded-full grid place-items-center"
+        style={{ backgroundColor: "var(--accent-warm-soft)", color: "var(--accent-warm)" }}
       >
         {icon}
       </div>
-      <h3 className="font-editorial text-xl font-semibold">{title}</h3>
+      <h3 className="font-editorial text-2xl font-medium">{title}</h3>
       <p className="text-sm max-w-md leading-relaxed" style={{ color: "var(--text-secondary)" }}>
         {description}
       </p>
-      {action && <div className="mt-2 flex flex-wrap items-center justify-center gap-2">{action}</div>}
-    </Card>
+      {action && <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">{action}</div>}
+    </div>
   );
 }

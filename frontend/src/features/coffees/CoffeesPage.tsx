@@ -244,10 +244,10 @@ export function CoffeesPage() {
                 key={st || "all"}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
                 style={{
                   backgroundColor: active ? "var(--accent-primary)" : "var(--bg-surface)",
-                  color: active ? "#FFFFFF" : "var(--text-secondary)",
+                  color: active ? "var(--accent-primary-fg)" : "var(--text-secondary)",
                   borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                 }}
               >
@@ -258,7 +258,7 @@ export function CoffeesPage() {
           <button
             type="button"
             onClick={() => setFavoriteOnly((v) => !v)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
             style={{
               backgroundColor: favoriteOnly ? "var(--accent-warm)" : "var(--bg-surface)",
               color: favoriteOnly ? "#FFFFFF" : "var(--text-secondary)",
@@ -293,12 +293,29 @@ export function CoffeesPage() {
         <div className={view === "grid" ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "flex flex-col gap-3"}>
           {coffees.map((coffee) => {
             const photoUrl = getUploadUrl(coffee.photo_id);
+            const roastColorMap: Record<string, string> = {
+              light: "#D5A158",
+              medium_light: "#C47D3E",
+              medium: "#98542C",
+              medium_dark: "#63361F",
+              dark: "#301B12",
+            };
+            const roastStripe = roastColorMap[coffee.roast_level ?? ""] ?? "#B5612C";
             return (
               <Card
                 key={coffee.id}
                 onClick={() => navigate(`/coffees/${coffee.id}`)}
-                className={view === "list" ? "p-4 flex items-center gap-4" : "p-0 overflow-hidden flex flex-col"}
+                className={
+                  view === "list"
+                    ? "p-4 flex items-center gap-4 relative overflow-hidden"
+                    : "p-0 overflow-hidden flex flex-col relative"
+                }
               >
+                {/* Artisanal roast-level signature bar */}
+                {view === "grid" && (
+                  <div className="h-1 w-full shrink-0" style={{ backgroundColor: roastStripe }} />
+                )}
+
                 {photoUrl && (
                   <img
                     src={photoUrl}
@@ -310,20 +327,28 @@ export function CoffeesPage() {
                     }
                   />
                 )}
-                <div className={view === "list" ? "flex-1 min-w-0" : "p-5 flex-1 flex flex-col gap-3"}>
+                <div className={view === "list" ? "flex-1 min-w-0" : "p-5 flex-1 flex flex-col gap-3.5"}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-2">
                         <Badge tone={statusTone(coffee.status)}>
                           {t(`coffees.statuses.${coffee.status}`)}
                         </Badge>
                         {coffee.roast_level && (
-                          <Badge>{t(`coffees.roastLevels.${coffee.roast_level}`)}</Badge>
+                          <span
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: "var(--bg-subtle)", color: "var(--text-secondary)" }}
+                          >
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: roastStripe }} />
+                            {t(`coffees.roastLevels.${coffee.roast_level}`)}
+                          </span>
                         )}
                       </div>
-                      <h2 className="font-editorial text-xl font-semibold truncate">{coffee.name}</h2>
+                      <h2 className="font-editorial text-xl font-medium leading-snug tracking-[-0.02em]">
+                        {coffee.name}
+                      </h2>
                       {(coffee.roaster || coffee.origin_country) && (
-                        <p className="text-xs mt-0.5 truncate" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-xs mt-1 truncate" style={{ color: "var(--text-secondary)" }}>
                           {[coffee.roaster, coffee.origin_country, coffee.process].filter(Boolean).join(" · ")}
                         </p>
                       )}
@@ -335,7 +360,7 @@ export function CoffeesPage() {
                         e.stopPropagation();
                         toggleFavoriteMutation.mutate(coffee);
                       }}
-                      className="min-h-9 min-w-9 grid place-items-center rounded-xl hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                      className="min-h-9 min-w-9 grid place-items-center rounded-full hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
                       style={{ color: coffee.is_favorite ? "var(--accent-warm)" : "var(--text-muted)" }}
                     >
                       <Heart className={`w-4 h-4 ${coffee.is_favorite ? "fill-current" : ""}`} />
@@ -343,12 +368,16 @@ export function CoffeesPage() {
                   </div>
 
                   {coffee.advertised_notes.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {coffee.advertised_notes.slice(0, 4).map((note) => (
                         <span
                           key={note}
-                          className="text-[11px] px-2 py-0.5 rounded-md"
-                          style={{ backgroundColor: "var(--bg-subtle)", color: "var(--text-secondary)" }}
+                          className="text-[11px] px-2.5 py-0.5 rounded-full border"
+                          style={{
+                            backgroundColor: "var(--bg-canvas)",
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-secondary)",
+                          }}
                         >
                           {note}
                         </span>
@@ -356,14 +385,20 @@ export function CoffeesPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 text-xs pt-2 mt-auto border-t font-telemetry" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
-                    <span>
+                  <div
+                    className="flex items-center justify-between gap-2 text-xs pt-3 mt-auto border-t font-telemetry"
+                    style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}
+                  >
+                    <span className="font-medium" style={{ color: "var(--text-primary)" }}>
                       {coffee.total_remaining_g != null ? `${coffee.total_remaining_g} g` : `${coffee.bags.length} lot(s)`}
                     </span>
                     <div className="flex items-center gap-3">
                       <span>{coffee.extraction_count} shots</span>
                       {(coffee.avg_rating ?? coffee.personal_rating) != null && (
-                        <span className="inline-flex items-center gap-1 font-semibold" style={{ color: "var(--accent-warm)" }}>
+                        <span
+                          className="inline-flex items-center gap-1 font-semibold"
+                          style={{ color: "var(--accent-warm)" }}
+                        >
                           <Star className="w-3 h-3 fill-current" />
                           {(coffee.avg_rating ?? coffee.personal_rating)?.toFixed(1)}
                         </span>

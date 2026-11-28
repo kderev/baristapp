@@ -221,22 +221,30 @@ export function NewExtractionPage() {
           <h1 className="font-editorial text-3xl font-semibold">{t("extractions.newTitle")}</h1>
         </div>
         <div
-          className="inline-flex rounded-xl p-1 border text-xs font-medium"
+          className="inline-flex rounded-full p-1 border text-xs font-medium"
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
         >
           <button
             type="button"
             onClick={() => setAdvancedMode(false)}
-            className="px-3 py-1.5 rounded-lg cursor-pointer"
-            style={!advancedMode ? { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" } : { color: "var(--text-secondary)" }}
+            className="px-3.5 py-1.5 rounded-full cursor-pointer"
+            style={
+              !advancedMode
+                ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
+                : { color: "var(--text-secondary)" }
+            }
           >
             {t("extractions.quickMode")}
           </button>
           <button
             type="button"
             onClick={() => setAdvancedMode(true)}
-            className="px-3 py-1.5 rounded-lg cursor-pointer"
-            style={advancedMode ? { backgroundColor: "var(--accent-primary)", color: "#FFFFFF" } : { color: "var(--text-secondary)" }}
+            className="px-3.5 py-1.5 rounded-full cursor-pointer"
+            style={
+              advancedMode
+                ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
+                : { color: "var(--text-secondary)" }
+            }
           >
             {t("extractions.advancedMode")}
           </button>
@@ -380,32 +388,26 @@ export function NewExtractionPage() {
 
           {/* Live computed metrics bar */}
           <div
-            className="grid grid-cols-3 gap-2 rounded-xl p-3 text-center border"
-            style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+            className="grid grid-cols-3 divide-x py-3 border-y text-center"
+            style={{ borderColor: "var(--border-subtle)" }}
           >
-            <div>
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                {t("extractions.computed.ratio")}
-              </div>
-              <div className="font-telemetry text-base font-semibold mt-0.5" data-testid="live-ratio">
+            <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="font-telemetry text-lg font-semibold" data-testid="live-ratio">
                 {formatBrewRatio(liveRatio)}
               </div>
+              <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.ratio")}</div>
             </div>
-            <div>
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                {t("extractions.computed.flow")}
-              </div>
-              <div className="font-telemetry text-base font-semibold mt-0.5">
+            <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="font-telemetry text-lg font-semibold">
                 {liveFlow != null ? `${liveFlow} g/s` : "—"}
               </div>
+              <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.flow")}</div>
             </div>
-            <div>
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                {t("extractions.computed.cost")}
-              </div>
-              <div className="font-telemetry text-base font-semibold mt-0.5">
+            <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="font-telemetry text-lg font-semibold">
                 {liveCost != null ? `${liveCost.toFixed(2)} ${selectedBag?.currency ?? "EUR"}` : "—"}
               </div>
+              <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.cost")}</div>
             </div>
           </div>
 
@@ -480,7 +482,7 @@ export function NewExtractionPage() {
                           className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
                           style={{
                             backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                            color: active ? "#FFFFFF" : "var(--text-primary)",
+                            color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                             borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                           }}
                         >

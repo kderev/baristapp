@@ -203,11 +203,11 @@ export function CoachPage() {
                       msg.role === "user"
                         ? {
                             backgroundColor: "var(--accent-primary)",
-                            color: "#FFFFFF",
+                            color: "var(--accent-primary-fg)",
                             borderColor: "transparent",
                           }
                         : {
-                            backgroundColor: "var(--bg-subtle)",
+                            backgroundColor: "var(--bg-canvas)",
                             color: "var(--text-primary)",
                             borderColor: "var(--border-subtle)",
                           }

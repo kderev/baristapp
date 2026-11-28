@@ -205,7 +205,7 @@ export function OnboardingPage() {
                         className="px-3 py-2 rounded-xl text-xs font-medium border cursor-pointer"
                         style={{
                           backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                          color: active ? "#FFFFFF" : "var(--text-primary)",
+                          color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                           borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                         }}
                       >
@@ -301,7 +301,7 @@ export function OnboardingPage() {
                         className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
                         style={{
                           backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                          color: active ? "#FFFFFF" : "var(--text-primary)",
+                          color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                           borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                         }}
                       >
@@ -338,7 +338,7 @@ export function OnboardingPage() {
                         className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
                         style={{
                           backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                          color: active ? "#FFFFFF" : "var(--text-primary)",
+                          color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                           borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                         }}
                       >
@@ -364,7 +364,7 @@ export function OnboardingPage() {
                         className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
                         style={{
                           backgroundColor: active ? "var(--accent-warm)" : "var(--bg-subtle)",
-                          color: active ? "#FFFFFF" : "var(--text-primary)",
+                          color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                           borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
                         }}
                       >
@@ -390,7 +390,7 @@ export function OnboardingPage() {
                         className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
                         style={{
                           backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                          color: active ? "#FFFFFF" : "var(--text-primary)",
+                          color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                           borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                         }}
                       >
@@ -416,7 +416,7 @@ export function OnboardingPage() {
                         className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
                         style={{
                           backgroundColor: active ? "var(--accent-warm)" : "var(--bg-subtle)",
-                          color: active ? "#FFFFFF" : "var(--text-primary)",
+                          color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
                           borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
                         }}
                       >
