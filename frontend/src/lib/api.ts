@@ -1,8 +1,13 @@
 import type {
+  AIProviderConfig,
+  AITestConnectionResult,
   Accessory,
   AuthSession,
   AuthStatus,
+  BagScanResult,
   BaristaRecommendation,
+  CoachConversationDetail,
+  CoachConversationSummary,
   Coffee,
   CoffeeBag,
   DashboardToday,
@@ -211,6 +216,29 @@ export const api = {
     request<DialInSession>(`/dial-in/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deleteDialInSession: (id: string) =>
     request<void>(`/dial-in/${id}`, { method: "DELETE" }),
+
+  // AI Providers, Coach & Bag Scanner
+  getAIConfig: () => request<AIProviderConfig>("/ai/config"),
+  updateAIConfig: (payload: Record<string, unknown>) =>
+    request<AIProviderConfig>("/ai/config", { method: "PATCH", body: JSON.stringify(payload) }),
+  testAIConnection: () =>
+    request<AITestConnectionResult>("/ai/test-connection", { method: "POST" }),
+  listConversations: () => request<CoachConversationSummary[]>("/ai/conversations"),
+  getConversation: (id: string) => request<CoachConversationDetail>(`/ai/conversations/${id}`),
+  deleteConversation: (id: string) =>
+    request<void>(`/ai/conversations/${id}`, { method: "DELETE" }),
+  askCoach: (payload: {
+    conversation_id?: string | null;
+    coffee_id?: string | null;
+    message: string;
+    include_context?: boolean;
+  }) => request<CoachConversationDetail>("/ai/coach/ask", { method: "POST", body: JSON.stringify(payload) }),
+  scanCoffeeBag: async (file: File, consentExternalAi: boolean) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("consent_external_ai", String(consentExternalAi));
+    return request<BagScanResult>("/ai/scan-bag", { method: "POST", body: form });
+  },
 
   // Uploads
   uploadImage: async (file: File) => {

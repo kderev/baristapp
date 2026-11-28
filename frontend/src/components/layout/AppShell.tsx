@@ -6,6 +6,7 @@ import {
   Plus,
   Settings,
   Sliders,
+  Sparkles,
   Sun,
   Wrench,
 } from "lucide-react";
@@ -23,18 +24,19 @@ export function AppShell() {
     { to: "/", label: t("nav.today"), icon: Sun, end: true },
     { to: "/extract", label: t("extractions.newTitle"), icon: Plus },
     { to: "/dial-in", label: t("dialIn.title"), icon: Sliders },
+    { to: "/coach", label: t("coach.title"), icon: Sparkles },
     { to: "/history", label: t("nav.history"), icon: BookOpen },
     { to: "/coffees", label: t("nav.coffees"), icon: Coffee },
     { to: "/equipment", label: t("nav.equipment"), icon: Wrench },
     { to: "/settings", label: t("nav.settings"), icon: Settings },
   ];
 
-  // Mobile 5-entry bar: Today | Coffees | Brew (featured) | Gear | Profile
+  // Mobile 5-entry bar: Today | Coffees | Brew (featured) | Coach | Profile
   const mobileLinks = [
     { to: "/", label: t("nav.today"), icon: Sun, end: true },
     { to: "/coffees", label: t("nav.coffees"), icon: Coffee },
     { to: "/extract", label: t("nav.newExtraction"), icon: Plus, featured: true },
-    { to: "/equipment", label: t("nav.equipment"), icon: Wrench },
+    { to: "/coach", label: "Coach", icon: Sparkles },
     { to: "/settings", label: t("nav.profile"), icon: Settings },
   ];
 

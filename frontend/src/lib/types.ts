@@ -385,3 +385,83 @@ export interface DashboardToday {
   today_recommendation: BaristaRecommendation | null;
   active_dial_in_session_id: string | null;
 }
+
+export type AIProviderType =
+  | "none"
+  | "openai"
+  | "anthropic"
+  | "gemini"
+  | "openrouter"
+  | "ollama"
+  | "openai_compatible";
+
+export interface AIProviderConfig {
+  enabled: boolean;
+  provider: AIProviderType;
+  model_name: string | null;
+  api_base_url: string | null;
+  has_api_key: boolean;
+  key_hint: string | null;
+  temperature: number;
+  max_tokens: number;
+  monthly_request_limit: number;
+  requests_used_month: number;
+  usage_month_key: string | null;
+  share_profile_context: boolean;
+  allow_image_scan_external: boolean;
+}
+
+export interface AITestConnectionResult {
+  ok: boolean;
+  provider: string;
+  model: string | null;
+  detail: string;
+  latency_ms: number | null;
+}
+
+export interface CoachMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  provider_used: string | null;
+  model_used: string | null;
+  estimated_cost_usd: number | null;
+  structured_metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface CoachConversationSummary {
+  id: string;
+  title: string;
+  coffee_id: string | null;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CoachConversationDetail {
+  id: string;
+  title: string;
+  coffee_id: string | null;
+  messages: CoachMessage[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BagScanResult {
+  used_provider: string;
+  name: string | null;
+  roaster: string | null;
+  origin_country: string | null;
+  region: string | null;
+  varietal: string | null;
+  process: string | null;
+  altitude: string | null;
+  roast_level: RoastLevel | null;
+  advertised_notes: string[];
+  roast_date: string | null;
+  initial_weight_g: number | null;
+  uncertain_fields: string[];
+  notes: string | null;
+  photo_id: string | null;
+}

@@ -481,5 +481,48 @@
     "resumeSession": "Reprendre",
     "completeSession": "Clôturer la session",
     "referenceValidated": "Recette de référence validée !"
+  },
+  "coach": {
+    "title": "Coach Barista",
+    "subtitle": "Conseils personnalisés fondés sur vos extractions réelles. 100 % utilisable même sans clé API.",
+    "modeDeterministic": "Mode sans IA (règles)",
+    "configureAI": "Configurer l'IA",
+    "newConversation": "Nouvelle conversation",
+    "noConversations": "Aucune conversation enregistrée.",
+    "emptyTitle": "Posez une question à votre Coach",
+    "emptyHintAI": "Votre fournisseur IA est actif et s'appuie sur vos données réelles si vous l'autorisez ci-dessous.",
+    "emptyHintNoAI": "L'IA externe est désactivée : le Coach utilise le moteur déterministe de BaristApp fondé sur vos extractions réelles.",
+    "shareContextLabel": "Autoriser le Coach à consulter mon matériel, mes cafés et mes dernières extractions",
+    "inputPlaceholder": "Ex. Pourquoi mon espresso est-il trop acide ?"
+  },
+  "aiSettings": {
+    "title": "Fournisseur IA (optionnel)",
+    "subtitle": "Connectez un modèle local (Ollama sur votre réseau local) ou cloud (OpenAI, Anthropic, Gemini, OpenRouter). L'application fonctionne intégralement sans IA.",
+    "enableLabel": "Activer l'intelligence artificielle",
+    "provider": "Fournisseur",
+    "providers": {
+      "none": "Désactivé (sans IA)",
+      "ollama": "Ollama (réseau local / LAN)",
+      "openai": "OpenAI",
+      "anthropic": "Anthropic (Claude)",
+      "gemini": "Google Gemini",
+      "openrouter": "OpenRouter",
+      "openai_compatible": "API personnalisée compatible OpenAI"
+    },
+    "model": "Modèle",
+    "baseUrl": "URL de l'API",
+    "apiKey": "Clé API (chiffrée au repos)",
+    "apiKeyPlaceholder": "Laisser vide pour conserver la clé enregistrée",
+    "clearKey": "Supprimer la clé",
+    "monthlyLimit": "Limite mensuelle de requêtes",
+    "usageCount": "{{used}} / {{limit}} ce mois-ci",
+    "allowExternalScan": "Autoriser l'envoi de photos de paquets vers un fournisseur externe pour le scan",
+    "testConnection": "Tester la connexion"
+  },
+  "bagScan": {
+    "button": "Scanner un paquet",
+    "scanning": "Analyse du paquet...",
+    "consent": "J'autorise l'envoi de cette photo vers mon fournisseur IA configuré pour extraire les informations visibles.",
+    "uncertainWarning": "Champs incertains à vérifier"
   }
 }

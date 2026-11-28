@@ -3,12 +3,12 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
-## [0.2.0-dev] — En cours (Phase 2 — Intelligence & Dial-in)
+## [0.2.0] — 2026-11-28 (Phase 2 — Intelligence & Dial-in)
 
-### Ajouté (Étape 2A)
-- Moteur de recommandations barista déterministe 100 % sans IA (`backend/app/services/barista_rules.py`, endpoint `GET /api/v1/extractions/{id}/recommendation` et intégration Dashboard « Aujourd'hui ») : respect strict des règles métier (aucun ratio 1:2 ou temps 25–30 s imposé, goût prioritaire, une variable à la fois, respect du matériel enregistré).
-- Module **Dial-in intelligent** (`dial_in_sessions`, `dial_in_steps`, migration Alembic `847cf4c3076a`, endpoints `/api/v1/dial-in`, pages `DialInPage` & `DialInSessionPage` + `RecommendationCard`) avec suivi pas à pas, pause/reprise, chronomètre intégré et validation de recette de référence.
-- Tests Pytest dédiés (`test_barista_rules_and_dial_in.py`) et test Vitest (`recommendationCard.test.tsx`).
+### Ajouté
+- **Étape 2A** : Moteur de recommandations barista déterministe 100 % sans IA (`backend/app/services/barista_rules.py`, `GET /api/v1/extractions/{id}/recommendation`, Dashboard Aujourd'hui) et module **Dial-in intelligent** (`dial_in_sessions`, `dial_in_steps`, migration Alembic `847cf4c3076a`, pages `DialInPage` & `DialInSessionPage` + `RecommendationCard`).
+- **Étape 2B** : Couche fournisseurs IA optionnelle (`OpenAI`, `Anthropic`, `Google Gemini`, `OpenRouter`, `Ollama` LAN, API compatible OpenAI) avec chiffrement Fernet des clés API au repos (`crypto.py`), protection SSRF, test de connexion, limites mensuelles et désactivation complète ; **Coach Barista** conversationnel (`/coach`) ancré sur les données réelles avec mode de secours déterministe sans clé API ; **Scan intelligent de paquets** (`POST /api/v1/ai/scan-bag`) avec consentement explicite et signalement des champs incertains.
+- Tests Pytest (`test_barista_rules_and_dial_in.py`, `test_ai_coach_and_scan.py`) et Vitest (`recommendationCard.test.tsx`).
 
 ## [0.1.0] — 2026-11-28 (Phase 1 — MVP fonctionnel)
 

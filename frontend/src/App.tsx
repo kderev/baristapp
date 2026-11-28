@@ -16,6 +16,7 @@ import { ExtractionsHistoryPage } from "@/features/extractions/ExtractionsHistor
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { DialInPage } from "@/features/dialin/DialInPage";
 import { DialInSessionPage } from "@/features/dialin/DialInSessionPage";
+import { CoachPage } from "@/features/coach/CoachPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,6 +59,7 @@ function AppRoutes() {
         <Route path="/extract" element={<NewExtractionPage />} />
         <Route path="/dial-in" element={<DialInPage />} />
         <Route path="/dial-in/:id" element={<DialInSessionPage />} />
+        <Route path="/coach" element={<CoachPage />} />
         <Route path="/history" element={<ExtractionsHistoryPage />} />
         <Route path="/equipment" element={<EquipmentPage />} />
         <Route path="/settings" element={<SettingsPage />} />

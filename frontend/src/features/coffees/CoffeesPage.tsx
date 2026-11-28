@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Coffee as CoffeeIcon, Heart, LayoutGrid, List, Plus, Search, Star } from "lucide-react";
+import { Coffee as CoffeeIcon, Heart, LayoutGrid, List, Plus, ScanLine, Search, Star } from "lucide-react";
 import { api, getUploadUrl } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -32,6 +32,10 @@ export function CoffeesPage() {
   const [sort, setSort] = useState("updated_desc");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [modalOpen, setModalOpen] = useState(false);
+  const scanInputRef = useRef<HTMLInputElement>(null);
+  const [scanConsent, setScanConsent] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [uncertainFields, setUncertainFields] = useState<string[]>([]);
 
   // Add Coffee form state
   const [name, setName] = useState("");
@@ -53,6 +57,35 @@ export function CoffeesPage() {
   const [bagWeight, setBagWeight] = useState("250");
   const [bagPrice, setBagPrice] = useState("");
   const [bagRoastDate, setBagRoastDate] = useState("");
+
+  const handleBagScanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setScanning(true);
+    setUncertainFields([]);
+    try {
+      const res = await api.scanCoffeeBag(file, scanConsent);
+      if (res.photo_id) setPhotoId(res.photo_id);
+      if (res.name) setName(res.name);
+      if (res.roaster) setRoaster(res.roaster);
+      if (res.origin_country) setOriginCountry(res.origin_country);
+      if (res.region) setRegion(res.region);
+      if (res.varietal) setVarietal(res.varietal);
+      if (res.process) setProcess(res.process);
+      if (res.altitude) setAltitude(res.altitude);
+      if (res.roast_level) setRoastLevel(res.roast_level);
+      if (res.advertised_notes.length > 0) setAdvertisedNotes(res.advertised_notes.join(", "));
+      if (res.roast_date) setBagRoastDate(res.roast_date);
+      if (res.initial_weight_g) setBagWeight(String(res.initial_weight_g));
+      setUncertainFields(res.uncertain_fields);
+      notify(res.notes || `${t("bagScan.button")} (${res.used_provider})`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+    } finally {
+      setScanning(false);
+      if (scanInputRef.current) scanInputRef.current.value = "";
+    }
+  };
 
   const { data: coffees = [], isLoading } = useQuery({
     queryKey: ["coffees", search, statusFilter, favoriteOnly, sort],
@@ -347,6 +380,45 @@ export function CoffeesPage() {
       {/* Add Coffee Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={t("coffees.addCoffee")}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div
+            className="rounded-xl p-3.5 border flex flex-col gap-2.5"
+            style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+          >
+            <input
+              ref={scanInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={handleBagScanFile}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                size="sm"
+                variant="warm"
+                disabled={scanning}
+                onClick={() => scanInputRef.current?.click()}
+              >
+                <ScanLine className="w-4 h-4" />
+                {scanning ? t("bagScan.scanning") : t("bagScan.button")}
+              </Button>
+            </div>
+            <label className="inline-flex items-start gap-2 text-[11px] leading-snug cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+              <input
+                type="checkbox"
+                checked={scanConsent}
+                onChange={(e) => setScanConsent(e.target.checked)}
+                className="mt-0.5 accent-[var(--accent-primary)]"
+              />
+              <span>{t("bagScan.consent")}</span>
+            </label>
+            {uncertainFields.length > 0 && (
+              <div className="text-xs font-medium" style={{ color: "var(--accent-warm)" }}>
+                {t("bagScan.uncertainWarning")}: {uncertainFields.join(", ")}
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Field label={t("coffees.fields.name")}>
               <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Éthiopie Yirgacheffe" />

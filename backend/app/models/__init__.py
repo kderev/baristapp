@@ -1,5 +1,6 @@
 """Export all ORM models so Alembic and metadata discovery find them reliably."""
 
+from app.models.ai import AIProviderConfig, CoachConversation, CoachMessage
 from app.models.base import Base
 from app.models.coffee import Coffee, CoffeeBag
 from app.models.dial_in import DialInSession, DialInStep
@@ -14,8 +15,11 @@ from app.models.upload import UploadedFile
 from app.models.user import User, UserProfile, UserSession
 
 __all__ = [
+    "AIProviderConfig",
     "Accessory",
     "Base",
+    "CoachConversation",
+    "CoachMessage",
     "Coffee",
     "CoffeeBag",
     "DialInSession",

@@ -481,5 +481,48 @@
     "resumeSession": "Resume",
     "completeSession": "Finish session",
     "referenceValidated": "Reference recipe saved!"
+  },
+  "coach": {
+    "title": "Barista Coach",
+    "subtitle": "Personal guidance grounded in your real extractions. Fully usable even without an API key.",
+    "modeDeterministic": "AI-free rules mode",
+    "configureAI": "Configure AI",
+    "newConversation": "New conversation",
+    "noConversations": "No saved conversations yet.",
+    "emptyTitle": "Ask your Barista Coach",
+    "emptyHintAI": "Your configured AI provider is active and references your real coffee data when allowed below.",
+    "emptyHintNoAI": "External AI is disabled: Coach uses BaristApp's deterministic engine grounded in your real extractions.",
+    "shareContextLabel": "Allow Coach to read my equipment, coffees, and recent extractions",
+    "inputPlaceholder": "e.g. Why does my espresso taste too sour?"
+  },
+  "aiSettings": {
+    "title": "AI Provider (Optional)",
+    "subtitle": "Connect a local model (Ollama on your LAN) or cloud provider (OpenAI, Anthropic, Gemini, OpenRouter). BaristApp works completely without AI.",
+    "enableLabel": "Enable AI assistant",
+    "provider": "Provider",
+    "providers": {
+      "none": "Disabled (AI-free)",
+      "ollama": "Ollama (Local / LAN)",
+      "openai": "OpenAI",
+      "anthropic": "Anthropic (Claude)",
+      "gemini": "Google Gemini",
+      "openrouter": "OpenRouter",
+      "openai_compatible": "Custom OpenAI-compatible API"
+    },
+    "model": "Model",
+    "baseUrl": "API Base URL",
+    "apiKey": "API Key (encrypted at rest)",
+    "apiKeyPlaceholder": "Leave blank to keep existing key",
+    "clearKey": "Clear saved key",
+    "monthlyLimit": "Monthly request limit",
+    "usageCount": "{{used}} / {{limit}} this month",
+    "allowExternalScan": "Allow sending bag photos to external AI providers for scanning",
+    "testConnection": "Test connection"
+  },
+  "bagScan": {
+    "button": "Scan coffee bag",
+    "scanning": "Scanning bag...",
+    "consent": "I consent to sending this photo to my configured AI provider to extract visible label info.",
+    "uncertainWarning": "Uncertain fields to review"
   }
 }

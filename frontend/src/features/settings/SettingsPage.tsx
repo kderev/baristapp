@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Smartphone, Sparkles, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BookOpen, Bot, CheckCircle2, LogOut, Sliders, Smartphone, Sparkles, Trash2, Wrench } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/app/AuthProvider";
 import { useTheme } from "@/app/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
-import type { ExperienceLevel, LocaleCode, ThemeMode, TimerConvention } from "@/lib/types";
-import { Button, Card, Field, Input, Select } from "@/components/ui/Primitives";
+import type {
+  AIProviderType,
+  ExperienceLevel,
+  LocaleCode,
+  ThemeMode,
+  TimerConvention,
+} from "@/lib/types";
+import { Badge, Button, Card, Field, Input, Select } from "@/components/ui/Primitives";
 
 export function SettingsPage() {
   const { session, logout, refreshAuth } = useAuth();
@@ -21,9 +28,24 @@ export function SettingsPage() {
     queryFn: api.getProfile,
   });
 
+  const { data: aiConfig } = useQuery({
+    queryKey: ["ai-config"],
+    queryFn: api.getAIConfig,
+  });
+
   const [displayName, setDisplayName] = useState("");
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("amateur");
   const [defaultTimer, setDefaultTimer] = useState<TimerConvention>("pump_start");
+
+  // AI provider settings
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiProvider, setAiProvider] = useState<AIProviderType>("none");
+  const [aiModel, setAiModel] = useState("");
+  const [aiBaseUrl, setAiBaseUrl] = useState("");
+  const [aiKeyInput, setAiKeyInput] = useState("");
+  const [aiLimit, setAiLimit] = useState("100");
+  const [aiAllowScan, setAiAllowScan] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string; latency?: number | null } | null>(null);
 
   // Account deletion state
   const [deletePassword, setDeletePassword] = useState("");
@@ -38,6 +60,17 @@ export function SettingsPage() {
     }
   }, [profile]);
 
+  useEffect(() => {
+    if (aiConfig) {
+      setAiEnabled(aiConfig.enabled);
+      setAiProvider(aiConfig.provider);
+      setAiModel(aiConfig.model_name ?? "");
+      setAiBaseUrl(aiConfig.api_base_url ?? "");
+      setAiLimit(String(aiConfig.monthly_request_limit));
+      setAiAllowScan(aiConfig.allow_image_scan_external);
+    }
+  }, [aiConfig]);
+
   const updateProfileMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.updateProfile(payload),
     onSuccess: () => {
@@ -48,6 +81,27 @@ export function SettingsPage() {
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
+  const updateAIMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => api.updateAIConfig(payload),
+    onSuccess: () => {
+      setAiKeyInput("");
+      setTestResult(null);
+      void queryClient.invalidateQueries({ queryKey: ["ai-config"] });
+      notify(t("settings.savedToast"));
+    },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
+  });
+
+  const testAIMutation = useMutation({
+    mutationFn: api.testAIConnection,
+    onSuccess: (res) => {
+      setTestResult({ ok: res.ok, detail: res.detail, latency: res.latency_ms });
+    },
+    onError: (err) => {
+      setTestResult({ ok: false, detail: err instanceof Error ? err.message : t("app.errorGeneric") });
+    },
+  });
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     updateProfileMutation.mutate({
@@ -56,6 +110,19 @@ export function SettingsPage() {
       default_timer_convention: defaultTimer,
       locale,
       theme,
+    });
+  };
+
+  const handleSaveAI = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateAIMutation.mutate({
+      enabled: aiEnabled && aiProvider !== "none",
+      provider: aiProvider,
+      model_name: aiModel.trim() || null,
+      api_base_url: aiBaseUrl.trim() || null,
+      api_key: aiKeyInput.trim() || undefined,
+      monthly_request_limit: Math.max(1, parseInt(aiLimit || "100", 10)),
+      allow_image_scan_external: aiAllowScan,
     });
   };
 
@@ -98,6 +165,28 @@ export function SettingsPage() {
           {t("auth.signOut")}
         </Button>
       </header>
+
+      {/* Mobile / Quick Navigation Hub for secondary sections */}
+      <div className="grid grid-cols-3 gap-2.5 lg:hidden">
+        <Link to="/equipment">
+          <Card className="p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-[var(--accent-primary)]">
+            <Wrench className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
+            <span className="text-xs font-medium">{t("nav.equipment")}</span>
+          </Card>
+        </Link>
+        <Link to="/dial-in">
+          <Card className="p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-[var(--accent-primary)]">
+            <Sliders className="w-5 h-5" style={{ color: "var(--accent-warm)" }} />
+            <span className="text-xs font-medium">{t("dialIn.title")}</span>
+          </Card>
+        </Link>
+        <Link to="/history">
+          <Card className="p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-[var(--accent-primary)]">
+            <BookOpen className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
+            <span className="text-xs font-medium">{t("nav.history")}</span>
+          </Card>
+        </Link>
+      </div>
 
       {/* Profile settings */}
       <Card>
@@ -186,6 +275,146 @@ export function SettingsPage() {
         </div>
       </Card>
 
+      {/* AI Provider Configuration (100% Optional) */}
+      <Card className="flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-editorial text-xl font-semibold flex items-center gap-2">
+              <Bot className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
+              {t("aiSettings.title")}
+            </h2>
+            <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {t("aiSettings.subtitle")}
+            </p>
+          </div>
+          {aiConfig && (
+            <Badge tone="neutral" className="font-telemetry shrink-0">
+              {t("aiSettings.usageCount", {
+                used: aiConfig.requests_used_month,
+                limit: aiConfig.monthly_request_limit,
+              })}
+            </Badge>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveAI} className="flex flex-col gap-3.5">
+          <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={aiEnabled}
+              onChange={(e) => setAiEnabled(e.target.checked)}
+              className="accent-[var(--accent-primary)]"
+            />
+            {t("aiSettings.enableLabel")}
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Field label={t("aiSettings.provider")}>
+              <Select
+                value={aiProvider}
+                onChange={(e) => setAiProvider(e.target.value as AIProviderType)}
+              >
+                {(["none", "ollama", "openai", "anthropic", "gemini", "openrouter", "openai_compatible"] as AIProviderType[]).map((p) => (
+                  <option key={p} value={p}>
+                    {t(`aiSettings.providers.${p}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t("aiSettings.model")} hint={t("app.optional")}>
+              <Input
+                value={aiModel}
+                onChange={(e) => setAiModel(e.target.value)}
+                placeholder="Ex. llama3.2, gpt-4o-mini, gemini-2.0-flash"
+              />
+            </Field>
+            <Field label={t("aiSettings.baseUrl")} hint={aiProvider === "ollama" ? "LAN OK" : t("app.optional")}>
+              <Input
+                value={aiBaseUrl}
+                onChange={(e) => setAiBaseUrl(e.target.value)}
+                placeholder={aiProvider === "ollama" ? "http://192.168.1.50:11434" : "https://..."}
+              />
+            </Field>
+            <Field label={t("aiSettings.monthlyLimit")}>
+              <Input
+                type="number"
+                min={1}
+                max={10000}
+                value={aiLimit}
+                onChange={(e) => setAiLimit(e.target.value)}
+                className="font-telemetry"
+              />
+            </Field>
+          </div>
+
+          {aiProvider !== "none" && aiProvider !== "ollama" && (
+            <Field
+              label={t("aiSettings.apiKey")}
+              hint={aiConfig?.key_hint ? `Saved: ${aiConfig.key_hint}` : undefined}
+            >
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  value={aiKeyInput}
+                  onChange={(e) => setAiKeyInput(e.target.value)}
+                  placeholder={t("aiSettings.apiKeyPlaceholder")}
+                />
+                {aiConfig?.has_api_key && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => updateAIMutation.mutate({ clear_api_key: true })}
+                  >
+                    {t("aiSettings.clearKey")}
+                  </Button>
+                )}
+              </div>
+            </Field>
+          )}
+
+          <label className="inline-flex items-center gap-2 text-xs cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+            <input
+              type="checkbox"
+              checked={aiAllowScan}
+              onChange={(e) => setAiAllowScan(e.target.checked)}
+              className="accent-[var(--accent-primary)]"
+            />
+            {t("aiSettings.allowExternalScan")}
+          </label>
+
+          {testResult && (
+            <div
+              className="rounded-xl px-3.5 py-2.5 text-xs border flex items-center gap-2"
+              style={{
+                backgroundColor: testResult.ok ? "var(--accent-primary-soft)" : "var(--danger-soft)",
+                borderColor: testResult.ok ? "var(--accent-primary)" : "var(--danger)",
+                color: testResult.ok ? "var(--accent-primary)" : "var(--danger)",
+              }}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                {testResult.detail}
+                {testResult.latency ? ` (${testResult.latency} ms)` : ""}
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={testAIMutation.isPending}
+              onClick={() => testAIMutation.mutate()}
+            >
+              {t("aiSettings.testConnection")}
+            </Button>
+            <Button type="submit" disabled={updateAIMutation.isPending}>
+              {t("app.save")}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
       {/* iPhone PWA Install Guide */}
       <Card className="flex items-start gap-3.5">
         <div
@@ -202,7 +431,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {/* Transparent Roadmap Status (honest disclosure of future phases) */}
+      {/* Transparent Roadmap Status */}
       <Card className="flex items-start gap-3.5">
         <div
           className="w-10 h-10 rounded-xl grid place-items-center shrink-0"
@@ -212,11 +441,7 @@ export function SettingsPage() {
         </div>
         <div className="flex flex-col gap-2">
           <h2 className="font-editorial text-lg font-semibold">{t("settings.roadmapSection")}</h2>
-          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            {t("settings.roadmapNote")}
-          </p>
           <ul className="text-xs list-disc pl-4 flex flex-col gap-1" style={{ color: "var(--text-secondary)" }}>
-            <li>{t("settings.roadmapItems.phase2")}</li>
             <li>{t("settings.roadmapItems.phase3")}</li>
             <li>{t("settings.roadmapItems.phase4")}</li>
           </ul>
