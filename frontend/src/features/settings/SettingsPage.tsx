@@ -353,7 +353,9 @@ export function SettingsPage() {
             >
               <div className="flex gap-2">
                 <Input
+                  name="ai_api_key"
                   type="password"
+                  autoComplete="off"
                   value={aiKeyInput}
                   onChange={(e) => setAiKeyInput(e.target.value)}
                   placeholder={t("aiSettings.apiKeyPlaceholder")}

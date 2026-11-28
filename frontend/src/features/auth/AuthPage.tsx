@@ -18,29 +18,33 @@ export function AuthPage() {
 
   const activeMode = isBootstrap ? "bootstrap" : mode;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    const formData = new FormData(e.currentTarget);
+    const submittedEmail = String(formData.get("username") ?? email).trim();
+    const submittedPassword = String(formData.get("password") ?? password);
+    const submittedDisplayName = String(formData.get("display_name") ?? displayName).trim();
     try {
       if (activeMode === "bootstrap") {
         const res = await api.bootstrap({
-          email,
-          password,
-          display_name: displayName || undefined,
+          email: submittedEmail,
+          password: submittedPassword,
+          display_name: submittedDisplayName || undefined,
           locale,
         });
         applySession(res);
       } else if (activeMode === "register") {
         const res = await api.register({
-          email,
-          password,
-          display_name: displayName || undefined,
+          email: submittedEmail,
+          password: submittedPassword,
+          display_name: submittedDisplayName || undefined,
           locale,
         });
         applySession(res);
       } else {
-        const res = await api.login({ email, password });
+        const res = await api.login({ email: submittedEmail, password: submittedPassword });
         applySession(res);
       }
     } catch (err) {
@@ -102,13 +106,21 @@ export function AuthPage() {
                 : t("auth.loginSubtitle")}
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+          <form
+            key={activeMode}
+            method="post"
+            autoComplete="on"
+            onSubmit={handleSubmit}
+            className="mt-6 flex flex-col gap-4"
+          >
             {(activeMode === "bootstrap" || activeMode === "register") && (
               <Field label={t("auth.displayName")} hint={t("app.optional")} htmlFor="auth-name">
                 <Input
                   id="auth-name"
+                  name="display_name"
                   type="text"
                   autoComplete="name"
+                  className="text-base sm:text-sm"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder={t("onboarding.namePlaceholder")}
@@ -119,9 +131,15 @@ export function AuthPage() {
             <Field label={t("auth.email")} htmlFor="auth-email">
               <Input
                 id="auth-email"
+                name="username"
                 type="email"
+                inputMode="email"
                 required
-                autoComplete="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="text-base sm:text-sm"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="vous@exemple.com"
@@ -135,10 +153,15 @@ export function AuthPage() {
             >
               <Input
                 id="auth-password"
+                name="password"
                 type="password"
                 required
                 minLength={activeMode === "login" ? 1 : 10}
                 autoComplete={activeMode === "login" ? "current-password" : "new-password"}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="text-base sm:text-sm"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
