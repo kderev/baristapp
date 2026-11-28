@@ -2,9 +2,11 @@ import type {
   Accessory,
   AuthSession,
   AuthStatus,
+  BaristaRecommendation,
   Coffee,
   CoffeeBag,
   DashboardToday,
+  DialInSession,
   Extraction,
   ExtractionPrefill,
   Grinder,
@@ -185,6 +187,30 @@ export const api = {
   },
   deleteExtraction: (id: string) =>
     request<void>(`/extractions/${id}`, { method: "DELETE" }),
+  getExtractionRecommendation: (id: string) =>
+    request<BaristaRecommendation>(`/extractions/${id}/recommendation`),
+
+  // Dial-in Sessions
+  listDialInSessions: (params: Record<string, string | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v) qs.set(k, v);
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<DialInSession[]>(`/dial-in${suffix}`);
+  },
+  getDialInSession: (id: string) => request<DialInSession>(`/dial-in/${id}`),
+  createDialInSession: (payload: Record<string, unknown>) =>
+    request<DialInSession>("/dial-in", { method: "POST", body: JSON.stringify(payload) }),
+  addDialInStep: (sessionId: string, payload: Record<string, unknown>) =>
+    request<DialInSession>(`/dial-in/${sessionId}/steps`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateDialInSession: (id: string, payload: Record<string, unknown>) =>
+    request<DialInSession>(`/dial-in/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteDialInSession: (id: string) =>
+    request<void>(`/dial-in/${id}`, { method: "DELETE" }),
 
   // Uploads
   uploadImage: async (file: File) => {

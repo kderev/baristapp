@@ -428,5 +428,58 @@
     "deleteAccountHint": "Cette action est irréversible et supprime définitivement votre compte, vos cafés, vos extractions et vos photos.",
     "typeDelete": "Tapez DELETE pour confirmer",
     "savedToast": "Préférences enregistrées."
+  },
+  "recommendations": {
+    "title": "Prochain ajustement suggéré",
+    "engineDeterministic": "Moteur de règles barista (100 % sans IA)",
+    "observed": "Observé",
+    "why": "Hypothèse",
+    "keepConstant": "À garder constant",
+    "expectedResult": "Résultat recherché",
+    "howToEvaluate": "Comment évaluer",
+    "missingInfo": "Données utiles manquantes",
+    "confidence": {
+      "low": "Données partielles",
+      "medium": "Repère fiable",
+      "high": "Haute confiance"
+    },
+    "variables": {
+      "grind_finer": "Mouture plus fine",
+      "grind_coarser": "Mouture plus grossière",
+      "yield_longer": "Ratio plus long",
+      "yield_shorter": "Ratio plus court",
+      "puck_prep": "Préparation galette",
+      "temperature_up": "Température +",
+      "temperature_down": "Température -",
+      "keep_recipe": "Recette validée",
+      "log_tasting": "Évaluer le goût"
+    }
+  },
+  "dialIn": {
+    "title": "Dial-in",
+    "subtitle": "Réglez méthodiquement un nouveau paquet, une variable à la fois, en gardant votre goût comme priorité.",
+    "newSession": "Nouvelle session de dial-in",
+    "resumeActive": "Reprendre mon dial-in",
+    "startForCoffee": "Lancer un dial-in",
+    "empty": "Aucune session de dial-in pour le moment.",
+    "emptyHint": "Lorsque vous ouvrez un nouveau paquet, lancez une session de dial-in pour suivre chaque essai et verrouiller votre recette de référence.",
+    "statuses": {
+      "active": "En cours",
+      "paused": "En pause",
+      "completed": "Terminée"
+    },
+    "goalLabel": "Objectif gustatif",
+    "goalPlaceholder": "Ex. Réduire l'acidité agressive et faire ressortir la bergamote",
+    "baseline": "Recette de départ",
+    "addStep": "Enregistrer l'essai suivant",
+    "variableChanged": "Variable modifiée",
+    "changeNotes": "Ce que j'ai ajusté pour cet essai",
+    "iterations": "Évolution des essais",
+    "noSteps": "Aucun essai enregistré dans cette session. Lancez votre premier tirage ci-dessous !",
+    "validateReference": "Valider comme recette de référence",
+    "pauseSession": "Mettre en pause",
+    "resumeSession": "Reprendre",
+    "completeSession": "Clôturer la session",
+    "referenceValidated": "Recette de référence validée !"
   }
 }

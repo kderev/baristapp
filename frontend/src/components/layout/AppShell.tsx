@@ -5,6 +5,7 @@ import {
   Coffee,
   Plus,
   Settings,
+  Sliders,
   Sun,
   Wrench,
 } from "lucide-react";
@@ -21,6 +22,7 @@ export function AppShell() {
   const desktopLinks = [
     { to: "/", label: t("nav.today"), icon: Sun, end: true },
     { to: "/extract", label: t("extractions.newTitle"), icon: Plus },
+    { to: "/dial-in", label: t("dialIn.title"), icon: Sliders },
     { to: "/history", label: t("nav.history"), icon: BookOpen },
     { to: "/coffees", label: t("nav.coffees"), icon: Coffee },
     { to: "/equipment", label: t("nav.equipment"), icon: Wrench },

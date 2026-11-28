@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, Heart, PackagePlus, Play, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Heart, PackagePlus, Play, Sliders, Star, Trash2 } from "lucide-react";
 import { api, getUploadUrl } from "@/lib/api";
 import { formatBrewRatio } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
@@ -119,6 +119,14 @@ export function CoffeeDetailPage() {
             onClick={() => updateCoffeeMutation.mutate({ is_favorite: !coffee.is_favorite })}
           >
             <Heart className={`w-4 h-4 ${coffee.is_favorite ? "fill-current" : ""}`} />
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate(`/dial-in?coffee=${coffee.id}`)}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            {t("dialIn.startForCoffee")}
           </Button>
           <Button size="sm" onClick={() => navigate(`/extract?coffee=${coffee.id}`)}>
             <Play className="w-3.5 h-3.5" />

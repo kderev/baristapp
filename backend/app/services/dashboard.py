@@ -280,6 +280,70 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         else:
             factual_note_key = "last_shot_unrated"
 
+    # Deterministic barista recommendation ONLY when a real extraction exists (never invented!)
+    today_recommendation = None
+    if last_extraction is not None:
+        from app.services.barista_rules import generate_barista_recommendation
+
+        ext_coffee = (
+            db.scalar(
+                select(Coffee).where(
+                    Coffee.id == last_extraction.coffee_id, Coffee.user_id == user_id
+                )
+            )
+            if last_extraction.coffee_id
+            else None
+        )
+        ext_machine = (
+            db.scalar(
+                select(Machine).where(
+                    Machine.id == last_extraction.machine_id, Machine.user_id == user_id
+                )
+            )
+            if last_extraction.machine_id
+            else None
+        )
+        ext_grinder = (
+            db.scalar(
+                select(Grinder).where(
+                    Grinder.id == last_extraction.grinder_id, Grinder.user_id == user_id
+                )
+            )
+            if last_extraction.grinder_id
+            else None
+        )
+        same_count = 1
+        if last_extraction.coffee_id:
+            same_count = int(
+                db.scalar(
+                    select(func.count())
+                    .select_from(Extraction)
+                    .where(
+                        Extraction.user_id == user_id,
+                        Extraction.coffee_id == last_extraction.coffee_id,
+                    )
+                )
+                or 1
+            )
+        today_recommendation = generate_barista_recommendation(
+            last_extraction,
+            coffee=ext_coffee,
+            machine=ext_machine,
+            grinder=ext_grinder,
+            profile=profile,
+            same_coffee_count=same_count,
+            locale=profile.locale if profile else "fr",
+        )
+
+    from app.models.dial_in import DialInSession
+
+    active_dial_in_id = db.scalar(
+        select(DialInSession.id)
+        .where(DialInSession.user_id == user_id, DialInSession.status == "active")
+        .order_by(DialInSession.updated_at.desc())
+        .limit(1)
+    )
+
     return DashboardTodayResponse(
         display_name=profile.display_name if profile else None,
         onboarding_completed=profile.onboarding_completed if profile else False,
@@ -308,4 +372,6 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         ),
         factual_note_key=factual_note_key,
         factual_note_params=factual_note_params,
+        today_recommendation=today_recommendation,
+        active_dial_in_session_id=active_dial_in_id,
     )

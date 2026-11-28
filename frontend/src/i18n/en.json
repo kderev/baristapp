@@ -428,5 +428,58 @@
     "deleteAccountHint": "This action is permanent and deletes your account, coffees, extractions, and uploaded photos.",
     "typeDelete": "Type DELETE to confirm",
     "savedToast": "Preferences saved."
+  },
+  "recommendations": {
+    "title": "Suggested next adjustment",
+    "engineDeterministic": "Rule-based barista engine (100% AI-free)",
+    "observed": "Observed",
+    "why": "Hypothesis",
+    "keepConstant": "Keep constant",
+    "expectedResult": "What to look for",
+    "howToEvaluate": "How to evaluate",
+    "missingInfo": "Helpful missing data",
+    "confidence": {
+      "low": "Partial data",
+      "medium": "Solid signal",
+      "high": "High confidence"
+    },
+    "variables": {
+      "grind_finer": "Grind finer",
+      "grind_coarser": "Grind coarser",
+      "yield_longer": "Longer yield",
+      "yield_shorter": "Shorter yield",
+      "puck_prep": "Puck prep",
+      "temperature_up": "Higher temp",
+      "temperature_down": "Lower temp",
+      "keep_recipe": "Keep recipe",
+      "log_tasting": "Log taste first"
+    }
+  },
+  "dialIn": {
+    "title": "Dial-in",
+    "subtitle": "Methodically dial in a new bag one variable at a time, always prioritizing your palate.",
+    "newSession": "New dial-in session",
+    "resumeActive": "Resume dial-in",
+    "startForCoffee": "Start dial-in",
+    "empty": "No dial-in sessions yet.",
+    "emptyHint": "When opening a new coffee bag, start a dial-in session to track each iteration and lock in your reference recipe.",
+    "statuses": {
+      "active": "Active",
+      "paused": "Paused",
+      "completed": "Completed"
+    },
+    "goalLabel": "Taste goal",
+    "goalPlaceholder": "e.g. Tame sharp acidity and highlight citrus sweetness",
+    "baseline": "Starting recipe",
+    "addStep": "Log next attempt",
+    "variableChanged": "Variable changed",
+    "changeNotes": "What I adjusted for this shot",
+    "iterations": "Shot progression",
+    "noSteps": "No attempts logged yet in this session. Log your first baseline shot below!",
+    "validateReference": "Set as reference recipe",
+    "pauseSession": "Pause",
+    "resumeSession": "Resume",
+    "completeSession": "Finish session",
+    "referenceValidated": "Reference recipe saved!"
   }
 }

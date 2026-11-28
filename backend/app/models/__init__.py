@@ -2,6 +2,7 @@
 
 from app.models.base import Base
 from app.models.coffee import Coffee, CoffeeBag
+from app.models.dial_in import DialInSession, DialInStep
 from app.models.equipment import Accessory, Grinder, Machine
 from app.models.extraction import (
     Extraction,
@@ -17,6 +18,8 @@ __all__ = [
     "Base",
     "Coffee",
     "CoffeeBag",
+    "DialInSession",
+    "DialInStep",
     "Extraction",
     "ExtractionAccessory",
     "Grinder",

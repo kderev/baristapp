@@ -302,6 +302,66 @@ export interface ActiveCoffeeSummary {
   extraction_count: number;
 }
 
+export type RecommendationConfidence = "low" | "medium" | "high";
+export type AdjustmentVariable =
+  | "grind_finer"
+  | "grind_coarser"
+  | "yield_longer"
+  | "yield_shorter"
+  | "puck_prep"
+  | "temperature_up"
+  | "temperature_down"
+  | "keep_recipe"
+  | "log_tasting";
+
+export interface BaristaRecommendation {
+  engine: "deterministic_rules_v1";
+  confidence: RecommendationConfidence;
+  variable_to_change: AdjustmentVariable;
+  observed: string;
+  why: string;
+  action: string;
+  keep_constant: string[];
+  expected_result: string;
+  how_to_evaluate: string;
+  missing_info: string[];
+}
+
+export type DialInStatus = "active" | "paused" | "completed";
+
+export interface DialInStep {
+  id: string;
+  step_number: number;
+  extraction_id: string | null;
+  variable_changed: string | null;
+  change_notes: string | null;
+  extraction: Extraction | null;
+  recommendation: BaristaRecommendation | null;
+  created_at: string;
+}
+
+export interface DialInSession {
+  id: string;
+  coffee_id: string | null;
+  coffee_bag_id: string | null;
+  machine_id: string | null;
+  grinder_id: string | null;
+  coffee_name_snapshot: string | null;
+  method: BrewMethod;
+  status: DialInStatus;
+  goal_notes: string | null;
+  starting_dose_g: number | null;
+  starting_yield_g: number | null;
+  starting_grind_setting: string | null;
+  reference_extraction_id: string | null;
+  started_at: string;
+  completed_at: string | null;
+  steps: DialInStep[];
+  latest_recommendation: BaristaRecommendation | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface DashboardToday {
   display_name: string | null;
   onboarding_completed: boolean;
@@ -322,4 +382,6 @@ export interface DashboardToday {
   };
   factual_note_key: string | null;
   factual_note_params: Record<string, string | number>;
+  today_recommendation: BaristaRecommendation | null;
+  active_dial_in_session_id: string | null;
 }

@@ -6,6 +6,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from app.schemas.dial_in import BaristaRecommendation
 from app.schemas.extraction import ExtractionResponse
 
 
@@ -47,3 +48,5 @@ class DashboardTodayResponse(BaseModel):
     # Factual context note only derived from real logged data (never invented when no extractions exist)
     factual_note_key: str | None = None
     factual_note_params: dict[str, str | int | float] = Field(default_factory=dict)
+    today_recommendation: BaristaRecommendation | None = None
+    active_dial_in_session_id: str | None = None

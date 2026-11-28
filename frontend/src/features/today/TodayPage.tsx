@@ -17,6 +17,7 @@ import { formatBrewRatio } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import type { Extraction } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/Primitives";
+import { RecommendationCard } from "@/components/recommendations/RecommendationCard";
 
 function ExtractionSummaryBlock({
   title,
@@ -261,26 +262,38 @@ export function TodayPage() {
         </Card>
       )}
 
-      {/* Factual observation grounded in the last real logged shot (never shown when empty) */}
-      {data.factual_note_key && (
-        <Card
-          className="flex items-start gap-3.5"
-        >
-          <div
-            className="w-9 h-9 rounded-xl grid place-items-center shrink-0"
-            style={{ backgroundColor: "var(--accent-primary-soft)", color: "var(--accent-primary)" }}
-          >
-            <Sparkles className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--accent-primary)" }}>
-              {t("today.factualNoteTitle")}
-            </div>
-            <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-primary)" }}>
-              {t(`today.notes.${data.factual_note_key}`, data.factual_note_params)}
-            </p>
-          </div>
+      {/* Active dial-in shortcut when a session is running */}
+      {data.active_dial_in_session_id && (
+        <Card className="p-4 flex items-center justify-between gap-3">
+          <div className="text-sm font-medium">{t("dialIn.resumeActive")}</div>
+          <Button size="sm" variant="warm" onClick={() => navigate(`/dial-in/${data.active_dial_in_session_id}`)}>
+            {t("dialIn.resumeSession")}
+          </Button>
         </Card>
+      )}
+
+      {/* Deterministic barista recommendation grounded in real logged data (never shown when empty) */}
+      {data.today_recommendation ? (
+        <RecommendationCard recommendation={data.today_recommendation} compact />
+      ) : (
+        data.factual_note_key && (
+          <Card className="flex items-start gap-3.5">
+            <div
+              className="w-9 h-9 rounded-xl grid place-items-center shrink-0"
+              style={{ backgroundColor: "var(--accent-primary-soft)", color: "var(--accent-primary)" }}
+            >
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--accent-primary)" }}>
+                {t("today.factualNoteTitle")}
+              </div>
+              <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-primary)" }}>
+                {t(`today.notes.${data.factual_note_key}`, data.factual_note_params)}
+              </p>
+            </div>
+          </Card>
+        )
       )}
 
       {/* Last & Best / Reference extractions */}
