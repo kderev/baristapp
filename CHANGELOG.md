@@ -3,6 +3,14 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [0.4.0] — 2026-11-28 (Phase 4 — Mobilité, Hors-ligne & Intégrations)
+
+### Ajouté
+- **Mode hors connexion & file IndexedDB** (`offlineDb.ts`, `OfflineSyncProvider.tsx`) : enregistrement d'extractions hors connexion avec déduplication par `clientId` UUID, bandeau d'état non synchronisé explicite et synchronisation automatique au retour du réseau (aucun secret jamais mis en cache).
+- **Importation & Exportation des données** (`/api/v1/data/export/*`, `/api/v1/data/import/full`) : exports CSV (extractions, cafés), JSON (recettes, export complet sans secrets) et import JSON validé non destructif avec déduplication et confirmation explicite.
+- **Notifications, ntfy, Webhooks & Home Assistant** (`/integrations`, `notification_preferences`, `shared_recipe_links`) : alertes locales par catégorie (stock faible, entretien dû, dial-in actif), tests ntfy/webhooks anti-SSRF, jeton Bearer révocable en lecture seule pour capteur REST Home Assistant, partage volontaire de recettes et étude honnête des balances Bluetooth / limites Safari iOS (`docs/INTEGRATIONS.md`).
+- **Code splitting** : chargement différé (`React.lazy`) de `StatsPage` (Recharts) pour accélérer le démarrage PWA sur iPhone.
+
 ## [0.3.0] — 2026-11-28 (Phase 3 — Progression personnelle)
 
 ### Ajouté

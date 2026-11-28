@@ -177,6 +177,7 @@ export function SettingsPage() {
           { to: "/academy", label: "Academy" },
           { to: "/discovery", label: locale === "en" ? "Discovery" : "Découverte" },
           { to: "/maintenance", label: locale === "en" ? "Maintenance" : "Entretien" },
+          { to: "/integrations", label: locale === "en" ? "Data & Alerts" : "Export & Alertes" },
         ].map((item) => (
           <Link key={item.to} to={item.to}>
             <Card className="p-3 text-center text-xs font-medium hover:border-[var(--accent-primary)]">

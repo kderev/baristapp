@@ -8,11 +8,13 @@ from app.api.v1 import (
     auth,
     coffees,
     dashboard,
+    data_portability,
     dial_in,
     discovery,
     equipment,
     extractions,
     health,
+    integrations,
     maintenance,
     profile,
     recipes,
@@ -34,5 +36,7 @@ api_router.include_router(recipes.router)
 api_router.include_router(maintenance.router)
 api_router.include_router(academy.router)
 api_router.include_router(discovery.router)
+api_router.include_router(data_portability.router)
+api_router.include_router(integrations.router)
 api_router.include_router(uploads.router)
 api_router.include_router(dashboard.router)

@@ -10,6 +10,7 @@ import {
   formatBrewRatio,
 } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
+import { useOfflineSync } from "@/app/OfflineSyncProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { BrewMethod, PuckPrepQuality, TastingEvaluation, TimerConvention } from "@/lib/types";
 import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui/Primitives";
@@ -160,6 +161,8 @@ export function NewExtractionPage() {
     Boolean(tasting.tasting_notes?.trim()) ||
     tasting.aromas.length > 0;
 
+  const { online, queueExtraction } = useOfflineSync();
+
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.createExtraction(payload),
     onSuccess: () => {
@@ -172,9 +175,9 @@ export function NewExtractionPage() {
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    saveMutation.mutate({
+    const payload: Record<string, unknown> = {
       coffee_id: coffeeId || null,
       coffee_bag_id: coffeeBagId || null,
       machine_id: machineId || null,
@@ -195,7 +198,16 @@ export function NewExtractionPage() {
       is_reference: isReference,
       accessory_ids: accessoryIds,
       tasting: hasTastingData ? tasting : null,
-    });
+    };
+
+    if (!online) {
+      await queueExtraction(payload);
+      notify("Enregistré hors connexion (synchronisation automatique au retour du réseau).");
+      navigate("/");
+      return;
+    }
+
+    saveMutation.mutate(payload);
   };
 
   const toggleAccessory = (id: string) => {

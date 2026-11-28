@@ -1,0 +1,437 @@
+"""Data portability endpoints: CSV/JSON exports and validated non-destructive deduplicated import."""
+
+from __future__ import annotations
+
+import csv
+import io
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.api.deps import get_current_user
+from app.core.database import get_db
+from app.models.coffee import Coffee
+from app.models.equipment import Accessory, Grinder, Machine
+from app.models.extraction import Extraction, TastingEvaluation
+from app.models.progression import MaintenanceLog, Recipe
+from app.models.user import User, UserProfile
+from app.services.calculations import compute_avg_flow_rate, compute_brew_ratio
+
+router = APIRouter(prefix="/data", tags=["data-portability"])
+
+
+@router.get("/export/extractions.csv")
+def export_extractions_csv(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    rows = list(
+        db.scalars(
+            select(Extraction)
+            .options(selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas))
+            .where(Extraction.user_id == user.id)
+            .order_by(Extraction.extracted_at.desc())
+        )
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "id",
+            "extracted_at",
+            "coffee",
+            "machine",
+            "grinder",
+            "grind_setting",
+            "grinder_unit",
+            "method",
+            "dose_g",
+            "yield_g",
+            "duration_s",
+            "timer_convention",
+            "brew_ratio",
+            "avg_flow_rate_g_s",
+            "estimated_cost",
+            "overall_rating",
+            "acidity_quality",
+            "bitterness_quality",
+            "mouthfeel",
+            "aromas",
+            "notes",
+        ]
+    )
+    for e in rows:
+        t = e.tasting
+        aromas = "; ".join(f"{a.descriptor}({a.intensity})" for a in t.aromas) if t else ""
+        writer.writerow(
+            [
+                e.id,
+                e.extracted_at.isoformat(),
+                e.coffee_name_snapshot or "",
+                e.machine_name_snapshot or "",
+                e.grinder_name_snapshot or "",
+                e.grind_setting or "",
+                e.grinder_unit_snapshot or "",
+                e.method,
+                e.dose_g if e.dose_g is not None else "",
+                e.yield_g if e.yield_g is not None else "",
+                e.duration_s if e.duration_s is not None else "",
+                e.timer_convention,
+                e.brew_ratio if e.brew_ratio is not None else "",
+                e.avg_flow_rate_g_s if e.avg_flow_rate_g_s is not None else "",
+                e.estimated_cost if e.estimated_cost is not None else "",
+                t.overall_rating if t and t.overall_rating is not None else "",
+                t.acidity_quality or "" if t else "",
+                t.bitterness_quality or "" if t else "",
+                t.mouthfeel or "" if t else "",
+                aromas,
+                e.notes or "",
+            ]
+        )
+    return Response(
+        content=buf.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="baristapp-extractions.csv"'},
+    )
+
+
+@router.get("/export/coffees.csv")
+def export_coffees_csv(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    rows = list(
+        db.scalars(
+            select(Coffee)
+            .options(selectinload(Coffee.bags))
+            .where(Coffee.user_id == user.id)
+            .order_by(Coffee.name.asc())
+        )
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "id",
+            "name",
+            "roaster",
+            "origin_country",
+            "region",
+            "varietal",
+            "process",
+            "roast_level",
+            "status",
+            "is_favorite",
+            "advertised_notes",
+            "bags_count",
+            "comments",
+        ]
+    )
+    for c in rows:
+        writer.writerow(
+            [
+                c.id,
+                c.name,
+                c.roaster or "",
+                c.origin_country or "",
+                c.region or "",
+                c.varietal or "",
+                c.process or "",
+                c.roast_level or "",
+                c.status,
+                c.is_favorite,
+                "; ".join(c.advertised_notes or []),
+                len(c.bags),
+                c.comments or "",
+            ]
+        )
+    return Response(
+        content=buf.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="baristapp-coffees.csv"'},
+    )
+
+
+@router.get("/export/recipes.json")
+def export_recipes_json(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    rows = list(db.scalars(select(Recipe).where(Recipe.user_id == user.id)))
+    return {
+        "format": "baristapp-recipes-v1",
+        "exported_at": datetime.now(UTC).isoformat(),
+        "recipes": [
+            {
+                "title": r.title,
+                "category": r.category,
+                "difficulty": r.difficulty,
+                "description": r.description,
+                "ingredients": r.ingredients,
+                "steps": r.steps,
+                "equipment_needed": r.equipment_needed,
+                "recommended_params": r.recommended_params,
+                "tips": r.tips,
+                "alternatives": r.alternatives,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/export/full.json")
+def export_full_personal_data(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Full personal data export (never includes password hashes or encrypted API keys)."""
+    profile = db.get(UserProfile, user.id)
+    machines = list(db.scalars(select(Machine).where(Machine.user_id == user.id)))
+    grinders = list(db.scalars(select(Grinder).where(Grinder.user_id == user.id)))
+    accessories = list(db.scalars(select(Accessory).where(Accessory.user_id == user.id)))
+    coffees = list(
+        db.scalars(
+            select(Coffee).options(selectinload(Coffee.bags)).where(Coffee.user_id == user.id)
+        )
+    )
+    extractions = list(
+        db.scalars(
+            select(Extraction)
+            .options(selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas))
+            .where(Extraction.user_id == user.id)
+        )
+    )
+    recipes = list(db.scalars(select(Recipe).where(Recipe.user_id == user.id)))
+    maint_logs = list(db.scalars(select(MaintenanceLog).where(MaintenanceLog.user_id == user.id)))
+
+    return {
+        "format": "baristapp-export-v1",
+        "exported_at": datetime.now(UTC).isoformat(),
+        "profile": {
+            "display_name": profile.display_name if profile else None,
+            "experience_level": profile.experience_level if profile else "beginner",
+            "aroma_preferences": profile.aroma_preferences if profile else [],
+            "preferred_roast_levels": profile.preferred_roast_levels if profile else [],
+            "locale": profile.locale if profile else "fr",
+        },
+        "machines": [
+            {
+                "brand": m.brand,
+                "model": m.model,
+                "machine_type": m.machine_type,
+                "portafilter_diameter_mm": m.portafilter_diameter_mm,
+            }
+            for m in machines
+        ],
+        "grinders": [
+            {
+                "brand": g.brand,
+                "model": g.model,
+                "grinder_type": g.grinder_type,
+                "adjustment_unit": g.adjustment_unit,
+            }
+            for g in grinders
+        ],
+        "accessories": [{"name": a.name, "category": a.category} for a in accessories],
+        "coffees": [
+            {
+                "name": c.name,
+                "roaster": c.roaster,
+                "origin_country": c.origin_country,
+                "region": c.region,
+                "varietal": c.varietal,
+                "process": c.process,
+                "roast_level": c.roast_level,
+                "advertised_notes": c.advertised_notes,
+                "status": c.status,
+                "bags": [
+                    {
+                        "roast_date": b.roast_date.isoformat() if b.roast_date else None,
+                        "initial_weight_g": b.initial_weight_g,
+                        "remaining_weight_g": b.remaining_weight_g,
+                        "price": b.price,
+                        "currency": b.currency,
+                        "status": b.status,
+                    }
+                    for b in c.bags
+                ],
+            }
+            for c in coffees
+        ],
+        "extractions": [
+            {
+                "extracted_at": e.extracted_at.isoformat(),
+                "coffee_name": e.coffee_name_snapshot,
+                "machine_name": e.machine_name_snapshot,
+                "grinder_name": e.grinder_name_snapshot,
+                "grind_setting": e.grind_setting,
+                "method": e.method,
+                "dose_g": e.dose_g,
+                "yield_g": e.yield_g,
+                "duration_s": e.duration_s,
+                "notes": e.notes,
+                "overall_rating": e.tasting.overall_rating if e.tasting else None,
+            }
+            for e in extractions
+        ],
+        "recipes": [
+            {
+                "title": r.title,
+                "category": r.category,
+                "ingredients": r.ingredients,
+                "steps": r.steps,
+            }
+            for r in recipes
+        ],
+        "maintenance_logs": [
+            {
+                "title": log.title,
+                "task_type": log.task_type,
+                "performed_at": log.performed_at.isoformat(),
+            }
+            for log in maint_logs
+        ],
+    }
+
+
+class ImportPayload(BaseModel):
+    format: str
+    confirm_merge: bool = False
+    coffees: list[dict[str, Any]] = Field(default_factory=list, max_length=2000)
+    extractions: list[dict[str, Any]] = Field(default_factory=list, max_length=10000)
+    recipes: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+
+
+@router.post("/import/full")
+def import_personal_data(
+    payload: ImportPayload,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Validated, deduplicated, non-destructive import of BaristApp JSON exports."""
+    if payload.format not in ("baristapp-export-v1", "baristapp-recipes-v1"):
+        raise HTTPException(status_code=400, detail="Unsupported BaristApp import format.")
+    if not payload.confirm_merge:
+        raise HTTPException(
+            status_code=400,
+            detail="Explicit confirmation (confirm_merge=true) is required to import data.",
+        )
+
+    existing_coffees = {
+        (c.name.strip().lower(), (c.roaster or "").strip().lower()): c
+        for c in db.scalars(select(Coffee).where(Coffee.user_id == user.id))
+    }
+    imported_coffees = 0
+    skipped_coffees = 0
+
+    for item in payload.coffees:
+        name = str(item.get("name") or "").strip()
+        if not name:
+            continue
+        roaster = str(item.get("roaster") or "").strip() or None
+        key = (name.lower(), (roaster or "").lower())
+        if key in existing_coffees:
+            skipped_coffees += 1
+            continue
+        coffee = Coffee(
+            user_id=user.id,
+            name=name[:200],
+            roaster=roaster[:160] if roaster else None,
+            origin_country=item.get("origin_country"),
+            region=item.get("region"),
+            varietal=item.get("varietal"),
+            process=item.get("process"),
+            roast_level=item.get("roast_level"),
+            advertised_notes=item.get("advertised_notes")
+            if isinstance(item.get("advertised_notes"), list)
+            else [],
+            status=item.get("status")
+            if item.get("status") in ("in_stock", "active", "finished", "wishlist")
+            else "in_stock",
+        )
+        db.add(coffee)
+        db.flush()
+        existing_coffees[key] = coffee
+        imported_coffees += 1
+
+    existing_ext_sigs = {
+        (
+            e.extracted_at.strftime("%Y-%m-%dT%H:%M:%S"),
+            e.coffee_name_snapshot or "",
+            e.dose_g,
+            e.yield_g,
+        )
+        for e in db.scalars(select(Extraction).where(Extraction.user_id == user.id))
+    }
+    imported_extractions = 0
+    skipped_extractions = 0
+
+    for item in payload.extractions:
+        raw_dt = item.get("extracted_at")
+        try:
+            dt = datetime.fromisoformat(str(raw_dt)) if raw_dt else datetime.now(UTC)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC)
+        except ValueError:
+            dt = datetime.now(UTC)
+        c_name = str(item.get("coffee_name") or "").strip() or None
+        dose = float(item["dose_g"]) if item.get("dose_g") is not None else None
+        yld = float(item["yield_g"]) if item.get("yield_g") is not None else None
+        dur = float(item["duration_s"]) if item.get("duration_s") is not None else None
+        sig = (dt.strftime("%Y-%m-%dT%H:%M:%S"), c_name or "", dose, yld)
+        if sig in existing_ext_sigs:
+            skipped_extractions += 1
+            continue
+        ext = Extraction(
+            user_id=user.id,
+            extracted_at=dt,
+            coffee_name_snapshot=c_name,
+            machine_name_snapshot=item.get("machine_name"),
+            grinder_name_snapshot=item.get("grinder_name"),
+            grind_setting=item.get("grind_setting"),
+            method=str(item.get("method") or "espresso"),
+            dose_g=dose,
+            yield_g=yld,
+            duration_s=dur,
+            brew_ratio=compute_brew_ratio(dose, yld),
+            avg_flow_rate_g_s=compute_avg_flow_rate(yld, dur),
+            notes=item.get("notes"),
+        )
+        db.add(ext)
+        existing_ext_sigs.add(sig)
+        imported_extractions += 1
+
+    existing_recipes = {
+        r.title.strip().lower() for r in db.scalars(select(Recipe).where(Recipe.user_id == user.id))
+    }
+    imported_recipes = 0
+    for item in payload.recipes:
+        title = str(item.get("title") or "").strip()
+        if not title or title.lower() in existing_recipes:
+            continue
+        db.add(
+            Recipe(
+                user_id=user.id,
+                title=title[:200],
+                category=str(item.get("category") or "espresso")[:48],
+                ingredients=item.get("ingredients")
+                if isinstance(item.get("ingredients"), list)
+                else [],
+                steps=item.get("steps") if isinstance(item.get("steps"), list) else [],
+            )
+        )
+        existing_recipes.add(title.lower())
+        imported_recipes += 1
+
+    db.commit()
+    return {
+        "imported_coffees": imported_coffees,
+        "skipped_coffees": skipped_coffees,
+        "imported_extractions": imported_extractions,
+        "skipped_extractions": skipped_extractions,
+        "imported_recipes": imported_recipes,
+    }

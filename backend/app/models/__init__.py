@@ -11,6 +11,7 @@ from app.models.extraction import (
     TastingAroma,
     TastingEvaluation,
 )
+from app.models.integrations import NotificationPreference, SharedRecipeLink
 from app.models.progression import (
     AcademyProgress,
     MaintenanceLog,
@@ -37,7 +38,9 @@ __all__ = [
     "Machine",
     "MaintenanceLog",
     "MaintenanceSchedule",
+    "NotificationPreference",
     "Recipe",
+    "SharedRecipeLink",
     "TastingAroma",
     "TastingEvaluation",
     "UploadedFile",

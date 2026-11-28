@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   BarChart3,
+  Bell,
   BookMarked,
   BookOpen,
   Coffee,
@@ -39,6 +40,7 @@ export function AppShell() {
     { to: "/academy", label: "Barista Academy", icon: GraduationCap },
     { to: "/discovery", label: isFr ? "Découverte" : "Discovery", icon: Compass },
     { to: "/maintenance", label: isFr ? "Entretien" : "Maintenance", icon: ShieldCheck },
+    { to: "/integrations", label: isFr ? "Intégrations" : "Integrations", icon: Bell },
     { to: "/settings", label: t("nav.settings"), icon: Settings },
   ];
 

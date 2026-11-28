@@ -286,6 +286,30 @@ export const api = {
       method: "POST",
     }),
 
+  // Phase 4: Notifications, Data Portability & Integrations
+  listNotifications: () => request<Array<Record<string, unknown>>>("/integrations/notifications"),
+  getIntegrationPreferences: () => request<Record<string, unknown>>("/integrations/preferences"),
+  updateIntegrationPreferences: (payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/integrations/preferences", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  testNtfy: () => request<Record<string, unknown>>("/integrations/test-ntfy", { method: "POST" }),
+  testWebhook: () => request<Record<string, unknown>>("/integrations/test-webhook", { method: "POST" }),
+  generateHaToken: () =>
+    request<{ token: string; hint: string; note: string }>("/integrations/home-assistant/token", {
+      method: "POST",
+    }),
+  importFullData: (payload: Record<string, unknown>) =>
+    request<Record<string, number>>("/data/import/full", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  shareRecipe: (recipeId: string) =>
+    request<{ share_token: string; share_path: string }>(`/integrations/recipes/${recipeId}/share`, {
+      method: "POST",
+    }),
+
   // Uploads
   uploadImage: async (file: File) => {
     const form = new FormData();
