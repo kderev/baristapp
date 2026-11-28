@@ -10,6 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
@@ -35,8 +36,15 @@ def _get_or_create_prefs(db: Session, user_id: str) -> NotificationPreference:
     if prefs is None:
         prefs = NotificationPreference(user_id=user_id)
         db.add(prefs)
-        db.commit()
-        db.refresh(prefs)
+        try:
+            db.commit()
+            db.refresh(prefs)
+        except IntegrityError:
+            db.rollback()
+            prefs = db.scalar(
+                select(NotificationPreference).where(NotificationPreference.user_id == user_id)
+            )
+            assert prefs is not None
     return prefs
 
 

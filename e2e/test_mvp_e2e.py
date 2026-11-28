@@ -1,6 +1,6 @@
-"""End-to-end & visual Playwright verification against the live BaristApp Docker container.
+"""End-to-end & visual Playwright verification against the live BaristApp v1.0.0 Docker container.
 
-Verifies the full MVP user journey on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
+Verifies the full v1.0.0 user journey (Phases 1–4) on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
 captures screenshots for visual inspection, and verifies zero console/page errors or horizontal overflow.
 """
 
@@ -74,6 +74,7 @@ def run_e2e() -> None:
 
         # Today Dashboard (Empty state -> strictly honest, zero fake recs)
         expect(page.get_by_text("Prêt pour votre première extraction ?")).to_be_visible()
+        expect(page.get_by_text("BaristApp v1.0.0")).to_be_visible()
         assert_no_horizontal_overflow(page, "desktop-today-empty")
         page.screenshot(path=str(SCREENSHOT_DIR / "02_desktop_today_empty.png"))
 
@@ -129,6 +130,54 @@ def run_e2e() -> None:
         expect(page.get_by_text("Kingrinder K2")).to_be_visible()
         assert_no_horizontal_overflow(page, "desktop-equipment")
 
+        # Phase 2A: Dial-in page
+        page.get_by_role("link", name="Dial-in").click()
+        expect(page.locator("h1").first).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-dialin")
+
+        # Phase 2B: Coach Barista (100% functional without any AI key)
+        page.get_by_role("link", name="Coach Barista").click()
+        expect(page.locator("h1").first).to_be_visible()
+        coach_input = page.get_by_role("textbox").first
+        coach_input.fill("Comment améliorer mon dernier espresso ?")
+        page.locator("form button[type='submit']").first.click()
+        expect(page.get_by_text("deterministic").first).to_be_visible(timeout=10000)
+        assert_no_horizontal_overflow(page, "desktop-coach")
+        page.screenshot(path=str(SCREENSHOT_DIR / "10_desktop_coach.png"))
+
+        # Phase 3: Statistics (lazy-loaded Recharts chunk)
+        page.get_by_role("link", name="Statistiques").click()
+        expect(page.locator("h1").first).to_be_visible()
+        page.wait_for_timeout(400)
+        assert_no_horizontal_overflow(page, "desktop-stats")
+        page.screenshot(path=str(SCREENSHOT_DIR / "11_desktop_stats.png"), full_page=True)
+
+        # Phase 3: Recipes
+        page.get_by_role("link", name="Recettes").click()
+        expect(page.locator("h1").first).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-recipes")
+
+        # Phase 3: Barista Academy
+        page.get_by_role("link", name="Barista Academy").click()
+        expect(page.get_by_role("heading", name="Barista Academy")).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-academy")
+
+        # Phase 3: Discovery
+        page.get_by_role("link", name="Découverte").click()
+        expect(page.locator("h1").first).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-discovery")
+
+        # Phase 3: Maintenance
+        page.get_by_role("link", name="Entretien").click()
+        expect(page.locator("h1").first).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-maintenance")
+
+        # Phase 4: Integrations & Portability
+        page.get_by_role("link", name="Intégrations").click()
+        expect(page.locator("h1").first).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-integrations")
+        page.screenshot(path=str(SCREENSHOT_DIR / "12_desktop_integrations.png"), full_page=True)
+
         # --- 2. Mobile iPhone 15 Pro (393x852) Visual & Functional Check ---
         mobile_ctx = browser.new_context(
             viewport={"width": 393, "height": 852},
@@ -149,9 +198,15 @@ def run_e2e() -> None:
         assert_no_horizontal_overflow(m_page, "mobile-today-light")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "06_mobile_today_light.png"), full_page=True)
 
-        # Switch to Dark mode + English in Settings to verify both themes & i18n on mobile
+        # Mobile 5-tab bar: Coach
+        m_page.get_by_role("link", name="Coach").click()
+        expect(m_page.locator("h1").first).to_be_visible()
+        assert_no_horizontal_overflow(m_page, "mobile-coach-light")
+
+        # Switch to Dark mode in Settings to verify both themes & mobile hub
         m_page.get_by_role("link", name="Profil").click()
         expect(m_page.get_by_role("heading", name="Profil & Paramètres")).to_be_visible()
+        expect(m_page.get_by_text("À propos de BaristApp v1.0.0")).to_be_visible()
         m_page.get_by_role("button", name="Sombre").click()
         m_page.wait_for_timeout(200)
         assert_no_horizontal_overflow(m_page, "mobile-settings-dark")
@@ -160,18 +215,26 @@ def run_e2e() -> None:
         # Check Mobile Today in Dark Mode
         m_page.get_by_role("link", name="Aujourd'hui").click()
         expect(m_page.get_by_text("Éthiopie Yirgacheffe Worka").first).to_be_visible()
+        assert_no_horizontal_overflow(m_page, "mobile-today-dark")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "08_mobile_today_dark.png"))
 
-        # Check Mobile Extract + Stopwatch
+        # Check Mobile Extract + Stopwatch in Dark Mode
         m_page.get_by_role("link", name="Extraire").click()
         expect(m_page.get_by_role("heading", name="Nouvelle extraction")).to_be_visible()
         assert_no_horizontal_overflow(m_page, "mobile-extract-dark")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "09_mobile_extract_dark.png"))
 
+        # Check Mobile Stats in Dark Mode via direct navigation
+        m_page.goto(f"{BASE_URL}/stats", wait_until="networkidle")
+        expect(m_page.locator("h1").first).to_be_visible()
+        m_page.wait_for_timeout(300)
+        assert_no_horizontal_overflow(m_page, "mobile-stats-dark")
+        m_page.screenshot(path=str(SCREENSHOT_DIR / "13_mobile_stats_dark.png"))
+
         browser.close()
 
     assert not console_errors, f"Browser console/page errors detected: {console_errors}"
-    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro checks passed! Screenshots in {SCREENSHOT_DIR}")
+    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro v1.0.0 checks passed! Screenshots in {SCREENSHOT_DIR}")
 
 
 if __name__ == "__main__":

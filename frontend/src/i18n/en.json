@@ -416,12 +416,12 @@
     "defaultTimer": "Default timer convention",
     "pwaSection": "Install on iPhone (PWA)",
     "pwaGuide": "In Safari on iPhone: tap the Share button at the bottom of the screen, then select 'Add to Home Screen'. BaristApp will launch full-screen like a native app.",
-    "roadmapSection": "Upcoming phases",
-    "roadmapNote": "You are running BaristApp v0.1.0 (Phase 1 MVP). The features below are planned for later phases and intentionally omitted from active navigation until implemented:",
+    "roadmapSection": "About BaristApp v1.0.0",
+    "roadmapNote": "You are running BaristApp v1.0.0 — self-hosted, subscription-free, and 100% functional without any API key.",
     "roadmapItems": {
-      "phase2": "Phase 2 (v0.2.0): Rule-based barista recommendation engine (no AI required), guided Dial-in, optional AI Coach (Ollama / OpenAI / Anthropic / Gemini), and coffee bag scanning.",
-      "phase3": "Phase 3 (v0.3.0): Advanced statistics, radar taste profile, recipe book, Barista Academy, equipment maintenance log, and coffee discovery.",
-      "phase4": "Phase 4 (v0.4.0): Full offline queue (IndexedDB), notifications, full CSV/JSON import-export, and Home Assistant integration."
+      "phase2": "Extraction journal, offline stopwatch, aroma wheel, guided Dial-in, and Barista Coach (deterministic rules + optional AI).",
+      "phase3": "Advanced statistics, radar taste profile, annual Wrapped, guided recipe book, Barista Academy, maintenance log, and discovery.",
+      "phase4": "IndexedDB offline queue, full CSV & JSON import/export, ntfy/webhook alerts, Home Assistant sensor, and opt-in recipe sharing."
     },
     "dangerSection": "Danger zone",
     "deleteAccount": "Delete my account and all data",

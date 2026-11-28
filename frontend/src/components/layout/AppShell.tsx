@@ -113,9 +113,9 @@ export function AppShell() {
           }}
         >
           <div className="font-semibold" style={{ color: "var(--text-secondary)" }}>
-            BaristApp v0.1.0
+            BaristApp v1.0.0
           </div>
-          <div className="mt-0.5">Phase 1 — MVP</div>
+          <div className="mt-0.5">{isFr ? "Auto-hébergé · 100 % local" : "Self-hosted · Local-first"}</div>
         </div>
       </aside>
 

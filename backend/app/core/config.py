@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "BaristApp"
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     environment: str = Field(default="production")
 
     # Persistence

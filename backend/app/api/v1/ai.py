@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
@@ -45,8 +46,13 @@ def _get_or_create_ai_config(db: Session, user_id: str) -> AIProviderConfig:
     if cfg is None:
         cfg = AIProviderConfig(user_id=user_id, enabled=False, provider="none")
         db.add(cfg)
-        db.commit()
-        db.refresh(cfg)
+        try:
+            db.commit()
+            db.refresh(cfg)
+        except IntegrityError:
+            db.rollback()
+            cfg = db.scalar(select(AIProviderConfig).where(AIProviderConfig.user_id == user_id))
+            assert cfg is not None
     return cfg
 
 

@@ -416,12 +416,12 @@
     "defaultTimer": "Convention de chronométrage par défaut",
     "pwaSection": "Installer sur iPhone (PWA)",
     "pwaGuide": "Dans Safari sur iPhone : touchez le bouton Partager en bas de l'écran, puis sélectionnez « Sur l'écran d'accueil ». BaristApp s'ouvrira alors en plein écran comme une application native.",
-    "roadmapSection": "Fonctionnalités des prochaines phases",
-    "roadmapNote": "Vous utilisez BaristApp v0.1.0 (MVP Phase 1). Les modules ci-dessous sont planifiés pour les phases suivantes et volontairement absents de la navigation tant qu'ils ne sont pas fonctionnels :",
+    "roadmapSection": "À propos de BaristApp v1.0.0",
+    "roadmapNote": "Vous utilisez BaristApp v1.0.0 — auto-hébergée, sans abonnement et 100 % fonctionnelle sans clé API.",
     "roadmapItems": {
-      "phase2": "Phase 2 (v0.2.0) : Moteur de recommandations sans IA, Dial-in guidé, Coach IA optionnel (Ollama / OpenAI / Anthropic / Gemini) et scan de paquets.",
-      "phase3": "Phase 3 (v0.3.0) : Statistiques avancées, profil gustatif radar, carnet de recettes, Barista Academy, entretien matériel et découverte.",
-      "phase4": "Phase 4 (v0.4.0) : Mode hors connexion avancé (IndexedDB), notifications, import/export complet et intégration Home Assistant."
+      "phase2": "Journal d'extraction, chronomètre hors-ligne, roue aromatique, Dial-in guidé et Coach barista (règles déterministes + IA optionnelle).",
+      "phase3": "Statistiques avancées, profil gustatif radar, Wrapped annuel, carnet de recettes guidées, Barista Academy, entretien matériel et découverte.",
+      "phase4": "File hors connexion IndexedDB, import/export CSV & JSON, alertes ntfy/webhooks, capteur Home Assistant et partage volontaire de recettes."
     },
     "dangerSection": "Zone sensible",
     "deleteAccount": "Supprimer mon compte et toutes mes données",

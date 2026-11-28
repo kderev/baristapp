@@ -279,7 +279,7 @@ export function SettingsPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-editorial text-xl font-semibold flex items-center gap-2">
-              <Bot className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
+              <Bot className="w-5 h-5 shrink-0" style={{ color: "var(--accent-primary)" }} />
               {t("aiSettings.title")}
             </h2>
             <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
@@ -430,7 +430,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {/* Transparent Roadmap Status */}
+      {/* About BaristApp v1.0.0 */}
       <Card className="flex items-start gap-3.5">
         <div
           className="w-10 h-10 rounded-xl grid place-items-center shrink-0"
@@ -440,10 +440,21 @@ export function SettingsPage() {
         </div>
         <div className="flex flex-col gap-2">
           <h2 className="font-editorial text-lg font-semibold">{t("settings.roadmapSection")}</h2>
+          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+            {t("settings.roadmapNote")}
+          </p>
           <ul className="text-xs list-disc pl-4 flex flex-col gap-1" style={{ color: "var(--text-secondary)" }}>
+            <li>{t("settings.roadmapItems.phase2")}</li>
             <li>{t("settings.roadmapItems.phase3")}</li>
             <li>{t("settings.roadmapItems.phase4")}</li>
           </ul>
+          <div className="pt-1">
+            <Link to="/integrations">
+              <Button variant="secondary" size="sm">
+                {locale === "en" ? "Data Export, Alerts & Integrations" : "Import/Export, Alertes & Intégrations"}
+              </Button>
+            </Link>
+          </div>
         </div>
       </Card>
 

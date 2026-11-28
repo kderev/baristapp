@@ -3,6 +3,14 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.0.0] — 2026-11-28 (Phase 5 — Première version stable)
+
+### Ajouté & Finalisé
+- **Version stable `v1.0.0`** : uniformisation des versions backend, frontend, interface et `compose.yaml`, ajout de la licence MIT (`LICENSE`).
+- **CI/CD & Modèles GitHub** : workflow CI (`.github/workflows/ci.yml` : Ruff, Pytest, TypeScript, Vitest, Vite build et test fumée Docker), workflow multi-arch GHCR ARM64/AMD64 (`.github/workflows/docker-publish.yml`, déclenché uniquement sur tag `v*.*.*` ou action manuelle), templates d'issues et de Pull Request.
+- **Documentation finale complète** : `README.md`, `ROADMAP.md`, `docs/API.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/DEVELOPER_GUIDE.md` et `docs/INTEGRATIONS.md`.
+- **Validation E2E complète `v1.0.0`** : parcours intégral des modules Phases 1 à 4 sur conteneur Docker réel (`Desktop 1440×900` et `iPhone 15 Pro 393×852`), vérification persistance au redémarrage et sauvegarde à chaud `./scripts/backup.sh`.
+
 ## [0.4.0] — 2026-11-28 (Phase 4 — Mobilité, Hors-ligne & Intégrations)
 
 ### Ajouté

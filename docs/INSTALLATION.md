@@ -60,15 +60,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: baristapp:0.1.0
+    image: baristapp:1.0.0
     container_name: baristapp
+    user: "${BARISTAPP_UID:-1000}:${BARISTAPP_GID:-1000}"
     restart: unless-stopped
     ports:
-      - "8096:8080"
+      - "${BARISTAPP_PORT:-8096}:8080"
     volumes:
       - ./data:/app/data
     environment:
-      - TZ=Europe/Paris
+      - TZ=${TZ:-Europe/Paris}
       - BARISTAPP_DATA_DIR=/app/data
       - BARISTAPP_STATIC_DIR=/app/static
       - BARISTAPP_SECRET_KEY=${BARISTAPP_SECRET_KEY}

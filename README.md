@@ -2,25 +2,40 @@
 
 *« Votre café, sublimé. »* — *« Brew better. Taste more. »*
 
-**BaristApp** (`baristapp`) est une application personnelle et auto-hébergée dédiée au café de spécialité. Elle accompagne les amateurs de café — du débutant au barista expérimenté — pour enregistrer leurs extractions, gérer leur bibliothèque de cafés et leurs lots, suivre leur matériel et affiner leurs réglages au quotidien.
+**BaristApp** (`baristapp`) est une application personnelle, auto-hébergée et mobile-first dédiée au café de spécialité. Elle accompagne les amateurs — du débutant au barista expérimenté — pour enregistrer leurs extractions, affiner leurs réglages (dial-in), comprendre leurs préférences gustatives, entretenir leur matériel et progresser au quotidien.
 
-> **Version actuelle : `v0.1.0` (Phase 1 — MVP fonctionnel)**
-> 100 % fonctionnelle sans clé API ni abonnement. Un seul conteneur Docker léger, compatible ARM64 (Raspberry Pi 4/5) et AMD64.
+> **Version actuelle : `v1.0.0` (Version stable)**
+> 100 % fonctionnelle sans clé API ni abonnement. Un seul conteneur Docker léger, compatible **ARM64** (Raspberry Pi 4/5, Apple Silicon) et **AMD64**, sans PostgreSQL ni Redis requis.
 
 ---
 
-## Fonctionnalités disponibles (`v0.1.0`)
+## Fonctionnalités complètes (`v1.0.0`)
 
-- **Authentification sécurisée** : aucun compte par défaut, création du premier compte administrateur au démarrage, mots de passe Argon2id, sessions `HttpOnly` + protection CSRF, suppression complète du compte.
-- **Onboarding personnalisé** : profil barista (Débutant, Amateur, Passionné, Barista expérimenté), matériel initial et préférences gustatives (chaque étape est facultative et modifiable).
-- **Dashboard « Aujourd'hui »** : café du moment, photo du paquet, fraîcheur (`J+N`), stock estimé, dernière/meilleure/référence extraction et repères fondés exclusivement sur vos données réelles.
-- **Bibliothèque personnelle de cafés & paquets/lots** : distinction entre fiche café et paquets achetés (rachat sans perte d'historique), recherche, filtres, favoris, vues grille/liste, photos sanitizées (suppression EXIF).
-- **Gestion du matériel** : machines, moulins (avec historique des réglages propre à chaque moulin, sans comparaison arbitraire entre moulins) et accessoires. Changer ou supprimer un matériel n'altère jamais l'historique d'extractions.
-- **Journal d'extraction** : modes Rapide, Avancé et Reproduction, pré-remplissage intelligent, données partielles acceptées, calculs automatiques (ratio, débit moyen, coût estimé par tasse), déduction/réconciliation automatique du stock et comparaison côte à côte.
-- **Chronomètre d'extraction intégré** : mode plein écran, conventions de départ (activation pompe, première goutte, fin de préinfusion, personnalisé), calcul par horodatages résistant à la mise en arrière-plan Safari iOS, WakeLock, haptique et signal sonore facultatif.
-- **Évaluation gustative & Roue aromatique interactive** : notation /10, distinction acidité/amertume agréable vs désagréable, sensation en bouche et roue aromatique SVG originale à 12 familles avec intensités.
+### Cœur quotidien & Extraction
+- **Dashboard « Aujourd'hui »** : salutation personnalisée, café actif, photo du paquet, fraîcheur (`J+N`), stock estimé, dernière/meilleure/référence extraction, recommandation barista fondée exclusivement sur vos données réelles et alertes actives.
+- **Bibliothèque personnelle de cafés & paquets/lots** : distinction rigoureuse entre une fiche café (`coffees`) et les paquets/lots achetés (`coffee_bags`), rachat sans perte d'historique, recherche, filtres, favoris, photos sanitizées Pillow (suppression EXIF, WebP ≤ 5 Mo).
+- **Gestion du matériel** : machines, moulins (historique des réglages propre à chaque moulin, sans comparaison arbitraire entre moulins) et accessoires. Modifier ou supprimer un matériel n'altère jamais l'historique (snapshots + `SET NULL`).
+- **Journal d'extraction & Chronomètre intégré** : modes Rapide, Avancé et Reproduction, pré-remplissage intelligent, tolérance totale aux données partielles (aucune division par zéro), calculs automatiques (ratio, débit moyen, coût par tasse), déduction/réconciliation automatique du stock, comparaison côte à côte, et chronomètre plein écran horodaté résistant à la mise en arrière-plan Safari iOS (WakeLock, haptique, son optionnel).
+- **Évaluation gustative & Roue aromatique SVG** : notation /10, distinction acidité/amertume agréable vs désagréable, sensation en bouche et roue aromatique interactive originale à 12 familles avec intensités (1–3).
+
+### Intelligence barista & Dial-in (100 % utilisable sans IA)
+- **Moteur de règles barista déterministe** : recommandations explicables à une seule variable à la fois, fondées sur le goût avant toute norme arbitraire de temps ou ratio, respectueuses de votre matériel réel.
+- **Module Dial-in guidé par paquet** : sessions dédiées avec itérations comparées côte à côte et promotion directe en recette de référence.
+- **Coach Barista & IA optionnelle** : fonctionne sans clé API (mode déterministe) ou connecté à votre fournisseur choisi (**Ollama LAN**, OpenAI, Anthropic, Google Gemini, OpenRouter, API compatible OpenAI) avec chiffrement Fernet au repos, protection SSRF, test de connexion et quota mensuel.
+- **Scan intelligent de paquet** : pré-remplissage assisté soumis au consentement explicite de l'utilisateur avec formulaire de validation manuelle.
+
+### Progression personnelle
+- **Statistiques avancées, Profil gustatif & Wrapped annuel** : filtres multi-critères, consommation et dépenses réelles, écart-type de régularité, graphique radar gustatif transparent (taille d'échantillon `n` affichée) et rétrospective annuelle 100 % fondée sur les données réelles.
+- **Carnet de recettes & Préparation guidée** : 15 recettes de départ bilingues FR/EN, recettes personnelles, conversion directe d'une extraction réussie, export JSON et mode **Préparation guidée** étape par étape avec chronomètre.
+- **Barista Academy** : parcours Débutant, Intermédiaire et Avancé scientifiquement nuancés, quiz interactifs notés, exercices pratiques et leçons suggérées selon vos défauts gustatifs récurrents.
+- **Carnet d'entretien du matériel** : rappels configurables par jours et/ou nombre d'extractions, journal d'opérations (sans inventer de procédure constructeur).
+- **Découverte de cafés** : suggestions génériques d'origines/procédés expliquées + mode *Sortir de mes habitudes* + ajout en liste d'envies (aucun produit commercial inventé).
+
+### Mobilité, Hors-ligne & Intégrations
+- **PWA iPhone & Mode hors connexion (IndexedDB)** : installable sur Safari iOS et Android (`safe-area-inset`), enregistrement d'extractions hors connexion avec file d'attente dédupliquée (`clientId`) et synchronisation automatique au retour du réseau.
+- **Portabilité totale (Import / Export)** : export CSV (extractions, cafés), JSON (recettes, export complet sans secrets) et import JSON validé non destructif avec confirmation explicite.
+- **Notifications, Home Assistant & Partage** : alertes internes par catégorie, intégrations **ntfy** et **Webhooks** (anti-SSRF), capteur REST **Home Assistant** authentifié par jeton Bearer révocable, partage volontaire de recettes par lien lecture seule.
 - **Bilingue FR / EN & Thèmes Clair / Sombre / Automatique**.
-- **Progressive Web App (PWA)** : installable sur iPhone (Safari) et Android, prise en charge des zones sécurisées (`safe-area-inset`).
 
 ---
 
@@ -43,28 +58,31 @@ docker compose up -d --build
 
 Ouvrez ensuite : **`http://<adresse-du-serveur>:8096`**
 
-> **Note sur les images publiques** : aucune image publique GHCR n'est encore publiée à ce stade ; la construction se fait localement depuis les sources via `docker compose up -d --build`.
+> **Permissions Linux/NAS** : si votre utilisateur hôte n'est pas `UID 1000`, définissez `BARISTAPP_UID=$(id -u)` et `BARISTAPP_GID=$(id -g)` dans `.env` (ou lancez `sudo chown -R 1000:1000 data`).
 
 ---
 
 ## Architecture & Stack
 
-- **Conteneur unique non-root (`UID 1000`)** : pas de serveur Node.js en production, pas de PostgreSQL ni de Redis requis.
-- **Backend** : Python 3.12, FastAPI, SQLAlchemy 2.0, SQLite en mode `WAL`, Alembic, Pillow, Argon2id.
-- **Frontend** : React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, Lucide Icons, PWA.
-- **Persistance** : volume unique `/app/data` (base SQLite + images uploadées).
+- **Conteneur unique non-root** : aucun serveur Node.js en production, aucun PostgreSQL ni Redis requis.
+- **Backend** : Python 3.12, FastAPI, SQLAlchemy 2.0, SQLite en mode `WAL`, Alembic, Pillow, Argon2id, Fernet (`cryptography`).
+- **Frontend** : React 19, TypeScript, Vite 6, Tailwind CSS v4, TanStack Query, Recharts (code-splitted), Lucide Icons, PWA + IndexedDB.
+- **Persistance** : volume unique `/app/data` (`baristapp.db` + `uploads/`).
 
 ---
 
 ## Documentation
 
-- [Guide d'installation (Local, Docker, Raspberry Pi / Dockge, HTTPS & PWA iPhone)](docs/INSTALLATION.md)
+- [Guide d'installation (Local, Docker, Raspberry Pi 5 / Dockge, HTTPS & PWA iPhone)](docs/INSTALLATION.md)
+- [Guide utilisateur](docs/USER_GUIDE.md)
+- [Guide développeur](docs/DEVELOPER_GUIDE.md)
 - [Architecture & Modèle de données](ARCHITECTURE.md)
 - [Sécurité & Modèle de menace](SECURITY.md)
 - [Documentation API REST](docs/API.md)
+- [Intégrations (Offline, ntfy, Home Assistant, Balances Bluetooth)](docs/INTEGRATIONS.md)
 - [Sauvegarde, Restauration & Retour arrière](docs/BACKUP_RESTORE.md)
 - [Dépannage](docs/TROUBLESHOOTING.md)
-- [Feuille de route (Phases 1 → 5)](ROADMAP.md)
+- [Feuille de route](ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
 ---
@@ -72,18 +90,21 @@ Ouvrez ensuite : **`http://<adresse-du-serveur>:8096`**
 ## Commandes de développement & tests
 
 ```bash
-# Backend (Pytest + Ruff)
-cd backend && .venv/bin/pytest -v && .venv/bin/ruff check app tests
+# Backend (Ruff + Pytest)
+cd backend && .venv/bin/ruff check app tests && .venv/bin/pytest -v
 
 # Frontend (TypeScript + Vitest + Build)
 cd frontend && npm run typecheck && npm test && npm run build
 
-# Lancer Backend + Frontend en dev local
+# Lancer Backend (:8080) + Frontend (:5173) en développement local
 ./scripts/dev.sh
+
+# Sauvegarde à chaud de la base SQLite WAL + uploads
+./scripts/backup.sh ./data ./backups
 ```
 
 ---
 
 ## Licence
 
-Licence MIT proposée (à confirmer avant publication open source).
+Distribué sous licence [MIT](LICENSE).

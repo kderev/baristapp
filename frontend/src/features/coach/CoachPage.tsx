@@ -213,7 +213,15 @@ export function CoachPage() {
                           }
                     }
                   >
-                    {msg.content}
+                    {msg.content.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                      part.startsWith("**") && part.endsWith("**") ? (
+                        <strong key={idx} className="font-semibold">
+                          {part.slice(2, -2)}
+                        </strong>
+                      ) : (
+                        <span key={idx}>{part}</span>
+                      )
+                    )}
                   </div>
                   {msg.role === "assistant" && (
                     <div className="flex items-center gap-2 text-[10px] px-1" style={{ color: "var(--text-muted)" }}>
