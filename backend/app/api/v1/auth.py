@@ -1,0 +1,293 @@
+"""Authentication endpoints: bootstrap first admin, login, logout, register, session, account deletion."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.api.deps import AuthContext, get_auth_context, get_optional_auth_context
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
+from app.core.security import (
+    auth_rate_limiter,
+    generate_csrf_token,
+    generate_session_token,
+    hash_password,
+    hash_session_token,
+    needs_rehash,
+    verify_password,
+)
+from app.core.uploads import delete_upload_file
+from app.models.upload import UploadedFile
+from app.models.user import User, UserProfile, UserSession
+from app.schemas.auth import (
+    AuthSessionResponse,
+    AuthStatusResponse,
+    BootstrapRequest,
+    DeleteAccountRequest,
+    LoginRequest,
+    RegisterRequest,
+    UserSummary,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _client_key(request: Request, action: str) -> str:
+    host = request.client.host if request.client else "unknown"
+    return f"{action}:{host}"
+
+
+def _enforce_rate_limit(request: Request, action: str, settings: Settings) -> None:
+    allowed, retry_after = auth_rate_limiter.check(
+        _client_key(request, action),
+        max_attempts=settings.auth_rate_limit_max,
+        window_seconds=settings.auth_rate_limit_window_s,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many authentication attempts. Please wait before retrying.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _create_session_cookie(
+    db: Session,
+    user: User,
+    request: Request,
+    response: Response,
+    settings: Settings,
+) -> UserSession:
+    raw_token = generate_session_token()
+    csrf_token = generate_csrf_token()
+    secret_key = settings.resolve_secret_key()
+    now = datetime.now(UTC)
+    expires_at = now + timedelta(days=settings.session_days)
+
+    session_row = UserSession(
+        user_id=user.id,
+        token_hash=hash_session_token(raw_token, secret_key),
+        csrf_token=csrf_token,
+        user_agent=(request.headers.get("user-agent") or "")[:512] or None,
+        expires_at=expires_at,
+        created_at=now,
+        last_seen_at=now,
+    )
+    db.add(session_row)
+    db.commit()
+    db.refresh(session_row)
+
+    response.set_cookie(
+        key=settings.cookie_name,
+        value=raw_token,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=settings.session_days * 24 * 3600,
+        path="/",
+    )
+    return session_row
+
+
+def _build_session_response(user: User, session_row: UserSession) -> AuthSessionResponse:
+    profile = user.profile
+    return AuthSessionResponse(
+        user=UserSummary.model_validate(user),
+        csrf_token=session_row.csrf_token,
+        onboarding_completed=profile.onboarding_completed if profile else False,
+        display_name=profile.display_name if profile else None,
+        locale=profile.locale if profile else "fr",
+        theme=profile.theme if profile else "system",
+    )
+
+
+@router.get("/status", response_model=AuthStatusResponse)
+def get_auth_status(
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    ctx: AuthContext | None = Depends(get_optional_auth_context),
+) -> AuthStatusResponse:
+    user_count = int(db.scalar(select(func.count()).select_from(User)) or 0)
+    return AuthStatusResponse(
+        initialized=user_count > 0,
+        allow_registration=settings.allow_registration,
+        authenticated=ctx is not None,
+    )
+
+
+@router.post("/bootstrap", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
+def bootstrap_first_admin(
+    payload: BootstrapRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthSessionResponse:
+    _enforce_rate_limit(request, "bootstrap", settings)
+
+    existing_count = int(db.scalar(select(func.count()).select_from(User)) or 0)
+    if existing_count > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Instance is already initialized. Please sign in instead.",
+        )
+
+    normalized_email = payload.email.strip().lower()
+    user = User(
+        email=normalized_email,
+        password_hash=hash_password(payload.password),
+        role="admin",
+        is_active=True,
+    )
+    profile = UserProfile(
+        user=user,
+        display_name=payload.display_name.strip() if payload.display_name else None,
+        locale=payload.locale,
+        theme="system",
+        onboarding_completed=False,
+    )
+    db.add(user)
+    db.add(profile)
+    db.commit()
+    db.refresh(user)
+
+    session_row = _create_session_cookie(db, user, request, response, settings)
+    user = db.scalar(select(User).options(selectinload(User.profile)).where(User.id == user.id))  # type: ignore[assignment]
+    return _build_session_response(user, session_row)
+
+
+@router.post("/register", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
+def register_user(
+    payload: RegisterRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthSessionResponse:
+    _enforce_rate_limit(request, "register", settings)
+
+    existing_count = int(db.scalar(select(func.count()).select_from(User)) or 0)
+    if existing_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please initialize the first administrator account via /auth/bootstrap.",
+        )
+    if not settings.allow_registration:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is disabled on this instance.",
+        )
+
+    normalized_email = payload.email.strip().lower()
+    if db.scalar(select(User).where(User.email == normalized_email)) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        )
+
+    user = User(
+        email=normalized_email,
+        password_hash=hash_password(payload.password),
+        role="user",
+        is_active=True,
+    )
+    profile = UserProfile(
+        user=user,
+        display_name=payload.display_name.strip() if payload.display_name else None,
+        locale=payload.locale,
+        theme="system",
+        onboarding_completed=False,
+    )
+    db.add(user)
+    db.add(profile)
+    db.commit()
+    db.refresh(user)
+
+    session_row = _create_session_cookie(db, user, request, response, settings)
+    user = db.scalar(select(User).options(selectinload(User.profile)).where(User.id == user.id))  # type: ignore[assignment]
+    return _build_session_response(user, session_row)
+
+
+@router.post("/login", response_model=AuthSessionResponse)
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthSessionResponse:
+    _enforce_rate_limit(request, "login", settings)
+
+    normalized_email = payload.email.strip().lower()
+    user = db.scalar(
+        select(User).options(selectinload(User.profile)).where(User.email == normalized_email)
+    )
+    if (
+        user is None
+        or not user.is_active
+        or not verify_password(user.password_hash, payload.password)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if needs_rehash(user.password_hash):
+        user.password_hash = hash_password(payload.password)
+        db.add(user)
+        db.commit()
+
+    session_row = _create_session_cookie(db, user, request, response, settings)
+    return _build_session_response(user, session_row)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    response: Response,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    db.delete(ctx.session)
+    db.commit()
+    response.delete_cookie(key=settings.cookie_name, path="/")
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers=response.headers)
+
+
+@router.get("/me", response_model=AuthSessionResponse)
+def get_me(ctx: AuthContext = Depends(get_auth_context)) -> AuthSessionResponse:
+    return _build_session_response(ctx.user, ctx.session)
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_own_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    if payload.confirm_text.strip().upper() != "DELETE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please confirm deletion by typing DELETE.",
+        )
+    if not verify_password(ctx.user.password_hash, payload.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid password.",
+        )
+
+    # Remove uploaded files from disk before cascading DB deletion
+    uploads = list(db.scalars(select(UploadedFile).where(UploadedFile.user_id == ctx.user.id)))
+    for upload in uploads:
+        delete_upload_file(settings, upload.relative_path)
+
+    db.delete(ctx.user)
+    db.commit()
+    response.delete_cookie(key=settings.cookie_name, path="/")
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers=response.headers)

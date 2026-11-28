@@ -1,0 +1,30 @@
+"""Export all ORM models so Alembic and metadata discovery find them reliably."""
+
+from app.models.base import Base
+from app.models.coffee import Coffee, CoffeeBag
+from app.models.equipment import Accessory, Grinder, Machine
+from app.models.extraction import (
+    Extraction,
+    ExtractionAccessory,
+    TastingAroma,
+    TastingEvaluation,
+)
+from app.models.upload import UploadedFile
+from app.models.user import User, UserProfile, UserSession
+
+__all__ = [
+    "Accessory",
+    "Base",
+    "Coffee",
+    "CoffeeBag",
+    "Extraction",
+    "ExtractionAccessory",
+    "Grinder",
+    "Machine",
+    "TastingAroma",
+    "TastingEvaluation",
+    "UploadedFile",
+    "User",
+    "UserProfile",
+    "UserSession",
+]

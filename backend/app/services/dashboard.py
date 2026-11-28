@@ -1,0 +1,311 @@
+"""Dashboard Today service — strictly grounded in real persisted user records."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.models.coffee import Coffee, CoffeeBag
+from app.models.equipment import Accessory, Grinder, Machine
+from app.models.extraction import Extraction, TastingEvaluation
+from app.models.user import UserProfile
+from app.schemas.dashboard import (
+    ActiveCoffeeSummary,
+    DashboardTodayResponse,
+    ProgressSummary,
+)
+from app.schemas.extraction import (
+    ExtractionAccessoryResponse,
+    ExtractionResponse,
+    TastingAromaResponse,
+    TastingEvaluationResponse,
+)
+from app.services.calculations import compute_days_since_roast
+
+
+def serialize_extraction(extraction: Extraction) -> ExtractionResponse:
+    tasting_resp: TastingEvaluationResponse | None = None
+    if extraction.tasting is not None:
+        tasting_resp = TastingEvaluationResponse(
+            id=extraction.tasting.id,
+            extraction_id=extraction.tasting.extraction_id,
+            overall_rating=extraction.tasting.overall_rating,
+            acidity=extraction.tasting.acidity,
+            acidity_quality=extraction.tasting.acidity_quality,
+            bitterness=extraction.tasting.bitterness,
+            bitterness_quality=extraction.tasting.bitterness_quality,
+            sweetness=extraction.tasting.sweetness,
+            body=extraction.tasting.body,
+            mouthfeel=extraction.tasting.mouthfeel,
+            astringency=extraction.tasting.astringency,
+            balance=extraction.tasting.balance,
+            finish_length=extraction.tasting.finish_length,
+            intensity=extraction.tasting.intensity,
+            tasting_notes=extraction.tasting.tasting_notes,
+            aromas=[
+                TastingAromaResponse(
+                    id=a.id,
+                    category=a.category,
+                    descriptor=a.descriptor,
+                    intensity=a.intensity,
+                )
+                for a in extraction.tasting.aromas
+            ],
+        )
+
+    return ExtractionResponse(
+        id=extraction.id,
+        extracted_at=extraction.extracted_at,
+        coffee_id=extraction.coffee_id,
+        coffee_bag_id=extraction.coffee_bag_id,
+        machine_id=extraction.machine_id,
+        grinder_id=extraction.grinder_id,
+        coffee_name_snapshot=extraction.coffee_name_snapshot,
+        machine_name_snapshot=extraction.machine_name_snapshot,
+        grinder_name_snapshot=extraction.grinder_name_snapshot,
+        grinder_unit_snapshot=extraction.grinder_unit_snapshot,
+        method=extraction.method,
+        grind_setting=extraction.grind_setting,
+        dose_g=extraction.dose_g,
+        yield_g=extraction.yield_g,
+        duration_s=extraction.duration_s,
+        timer_convention=extraction.timer_convention,
+        preinfusion_s=extraction.preinfusion_s,
+        temperature_label=extraction.temperature_label,
+        pressure_bar=extraction.pressure_bar,
+        basket_type=extraction.basket_type,
+        puck_prep_quality=extraction.puck_prep_quality,
+        notes=extraction.notes,
+        photo_id=extraction.photo_id,
+        is_favorite=extraction.is_favorite,
+        is_reference=extraction.is_reference,
+        brew_ratio=extraction.brew_ratio,
+        avg_flow_rate_g_s=extraction.avg_flow_rate_g_s,
+        estimated_cost=extraction.estimated_cost,
+        estimated_cost_currency=extraction.estimated_cost_currency,
+        accessories=[
+            ExtractionAccessoryResponse(
+                accessory_id=link.accessory_id,
+                accessory_name_snapshot=link.accessory_name_snapshot,
+            )
+            for link in extraction.accessory_links
+        ],
+        tasting=tasting_resp,
+        created_at=extraction.created_at,
+        updated_at=extraction.updated_at,
+    )
+
+
+def _extraction_options():
+    return (
+        selectinload(Extraction.accessory_links),
+        selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas),
+    )
+
+
+def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
+    profile = db.get(UserProfile, user_id)
+
+    has_equipment = any(
+        db.scalar(
+            select(func.count())
+            .select_from(model)
+            .where(model.user_id == user_id, model.is_archived.is_(False))
+        )
+        for model in (Machine, Grinder, Accessory)
+    )
+    total_coffees = int(
+        db.scalar(select(func.count()).select_from(Coffee).where(Coffee.user_id == user_id)) or 0
+    )
+    total_extractions = int(
+        db.scalar(select(func.count()).select_from(Extraction).where(Extraction.user_id == user_id))
+        or 0
+    )
+
+    seven_days_ago = datetime.now(UTC) - timedelta(days=7)
+    extractions_last_7 = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Extraction)
+            .where(Extraction.user_id == user_id, Extraction.extracted_at >= seven_days_ago)
+        )
+        or 0
+    )
+
+    avg_rating_overall_raw = db.scalar(
+        select(func.avg(TastingEvaluation.overall_rating))
+        .join(Extraction, TastingEvaluation.extraction_id == Extraction.id)
+        .where(Extraction.user_id == user_id, TastingEvaluation.overall_rating.is_not(None))
+    )
+    avg_rating_7_raw = db.scalar(
+        select(func.avg(TastingEvaluation.overall_rating))
+        .join(Extraction, TastingEvaluation.extraction_id == Extraction.id)
+        .where(
+            Extraction.user_id == user_id,
+            Extraction.extracted_at >= seven_days_ago,
+            TastingEvaluation.overall_rating.is_not(None),
+        )
+    )
+
+    recent_rows = list(
+        db.scalars(
+            select(Extraction)
+            .options(*_extraction_options())
+            .where(Extraction.user_id == user_id)
+            .order_by(Extraction.extracted_at.desc())
+            .limit(5)
+        )
+    )
+    last_extraction = recent_rows[0] if recent_rows else None
+
+    # Determine active coffee: priority to status == "active", else coffee of last extraction, else most recent in_stock
+    active_coffee_obj: Coffee | None = db.scalar(
+        select(Coffee)
+        .options(selectinload(Coffee.bags))
+        .where(Coffee.user_id == user_id, Coffee.status == "active")
+        .order_by(Coffee.updated_at.desc())
+        .limit(1)
+    )
+    if active_coffee_obj is None and last_extraction is not None and last_extraction.coffee_id:
+        active_coffee_obj = db.scalar(
+            select(Coffee)
+            .options(selectinload(Coffee.bags))
+            .where(Coffee.user_id == user_id, Coffee.id == last_extraction.coffee_id)
+        )
+    if active_coffee_obj is None:
+        active_coffee_obj = db.scalar(
+            select(Coffee)
+            .options(selectinload(Coffee.bags))
+            .where(Coffee.user_id == user_id, Coffee.status == "in_stock")
+            .order_by(Coffee.updated_at.desc())
+            .limit(1)
+        )
+
+    active_coffee_summary: ActiveCoffeeSummary | None = None
+    best_for_active: Extraction | None = None
+    ref_for_active: Extraction | None = None
+
+    if active_coffee_obj is not None:
+        active_bag: CoffeeBag | None = next(
+            (b for b in active_coffee_obj.bags if b.status == "active"),
+            next((b for b in active_coffee_obj.bags if b.status == "unopened"), None),
+        )
+        coffee_extraction_count = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Extraction)
+                .where(Extraction.user_id == user_id, Extraction.coffee_id == active_coffee_obj.id)
+            )
+            or 0
+        )
+
+        # Estimate remaining shots ONLY if we have a real average dose from this user's extractions
+        avg_dose_raw = db.scalar(
+            select(func.avg(Extraction.dose_g)).where(
+                Extraction.user_id == user_id,
+                Extraction.coffee_id == active_coffee_obj.id,
+                Extraction.dose_g.is_not(None),
+                Extraction.dose_g > 0,
+            )
+        )
+        est_shots: int | None = None
+        if (
+            active_bag is not None
+            and active_bag.remaining_weight_g is not None
+            and avg_dose_raw is not None
+            and avg_dose_raw > 0
+        ):
+            est_shots = int(active_bag.remaining_weight_g // float(avg_dose_raw))
+
+        active_coffee_summary = ActiveCoffeeSummary(
+            coffee_id=active_coffee_obj.id,
+            name=active_coffee_obj.name,
+            roaster=active_coffee_obj.roaster,
+            origin_country=active_coffee_obj.origin_country,
+            photo_id=active_coffee_obj.photo_id,
+            active_bag_id=active_bag.id if active_bag else None,
+            roast_date=active_bag.roast_date if active_bag else None,
+            days_since_roast=compute_days_since_roast(active_bag.roast_date)
+            if active_bag
+            else None,
+            initial_weight_g=active_bag.initial_weight_g if active_bag else None,
+            remaining_weight_g=active_bag.remaining_weight_g if active_bag else None,
+            estimated_remaining_shots=est_shots,
+            extraction_count=coffee_extraction_count,
+        )
+
+        best_for_active = db.scalar(
+            select(Extraction)
+            .options(*_extraction_options())
+            .join(TastingEvaluation, TastingEvaluation.extraction_id == Extraction.id)
+            .where(
+                Extraction.user_id == user_id,
+                Extraction.coffee_id == active_coffee_obj.id,
+                TastingEvaluation.overall_rating.is_not(None),
+            )
+            .order_by(TastingEvaluation.overall_rating.desc(), Extraction.extracted_at.desc())
+            .limit(1)
+        )
+        ref_for_active = db.scalar(
+            select(Extraction)
+            .options(*_extraction_options())
+            .where(
+                Extraction.user_id == user_id,
+                Extraction.coffee_id == active_coffee_obj.id,
+                Extraction.is_reference.is_(True),
+            )
+            .order_by(Extraction.extracted_at.desc())
+            .limit(1)
+        )
+
+    # Factual context note ONLY derived from real logged data (never invented on empty state)
+    factual_note_key: str | None = None
+    factual_note_params: dict[str, str | int | float] = {}
+    if last_extraction is not None:
+        if (
+            last_extraction.tasting
+            and last_extraction.tasting.acidity_quality == "unpleasant_sharp"
+        ):
+            factual_note_key = "last_shot_sharp_acidity"
+        elif (
+            last_extraction.tasting
+            and last_extraction.tasting.bitterness_quality == "excessive_harsh"
+        ):
+            factual_note_key = "last_shot_harsh_bitterness"
+        elif last_extraction.tasting and last_extraction.tasting.overall_rating is not None:
+            factual_note_key = "last_shot_rated"
+            factual_note_params["rating"] = round(last_extraction.tasting.overall_rating, 1)
+        else:
+            factual_note_key = "last_shot_unrated"
+
+    return DashboardTodayResponse(
+        display_name=profile.display_name if profile else None,
+        onboarding_completed=profile.onboarding_completed if profile else False,
+        has_equipment=has_equipment,
+        has_coffees=total_coffees > 0,
+        has_extractions=total_extractions > 0,
+        active_coffee=active_coffee_summary,
+        last_extraction=serialize_extraction(last_extraction) if last_extraction else None,
+        best_extraction_for_active_coffee=serialize_extraction(best_for_active)
+        if best_for_active
+        else None,
+        reference_extraction_for_active_coffee=serialize_extraction(ref_for_active)
+        if ref_for_active
+        else None,
+        recent_extractions=[serialize_extraction(e) for e in recent_rows],
+        progress=ProgressSummary(
+            total_extractions=total_extractions,
+            extractions_last_7_days=extractions_last_7,
+            total_coffees=total_coffees,
+            avg_rating_last_7_days=round(float(avg_rating_7_raw), 1)
+            if avg_rating_7_raw is not None
+            else None,
+            avg_rating_overall=round(float(avg_rating_overall_raw), 1)
+            if avg_rating_overall_raw is not None
+            else None,
+        ),
+        factual_note_key=factual_note_key,
+        factual_note_params=factual_note_params,
+    )

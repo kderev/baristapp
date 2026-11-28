@@ -1,0 +1,38 @@
+services:
+  baristapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: baristapp:0.1.0
+    container_name: baristapp
+    user: "${BARISTAPP_UID:-1000}:${BARISTAPP_GID:-1000}"
+    restart: unless-stopped
+    ports:
+      - "${BARISTAPP_PORT:-8096}:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+      - BARISTAPP_DATA_DIR=/app/data
+      - BARISTAPP_STATIC_DIR=/app/static
+      - BARISTAPP_SECRET_KEY=${BARISTAPP_SECRET_KEY:-}
+      - BARISTAPP_COOKIE_SECURE=${BARISTAPP_COOKIE_SECURE:-false}
+      - BARISTAPP_ALLOW_REGISTRATION=${BARISTAPP_ALLOW_REGISTRATION:-false}
+      - BARISTAPP_SESSION_DAYS=${BARISTAPP_SESSION_DAYS:-30}
+      - BARISTAPP_MAX_UPLOAD_MB=${BARISTAPP_MAX_UPLOAD_MB:-5}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

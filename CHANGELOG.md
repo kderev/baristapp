@@ -1,0 +1,12 @@
+# Changelog
+
+Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
+
+## [0.1.0] — 2026-11-28 (Phase 1 — MVP fonctionnel)
+
+### Ajouté
+- Étape 0 : Architecture technique (`ARCHITECTURE.md`), modèle de menace et sécurité (`SECURITY.md`), feuille de route (`ROADMAP.md`), conventions (`AGENTS.md`), guide de contribution (`CONTRIBUTING.md`), identité visuelle vectorielle (`docs/brand/logo.svg`), configuration de base (`.gitignore`, `.dockerignore`, `.env.example`).
+- Phase 1A (Backend MVP `v0.1.0`) : API FastAPI complète (`/api/v1`), SQLite WAL + migrations Alembic, authentification Argon2id + cookies `HttpOnly` + CSRF + rate limiting, onboarding & profil, matériel (machines, moulins, accessoires + historique des réglages), cafés & paquets/lots séparés, journal d'extraction avec snapshots historiques, calculs sans division par zéro, déduction/réconciliation automatique du stock, évaluation gustative & arômes, uploads d'images sanitizés Pillow (suppression EXIF), dashboard Aujourd'hui et suite de tests Pytest (16 tests).
+- Phase 1B (Frontend & PWA MVP `v0.1.0`) : interface React 19 + TypeScript + Vite 6 + Tailwind CSS v4 bilingue FR/EN, thèmes clair/sombre/système, direction artistique café de spécialité, navigation mobile 5 onglets (safe-area iPhone) + sidebar desktop, écrans Auth/Bootstrap, Onboarding progressif, Aujourd'hui, Mes cafés & paquets/lots, Mon matériel, Nouvelle extraction (modes Rapide/Avancé/Reproduction), Chronomètre plein écran horodaté hors-ligne (WakeLock, haptique, son), Évaluation gustative & Roue aromatique SVG originale (12 familles), Journal & comparaison côte à côte, Paramètres, PWA installable (`manifest.webmanifest`, icônes PNG/SVG, `sw.js`, `offline.html`) et tests Vitest (5 tests).
+- Phase 1C (Docker, Validation E2E & Documentation `v0.1.0`) : `Dockerfile` multi-stage non-root (compatible ARM64/AMD64, 335 Mo, ~63 MiB RAM au repos), `compose.yaml` (port 8096, `cap_drop: ALL`, `no-new-privileges`, UID/GID configurable), `scripts/dev.sh`, `scripts/backup.sh` (sauvegarde SQLite WAL à chaud), tests E2E & inspection visuelle Playwright Desktop (`1440×900`) + iPhone 15 Pro (`393×852`), test de persistance après redémarrage Docker, et documentation complète (`README.md`, `docs/INSTALLATION.md`, `docs/BACKUP_RESTORE.md`, `docs/API.md`, `docs/TROUBLESHOOTING.md`).

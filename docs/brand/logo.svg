@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="Logo BaristApp">
+  <!-- Fond arrondi espresso profond -->
+  <rect width="512" height="512" rx="116" fill="#231812"/>
+  <!-- Halo subtil chaleureux sans gradient excessif -->
+  <rect x="20" y="20" width="472" height="472" rx="98" stroke="#5C6B4D" stroke-opacity="0.35" stroke-width="4"/>
+
+  <!-- Porte-filtre minimaliste (panier + poignée horizontale) -->
+  <path d="M132 152H316V184C316 218 288 244 254 244H194C160 244 132 218 132 184V152Z" fill="#F7F3EC"/>
+  <!-- Anneau supérieur du porte-filtre -->
+  <rect x="116" y="132" width="216" height="24" rx="12" fill="#C9B596"/>
+  <!-- Poignée du porte-filtre -->
+  <path d="M316 144H394C405 144 414 153 414 164C414 175 405 184 394 184H316V144Z" fill="#5C6B4D"/>
+  <!-- Bec verseur -->
+  <path d="M208 244H240V268C240 276 233 282 224 282C215 282 208 276 208 268V244Z" fill="#C9B596"/>
+
+  <!-- Goutte d'extraction ambrée -->
+  <path d="M224 300C224 300 198 338 198 358C198 372.359 209.641 384 224 384C238.359 384 250 372.359 250 358C250 338 224 300 224 300Z" fill="#C57D46"/>
+  <!-- Reflet discret dans la goutte -->
+  <path d="M214 352C214 360 218 366 222 368" stroke="#F7F3EC" stroke-width="4" stroke-linecap="round" stroke-opacity="0.7"/>
+
+  <!-- Ondes subtiles en tasse -->
+  <path d="M168 410C184 420 204 424 224 424C244 424 264 420 280 410" stroke="#EFE8DC" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round"/>
+</svg>

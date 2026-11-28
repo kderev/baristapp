@@ -1,0 +1,178 @@
+"""End-to-end & visual Playwright verification against the live BaristApp Docker container.
+
+Verifies the full MVP user journey on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
+captures screenshots for visual inspection, and verifies zero console/page errors or horizontal overflow.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from playwright.sync_api import Page, expect, sync_playwright
+
+BASE_URL = os.environ.get("BARISTAPP_E2E_URL", "http://127.0.0.1:8096")
+SCREENSHOT_DIR = Path(os.environ.get("BARISTAPP_SCREENSHOT_DIR", "/tmp/baristapp_screenshots"))
+
+
+def assert_no_horizontal_overflow(page: Page, label: str) -> None:
+    overflow = page.evaluate(
+        "() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"
+    )
+    assert not overflow, f"Horizontal overflow detected on {label}"
+
+
+def run_e2e() -> None:
+    SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+    console_errors: list[str] = []
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+
+        # --- 1. Desktop (1440x900) Full Flow ---
+        desktop_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="fr-FR")
+        page = desktop_ctx.new_page()
+        page.on("pageerror", lambda err: console_errors.append(f"pageerror: {err}"))
+        page.on(
+            "console",
+            lambda msg: console_errors.append(f"console.error: {msg.text}")
+            if msg.type == "error"
+            else None,
+        )
+
+        # Open app -> First-run Bootstrap screen
+        page.goto(BASE_URL, wait_until="networkidle")
+        expect(page.get_by_role("heading", name="Créer votre compte BaristApp")).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-bootstrap")
+        page.screenshot(path=str(SCREENSHOT_DIR / "01_desktop_bootstrap.png"))
+
+        page.fill("#auth-name", "Kevin")
+        page.fill("#auth-email", "kevin@baristapp.dev")
+        page.fill("#auth-password", "EspressoSpecialite2026!")
+        page.get_by_role("button", name="Créer mon compte").click()
+
+        # Onboarding Step 1 -> 4
+        expect(page.get_by_role("heading", name="Bienvenue sur BaristApp")).to_be_visible()
+        page.get_by_role("button", name="Continuer").click()
+
+        # Step 2: Equipment
+        expect(page.get_by_role("heading", name="Votre matériel")).to_be_visible()
+        page.get_by_placeholder("Ex. De'Longhi, Sage, Profitec...").fill("De'Longhi")
+        page.get_by_placeholder("Ex. La Specialista Arte EC9155").fill("La Specialista Arte EC9155")
+        page.get_by_placeholder("51, 54 ou 58").fill("51")
+        page.get_by_placeholder("Ex. Kingrinder, DF, Baratza...").fill("Kingrinder")
+        page.get_by_placeholder("Ex. K2, DF54, Niche Zero").fill("K2")
+        page.get_by_role("button", name="Continuer").click()
+
+        # Step 3: Taste preferences
+        expect(page.get_by_role("heading", name="Vos préférences gustatives")).to_be_visible()
+        page.get_by_role("button", name="Agrumes").click()
+        page.get_by_role("button", name="Continuer").click()
+
+        # Step 4: Summary -> Finish
+        expect(page.get_by_role("heading", name="Votre espace barista est prêt")).to_be_visible()
+        page.get_by_role("button", name="Terminer").click()
+
+        # Today Dashboard (Empty state -> strictly honest, zero fake recs)
+        expect(page.get_by_text("Prêt pour votre première extraction ?")).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-today-empty")
+        page.screenshot(path=str(SCREENSHOT_DIR / "02_desktop_today_empty.png"))
+
+        # Add a Coffee with initial bag
+        page.get_by_role("link", name="Mes cafés").click()
+        expect(page.get_by_role("heading", name="Mes cafés")).to_be_visible()
+        page.get_by_role("button", name="Ajouter un café").first.click()
+        page.get_by_placeholder("Ex. Éthiopie Yirgacheffe").fill("Éthiopie Yirgacheffe Worka")
+        page.get_by_placeholder("Ex. Lomi, Kawa...").fill("Torréfacteur Local")
+        page.get_by_placeholder("Ex. Éthiopie", exact=True).fill("Éthiopie")
+        page.get_by_placeholder("Bergamote, Citron, Jasmin").fill("Bergamote, Citron, Jasmin")
+        page.get_by_placeholder("15.50").fill("14.50")
+        page.get_by_role("button", name="Enregistrer").click()
+        expect(page.get_by_text("Éthiopie Yirgacheffe Worka")).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-coffees")
+        page.screenshot(path=str(SCREENSHOT_DIR / "03_desktop_coffees.png"))
+
+        # Log an Extraction with live stopwatch + tasting + aroma wheel
+        page.get_by_role("link", name="Nouvelle extraction").click()
+        expect(page.get_by_role("heading", name="Nouvelle extraction")).to_be_visible()
+
+        # Start and stop stopwatch briefly
+        page.get_by_role("button", name="Démarrer").click()
+        page.wait_for_timeout(400)
+        page.get_by_role("button", name="Arrêter").click()
+
+        # Select coffee and enter brew telemetry
+        page.locator("select").nth(1).select_option(index=1)
+        page.get_by_placeholder("18.0").fill("18")
+        page.get_by_placeholder("36.0").fill("36")
+        page.get_by_placeholder("27.0").fill("27")
+        page.get_by_placeholder("Ex. 42").fill("42")
+        expect(page.get_by_test_id("live-ratio")).to_have_text("1:2")
+
+        # Tasting: select aroma descriptor & rating
+        page.get_by_role("button", name="Bergamote").click()
+        page.locator('input[type="range"]').fill("8.5")
+        assert_no_horizontal_overflow(page, "desktop-extract")
+        page.screenshot(path=str(SCREENSHOT_DIR / "04_desktop_extract.png"), full_page=True)
+
+        page.get_by_role("button", name="Enregistrer l'extraction").click()
+
+        # Populated Today Dashboard
+        expect(page.get_by_text("Éthiopie Yirgacheffe Worka").first).to_be_visible()
+        expect(page.get_by_text("232 g estimés restants")).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-today-populated")
+        page.screenshot(path=str(SCREENSHOT_DIR / "05_desktop_today_populated.png"), full_page=True)
+
+        # Equipment page & grinder history
+        page.get_by_role("link", name="Matériel").click()
+        expect(page.get_by_text("De'Longhi La Specialista Arte EC9155")).to_be_visible()
+        page.get_by_role("button", name="Moulins").click()
+        expect(page.get_by_text("Kingrinder K2")).to_be_visible()
+        assert_no_horizontal_overflow(page, "desktop-equipment")
+
+        # --- 2. Mobile iPhone 15 Pro (393x852) Visual & Functional Check ---
+        mobile_ctx = browser.new_context(
+            viewport={"width": 393, "height": 852},
+            device_scale_factor=2,
+            is_mobile=True,
+            has_touch=True,
+            locale="fr-FR",
+        )
+        m_page = mobile_ctx.new_page()
+        m_page.on("pageerror", lambda err: console_errors.append(f"mobile pageerror: {err}"))
+
+        m_page.goto(BASE_URL, wait_until="networkidle")
+        m_page.fill("#auth-email", "kevin@baristapp.dev")
+        m_page.fill("#auth-password", "EspressoSpecialite2026!")
+        m_page.get_by_role("button", name="Se connecter").click()
+
+        expect(m_page.get_by_text("Éthiopie Yirgacheffe Worka").first).to_be_visible()
+        assert_no_horizontal_overflow(m_page, "mobile-today-light")
+        m_page.screenshot(path=str(SCREENSHOT_DIR / "06_mobile_today_light.png"), full_page=True)
+
+        # Switch to Dark mode + English in Settings to verify both themes & i18n on mobile
+        m_page.get_by_role("link", name="Profil").click()
+        expect(m_page.get_by_role("heading", name="Profil & Paramètres")).to_be_visible()
+        m_page.get_by_role("button", name="Sombre").click()
+        m_page.wait_for_timeout(200)
+        assert_no_horizontal_overflow(m_page, "mobile-settings-dark")
+        m_page.screenshot(path=str(SCREENSHOT_DIR / "07_mobile_settings_dark.png"))
+
+        # Check Mobile Today in Dark Mode
+        m_page.get_by_role("link", name="Aujourd'hui").click()
+        expect(m_page.get_by_text("Éthiopie Yirgacheffe Worka").first).to_be_visible()
+        m_page.screenshot(path=str(SCREENSHOT_DIR / "08_mobile_today_dark.png"))
+
+        # Check Mobile Extract + Stopwatch
+        m_page.get_by_role("link", name="Extraire").click()
+        expect(m_page.get_by_role("heading", name="Nouvelle extraction")).to_be_visible()
+        assert_no_horizontal_overflow(m_page, "mobile-extract-dark")
+        m_page.screenshot(path=str(SCREENSHOT_DIR / "09_mobile_extract_dark.png"))
+
+        browser.close()
+
+    assert not console_errors, f"Browser console/page errors detected: {console_errors}"
+    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro checks passed! Screenshots in {SCREENSHOT_DIR}")
+
+
+if __name__ == "__main__":
+    run_e2e()

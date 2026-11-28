@@ -1,0 +1,198 @@
+import type {
+  Accessory,
+  AuthSession,
+  AuthStatus,
+  Coffee,
+  CoffeeBag,
+  DashboardToday,
+  Extraction,
+  ExtractionPrefill,
+  Grinder,
+  GrinderHistoryEntry,
+  Machine,
+  Profile,
+  TastingEvaluation,
+} from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+let currentCsrfToken: string | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  currentCsrfToken = token;
+}
+
+export function getUploadUrl(photoId: string | null | undefined): string | null {
+  if (!photoId) return null;
+  return `/api/v1/uploads/${photoId}`;
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+
+  if (!(options.body instanceof FormData) && options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && currentCsrfToken) {
+    headers.set("X-CSRF-Token", currentCsrfToken);
+  }
+
+  const response = await fetch(`/api/v1${path}`, {
+    ...options,
+    method,
+    headers,
+    credentials: "include",
+  });
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  const body = isJson ? await response.json() : null;
+
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    if (body && typeof body.detail === "string") {
+      detail = body.detail;
+    } else if (body && Array.isArray(body.detail) && body.detail[0]?.msg) {
+      detail = String(body.detail[0].msg);
+    }
+    throw new ApiError(response.status, detail);
+  }
+
+  return body as T;
+}
+
+export const api = {
+  // Auth
+  getAuthStatus: () => request<AuthStatus>("/auth/status"),
+  getMe: () => request<AuthSession>("/auth/me"),
+  bootstrap: (payload: { email: string; password: string; display_name?: string; locale?: string }) =>
+    request<AuthSession>("/auth/bootstrap", { method: "POST", body: JSON.stringify(payload) }),
+  register: (payload: { email: string; password: string; display_name?: string; locale?: string }) =>
+    request<AuthSession>("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
+  login: (payload: { email: string; password: string }) =>
+    request<AuthSession>("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  deleteAccount: (payload: { password: string; confirm_text: string }) =>
+    request<void>("/auth/account", { method: "DELETE", body: JSON.stringify(payload) }),
+
+  // Profile & Onboarding
+  getProfile: () => request<Profile>("/profile"),
+  updateProfile: (payload: Partial<Profile>) =>
+    request<Profile>("/profile", { method: "PATCH", body: JSON.stringify(payload) }),
+  completeOnboarding: (payload: Record<string, unknown>) =>
+    request<Profile>("/profile/onboarding", { method: "POST", body: JSON.stringify(payload) }),
+
+  // Dashboard
+  getTodayDashboard: () => request<DashboardToday>("/dashboard/today"),
+
+  // Equipment
+  listMachines: (includeArchived = false) =>
+    request<Machine[]>(`/equipment/machines?include_archived=${includeArchived}`),
+  createMachine: (payload: Record<string, unknown>) =>
+    request<Machine>("/equipment/machines", { method: "POST", body: JSON.stringify(payload) }),
+  updateMachine: (id: string, payload: Record<string, unknown>) =>
+    request<Machine>(`/equipment/machines/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteMachine: (id: string) =>
+    request<void>(`/equipment/machines/${id}`, { method: "DELETE" }),
+
+  listGrinders: (includeArchived = false) =>
+    request<Grinder[]>(`/equipment/grinders?include_archived=${includeArchived}`),
+  createGrinder: (payload: Record<string, unknown>) =>
+    request<Grinder>("/equipment/grinders", { method: "POST", body: JSON.stringify(payload) }),
+  updateGrinder: (id: string, payload: Record<string, unknown>) =>
+    request<Grinder>(`/equipment/grinders/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteGrinder: (id: string) =>
+    request<void>(`/equipment/grinders/${id}`, { method: "DELETE" }),
+  getGrinderHistory: (id: string) =>
+    request<GrinderHistoryEntry[]>(`/equipment/grinders/${id}/settings-history`),
+
+  listAccessories: (includeArchived = false) =>
+    request<Accessory[]>(`/equipment/accessories?include_archived=${includeArchived}`),
+  createAccessory: (payload: Record<string, unknown>) =>
+    request<Accessory>("/equipment/accessories", { method: "POST", body: JSON.stringify(payload) }),
+  updateAccessory: (id: string, payload: Record<string, unknown>) =>
+    request<Accessory>(`/equipment/accessories/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteAccessory: (id: string) =>
+    request<void>(`/equipment/accessories/${id}`, { method: "DELETE" }),
+
+  // Coffees & Bags
+  listCoffees: (params: Record<string, string | boolean | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== "" && v !== false) qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<Coffee[]>(`/coffees${suffix}`);
+  },
+  getCoffee: (id: string) => request<Coffee>(`/coffees/${id}`),
+  createCoffee: (payload: Record<string, unknown>) =>
+    request<Coffee>("/coffees", { method: "POST", body: JSON.stringify(payload) }),
+  updateCoffee: (id: string, payload: Record<string, unknown>) =>
+    request<Coffee>(`/coffees/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteCoffee: (id: string) =>
+    request<void>(`/coffees/${id}`, { method: "DELETE" }),
+
+  createCoffeeBag: (coffeeId: string, payload: Record<string, unknown>) =>
+    request<CoffeeBag>(`/coffees/${coffeeId}/bags`, { method: "POST", body: JSON.stringify(payload) }),
+  updateCoffeeBag: (bagId: string, payload: Record<string, unknown>) =>
+    request<CoffeeBag>(`/coffees/bags/${bagId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteCoffeeBag: (bagId: string) =>
+    request<void>(`/coffees/bags/${bagId}`, { method: "DELETE" }),
+
+  // Extractions
+  listExtractions: (params: Record<string, string | number | boolean | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== "" && v !== false) qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<Extraction[]>(`/extractions${suffix}`);
+  },
+  getExtraction: (id: string) => request<Extraction>(`/extractions/${id}`),
+  getExtractionPrefill: (coffeeId?: string) => {
+    const qs = coffeeId ? `?coffee_id=${encodeURIComponent(coffeeId)}` : "";
+    return request<ExtractionPrefill>(`/extractions/prefill${qs}`);
+  },
+  createExtraction: (payload: Record<string, unknown>) =>
+    request<Extraction>("/extractions", { method: "POST", body: JSON.stringify(payload) }),
+  updateExtraction: (id: string, payload: Record<string, unknown>) =>
+    request<Extraction>(`/extractions/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  upsertTasting: (id: string, payload: TastingEvaluation) =>
+    request<Extraction>(`/extractions/${id}/tasting`, { method: "PUT", body: JSON.stringify(payload) }),
+  duplicateExtraction: (id: string) =>
+    request<Extraction>(`/extractions/${id}/duplicate`, { method: "POST" }),
+  compareExtractions: (ids: string[]) => {
+    const qs = new URLSearchParams();
+    ids.forEach((id) => qs.append("ids", id));
+    return request<Extraction[]>(`/extractions/compare?${qs.toString()}`);
+  },
+  deleteExtraction: (id: string) =>
+    request<void>(`/extractions/${id}`, { method: "DELETE" }),
+
+  // Uploads
+  uploadImage: async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ id: string; url: string; mime_type: string; size_bytes: number }>("/uploads", {
+      method: "POST",
+      body: form,
+    });
+  },
+};

@@ -1,0 +1,82 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { I18nProvider, useI18n } from "@/i18n";
+import { ThemeProvider } from "@/app/ThemeProvider";
+import { AuthProvider, useAuth } from "@/app/AuthProvider";
+import { ToastProvider } from "@/components/ui/ToastProvider";
+import { AppShell } from "@/components/layout/AppShell";
+import { AuthPage } from "@/features/auth/AuthPage";
+import { OnboardingPage } from "@/features/onboarding/OnboardingPage";
+import { TodayPage } from "@/features/today/TodayPage";
+import { CoffeesPage } from "@/features/coffees/CoffeesPage";
+import { CoffeeDetailPage } from "@/features/coffees/CoffeeDetailPage";
+import { EquipmentPage } from "@/features/equipment/EquipmentPage";
+import { NewExtractionPage } from "@/features/extractions/NewExtractionPage";
+import { ExtractionsHistoryPage } from "@/features/extractions/ExtractionsHistoryPage";
+import { SettingsPage } from "@/features/settings/SettingsPage";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000,
+      retry: 1,
+    },
+  },
+});
+
+function AppRoutes() {
+  const { session, loading } = useAuth();
+  const { t } = useI18n();
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-3">
+        <img src="/icons/icon.svg" alt="BaristApp" className="w-12 h-12 rounded-2xl animate-pulse" />
+        <span className="text-sm" style={{ color: "var(--text-muted)" }}>
+          {t("app.loading")}
+        </span>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <AuthPage />;
+  }
+
+  return (
+    <Routes>
+      <Route path="/onboarding" element={<OnboardingPage />} />
+      {!session.onboarding_completed && (
+        <Route path="/" element={<Navigate to="/onboarding" replace />} />
+      )}
+      <Route element={<AppShell />}>
+        <Route path="/" element={<TodayPage />} />
+        <Route path="/coffees" element={<CoffeesPage />} />
+        <Route path="/coffees/:id" element={<CoffeeDetailPage />} />
+        <Route path="/extract" element={<NewExtractionPage />} />
+        <Route path="/history" element={<ExtractionsHistoryPage />} />
+        <Route path="/equipment" element={<EquipmentPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </AuthProvider>
+          </ToastProvider>
+        </I18nProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}
