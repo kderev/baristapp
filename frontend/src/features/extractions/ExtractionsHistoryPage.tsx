@@ -256,6 +256,17 @@ export function ExtractionsHistoryPage() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    onClick={async () => {
+                      await api.createRecipeFromExtraction(shot.id);
+                      void queryClient.invalidateQueries({ queryKey: ["recipes"] });
+                      notify("→ Recettes");
+                    }}
+                  >
+                    + Recette
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     onClick={() => patchMutation.mutate({ id: shot.id, payload: { is_favorite: !shot.is_favorite } })}
                     aria-label={t("app.favorite")}
                   >

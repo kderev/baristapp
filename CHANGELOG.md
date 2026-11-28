@@ -3,6 +3,15 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [0.3.0] — 2026-11-28 (Phase 3 — Progression personnelle)
+
+### Ajouté
+- **Statistiques avancées, Profil gustatif & Wrapped annuel** (`/stats`, `backend/app/services/stats.py`, Recharts) : filtres par période/méthode/café/torréfacteur/matériel, consommation et dépenses réelles, écart-type de régularité, radar gustatif transparent avec taille d'échantillon `n`, et rétrospective annuelle Wrapped 100 % fondée sur les données réelles.
+- **Carnet de recettes** (`/recipes`, `recipes` table + 15 recettes de départ bilingues FR/EN) : création/édition/suppression personnelle, conversion d'une extraction réussie en recette, export JSON et mode **Préparation guidée** étape par étape avec chronomètre intégré.
+- **Barista Academy** (`/academy`, `academy_progress`) : parcours Débutant, Intermédiaire et Avancé scientifiquement nuancés, quiz interactifs notés, exercices pratiques, sources vérifiables et suggestion automatique de leçons reliées aux défauts gustatifs récurrents observés.
+- **Carnet d'entretien du matériel** (`/maintenance`, `maintenance_schedules`, `maintenance_logs`) : rappels configurables par jours et/ou nombre d'extractions, historique des opérations et aucune procédure fabricant inventée.
+- **Découverte de cafés** (`/discovery`) : recommandations génériques d'origines/procédés/variétés expliquées selon le profil gustatif + mode *Sortir de mes habitudes* + ajout en liste d'envies (sans jamais inventer de produit commercial ou prix).
+
 ## [0.2.0] — 2026-11-28 (Phase 2 — Intelligence & Dial-in)
 
 ### Ajouté

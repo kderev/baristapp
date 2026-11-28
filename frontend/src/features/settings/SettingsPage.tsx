@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BookOpen, Bot, CheckCircle2, LogOut, Sliders, Smartphone, Sparkles, Trash2, Wrench } from "lucide-react";
+import { Bot, CheckCircle2, LogOut, Smartphone, Sparkles, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/app/AuthProvider";
 import { useTheme } from "@/app/ThemeProvider";
@@ -167,25 +167,23 @@ export function SettingsPage() {
       </header>
 
       {/* Mobile / Quick Navigation Hub for secondary sections */}
-      <div className="grid grid-cols-3 gap-2.5 lg:hidden">
-        <Link to="/equipment">
-          <Card className="p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-[var(--accent-primary)]">
-            <Wrench className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
-            <span className="text-xs font-medium">{t("nav.equipment")}</span>
-          </Card>
-        </Link>
-        <Link to="/dial-in">
-          <Card className="p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-[var(--accent-primary)]">
-            <Sliders className="w-5 h-5" style={{ color: "var(--accent-warm)" }} />
-            <span className="text-xs font-medium">{t("dialIn.title")}</span>
-          </Card>
-        </Link>
-        <Link to="/history">
-          <Card className="p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-[var(--accent-primary)]">
-            <BookOpen className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
-            <span className="text-xs font-medium">{t("nav.history")}</span>
-          </Card>
-        </Link>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:hidden">
+        {[
+          { to: "/equipment", label: t("nav.equipment") },
+          { to: "/dial-in", label: t("dialIn.title") },
+          { to: "/history", label: t("nav.history") },
+          { to: "/stats", label: locale === "en" ? "Statistics" : "Statistiques" },
+          { to: "/recipes", label: locale === "en" ? "Recipes" : "Recettes" },
+          { to: "/academy", label: "Academy" },
+          { to: "/discovery", label: locale === "en" ? "Discovery" : "Découverte" },
+          { to: "/maintenance", label: locale === "en" ? "Maintenance" : "Entretien" },
+        ].map((item) => (
+          <Link key={item.to} to={item.to}>
+            <Card className="p-3 text-center text-xs font-medium hover:border-[var(--accent-primary)]">
+              {item.label}
+            </Card>
+          </Link>
+        ))}
       </div>
 
       {/* Profile settings */}

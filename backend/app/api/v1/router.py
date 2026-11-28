@@ -3,15 +3,20 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    academy,
     ai,
     auth,
     coffees,
     dashboard,
     dial_in,
+    discovery,
     equipment,
     extractions,
     health,
+    maintenance,
     profile,
+    recipes,
+    stats,
     uploads,
 )
 
@@ -24,5 +29,10 @@ api_router.include_router(coffees.router)
 api_router.include_router(extractions.router)
 api_router.include_router(dial_in.router)
 api_router.include_router(ai.router)
+api_router.include_router(stats.router)
+api_router.include_router(recipes.router)
+api_router.include_router(maintenance.router)
+api_router.include_router(academy.router)
+api_router.include_router(discovery.router)
 api_router.include_router(uploads.router)
 api_router.include_router(dashboard.router)

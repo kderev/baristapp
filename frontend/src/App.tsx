@@ -17,6 +17,11 @@ import { SettingsPage } from "@/features/settings/SettingsPage";
 import { DialInPage } from "@/features/dialin/DialInPage";
 import { DialInSessionPage } from "@/features/dialin/DialInSessionPage";
 import { CoachPage } from "@/features/coach/CoachPage";
+import { StatsPage } from "@/features/stats/StatsPage";
+import { RecipesPage } from "@/features/recipes/RecipesPage";
+import { AcademyPage } from "@/features/academy/AcademyPage";
+import { MaintenancePage } from "@/features/maintenance/MaintenancePage";
+import { DiscoveryPage } from "@/features/discovery/DiscoveryPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -62,6 +67,11 @@ function AppRoutes() {
         <Route path="/coach" element={<CoachPage />} />
         <Route path="/history" element={<ExtractionsHistoryPage />} />
         <Route path="/equipment" element={<EquipmentPage />} />
+        <Route path="/stats" element={<StatsPage />} />
+        <Route path="/recipes" element={<RecipesPage />} />
+        <Route path="/academy" element={<AcademyPage />} />
+        <Route path="/maintenance" element={<MaintenancePage />} />
+        <Route path="/discovery" element={<DiscoveryPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

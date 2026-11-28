@@ -1,10 +1,15 @@
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
+  BarChart3,
+  BookMarked,
   BookOpen,
   Coffee,
+  Compass,
+  GraduationCap,
   Plus,
   Settings,
+  ShieldCheck,
   Sliders,
   Sparkles,
   Sun,
@@ -13,7 +18,8 @@ import {
 import { useI18n } from "@/i18n";
 
 export function AppShell() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const location = useLocation();
 
   useEffect(() => {
@@ -28,6 +34,11 @@ export function AppShell() {
     { to: "/history", label: t("nav.history"), icon: BookOpen },
     { to: "/coffees", label: t("nav.coffees"), icon: Coffee },
     { to: "/equipment", label: t("nav.equipment"), icon: Wrench },
+    { to: "/stats", label: isFr ? "Statistiques" : "Statistics", icon: BarChart3 },
+    { to: "/recipes", label: isFr ? "Recettes" : "Recipes", icon: BookMarked },
+    { to: "/academy", label: "Barista Academy", icon: GraduationCap },
+    { to: "/discovery", label: isFr ? "Découverte" : "Discovery", icon: Compass },
+    { to: "/maintenance", label: isFr ? "Entretien" : "Maintenance", icon: ShieldCheck },
     { to: "/settings", label: t("nav.settings"), icon: Settings },
   ];
 

@@ -240,6 +240,52 @@ export const api = {
     return request<BagScanResult>("/ai/scan-bag", { method: "POST", body: form });
   },
 
+  // Phase 3: Stats, Taste Profile & Wrapped
+  getStatsOverview: (params: Record<string, string | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v) qs.set(k, v);
+    });
+    return request<Record<string, unknown>>(`/stats/overview${qs.toString() ? `?${qs.toString()}` : ""}`);
+  },
+  getTasteProfile: () => request<Record<string, unknown>>("/stats/taste-profile"),
+  getAnnualWrapped: (year: number) => request<Record<string, unknown>>(`/stats/wrapped?year=${year}`),
+
+  // Phase 3: Recipes
+  listRecipes: (category?: string) =>
+    request<Array<Record<string, unknown>>>(`/recipes${category ? `?category=${encodeURIComponent(category)}` : ""}`),
+  createRecipe: (payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/recipes", { method: "POST", body: JSON.stringify(payload) }),
+  createRecipeFromExtraction: (extractionId: string) =>
+    request<Record<string, unknown>>(`/recipes/from-extraction/${extractionId}`, { method: "POST" }),
+  deleteRecipe: (id: string) => request<void>(`/recipes/${id}`, { method: "DELETE" }),
+
+  // Phase 3: Maintenance
+  listMaintenanceSchedules: () => request<Array<Record<string, unknown>>>("/maintenance/schedules"),
+  createMaintenanceSchedule: (payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/maintenance/schedules", { method: "POST", body: JSON.stringify(payload) }),
+  deleteMaintenanceSchedule: (id: string) =>
+    request<void>(`/maintenance/schedules/${id}`, { method: "DELETE" }),
+  listMaintenanceLogs: () => request<Array<Record<string, unknown>>>("/maintenance/logs"),
+  createMaintenanceLog: (payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/maintenance/logs", { method: "POST", body: JSON.stringify(payload) }),
+
+  // Phase 3: Barista Academy
+  getAcademyLessons: () => request<Record<string, unknown>>("/academy/lessons"),
+  submitAcademyQuiz: (slug: string, answers: number[]) =>
+    request<Record<string, unknown>>(`/academy/lessons/${slug}/submit-quiz`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+
+  // Phase 3: Discovery
+  getDiscovery: (mode: "match" | "explore") =>
+    request<Record<string, unknown>>(`/discovery?mode=${mode}`),
+  saveDiscoveryWishlist: (profileId: string) =>
+    request<{ coffee_id: string; name: string; status: string }>(`/discovery/wishlist/${profileId}`, {
+      method: "POST",
+    }),
+
   // Uploads
   uploadImage: async (file: File) => {
     const form = new FormData();

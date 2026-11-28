@@ -11,11 +11,18 @@ from app.models.extraction import (
     TastingAroma,
     TastingEvaluation,
 )
+from app.models.progression import (
+    AcademyProgress,
+    MaintenanceLog,
+    MaintenanceSchedule,
+    Recipe,
+)
 from app.models.upload import UploadedFile
 from app.models.user import User, UserProfile, UserSession
 
 __all__ = [
     "AIProviderConfig",
+    "AcademyProgress",
     "Accessory",
     "Base",
     "CoachConversation",
@@ -28,6 +35,9 @@ __all__ = [
     "ExtractionAccessory",
     "Grinder",
     "Machine",
+    "MaintenanceLog",
+    "MaintenanceSchedule",
+    "Recipe",
     "TastingAroma",
     "TastingEvaluation",
     "UploadedFile",
