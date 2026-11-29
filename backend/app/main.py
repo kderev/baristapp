@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,6 +17,21 @@ from fastapi.staticfiles import StaticFiles
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.database import get_db_manager
+from app.services.backups import maybe_run_daily_backup
+
+logger = logging.getLogger("baristapp.main")
+
+
+async def _backup_scheduler_loop(settings: Settings) -> None:
+    """Check once per hour whether a daily SQLite WAL backup is due."""
+    # Small startup delay so Alembic & initial healthcheck finish cleanly
+    await asyncio.sleep(30)
+    while True:
+        try:
+            await asyncio.to_thread(maybe_run_daily_backup, settings)
+        except Exception:
+            logger.exception("Scheduled automatic backup failed")
+        await asyncio.sleep(3600)
 
 
 @asynccontextmanager
@@ -22,7 +40,18 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings.ensure_directories()
     settings.resolve_secret_key()
     get_db_manager()
-    yield
+
+    backup_task: asyncio.Task[None] | None = None
+    if settings.auto_backup_enabled and settings.environment != "test":
+        backup_task = asyncio.create_task(_backup_scheduler_loop(settings))
+
+    try:
+        yield
+    finally:
+        if backup_task is not None:
+            backup_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await backup_task
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

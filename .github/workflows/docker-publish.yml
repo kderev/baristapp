@@ -1,10 +1,12 @@
 name: Publish Multi-Arch Docker Image (GHCR)
 
-# Triggered ONLY manually (workflow_dispatch) or on explicit semantic version tag (v*.*.*).
-# Pushing commits to `main` never publishes a Docker image automatically.
+# Automatically publishes multi-arch (linux/amd64 + linux/arm64 for Raspberry Pi 4/5)
+# images to ghcr.io/<owner>/baristapp:latest on push to main, version tags, or manual run.
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
 
@@ -45,6 +47,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
 
       - name: Build and push multi-arch image
         uses: docker/build-push-action@v6

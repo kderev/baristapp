@@ -1,7 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Bot, CheckCircle2, Fingerprint, LogOut, Smartphone, Sparkles, Trash2 } from "lucide-react";
+import {
+  Bot,
+  CheckCircle2,
+  Download,
+  Fingerprint,
+  HardDrive,
+  LogOut,
+  Smartphone,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { createPasskeyCredential, isWebAuthnSupported } from "@/lib/webauthn";
 import { useAuth } from "@/app/AuthProvider";
@@ -40,6 +50,13 @@ export function SettingsPage() {
     queryFn: api.listPasskeys,
   });
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+
+  const isAdmin = session?.user.role === "admin";
+  const { data: backupsData } = useQuery({
+    queryKey: ["backups"],
+    queryFn: api.listBackups,
+    enabled: isAdmin,
+  });
 
   const [displayName, setDisplayName] = useState("");
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("amateur");
@@ -179,6 +196,24 @@ export function SettingsPage() {
       setPasskeyBusy(false);
     }
   };
+
+  const runBackupMutation = useMutation({
+    mutationFn: api.runBackupNow,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["backups"] });
+      notify(isFr ? "Sauvegarde créée !" : "Backup created!");
+    },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
+  });
+
+  const deleteBackupMutation = useMutation({
+    mutationFn: (filename: string) => api.deleteBackup(filename),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["backups"] });
+      notify(isFr ? "Sauvegarde supprimée." : "Backup deleted.");
+    },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
+  });
 
   const handleDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -520,6 +555,89 @@ export function SettingsPage() {
           </div>
         </form>
       </Card>
+
+      {/* Automated SQLite WAL Backups (Admin) */}
+      {isAdmin && (
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div
+                className="w-10 h-10 rounded-full grid place-items-center shrink-0"
+                style={{ backgroundColor: "var(--accent-sage-soft)", color: "var(--accent-sage)" }}
+              >
+                <HardDrive className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-editorial text-xl font-medium">
+                  {isFr ? "Sauvegardes automatiques" : "Automated backups"}
+                </h2>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                  {isFr
+                    ? `Sauvegarde quotidienne à chaud SQLite WAL + photos dans /app/data/backups/ (rotation : ${backupsData?.retention_count ?? 7} archives).`
+                    : `Daily online SQLite WAL + photos backup in /app/data/backups/ (retention: ${backupsData?.retention_count ?? 7} archives).`}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={runBackupMutation.isPending}
+              onClick={() => runBackupMutation.mutate()}
+            >
+              <HardDrive className="w-3.5 h-3.5" />
+              {runBackupMutation.isPending
+                ? t("app.loading")
+                : isFr
+                  ? "Sauvegarder maintenant"
+                  : "Backup now"}
+            </Button>
+          </div>
+
+          {backupsData && backupsData.backups.length > 0 ? (
+            <div className="divide-y border-t" style={{ borderColor: "var(--border-subtle)" }}>
+              {backupsData.backups.map((b) => (
+                <div
+                  key={b.filename}
+                  className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  <div className="min-w-0">
+                    <div className="font-telemetry font-medium truncate">{b.filename}</div>
+                    <div style={{ color: "var(--text-muted)" }}>
+                      {new Date(b.created_at).toLocaleString()} · {(b.size_bytes / 1024).toFixed(1)} Ko
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a
+                      href={api.getBackupDownloadUrl(b.filename)}
+                      download={b.filename}
+                      className="inline-flex items-center gap-1.5 min-h-8 px-3 rounded-full text-xs font-medium border hover:bg-[var(--bg-subtle)]"
+                      style={{ borderColor: "var(--border-strong)", color: "var(--text-primary)" }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {isFr ? "Télécharger" : "Download"}
+                    </a>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => deleteBackupMutation.mutate(b.filename)}
+                      aria-label={t("app.delete")}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" style={{ color: "var(--danger)" }} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              {isFr
+                ? "Aucune archive encore créée. Cliquez sur « Sauvegarder maintenant » ou attendez la prochaine sauvegarde quotidienne."
+                : "No archive yet. Click 'Backup now' or wait for the next daily scheduled backup."}
+            </p>
+          )}
+        </Card>
+      )}
 
       {/* iPhone PWA Install Guide */}
       <Card className="flex items-start gap-3.5">

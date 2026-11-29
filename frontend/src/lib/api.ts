@@ -345,6 +345,21 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  // Automated SQLite WAL Backups (admin)
+  listBackups: () =>
+    request<{
+      auto_backup_enabled: boolean;
+      retention_count: number;
+      backups: Array<{ filename: string; size_bytes: number; created_at: string }>;
+    }>("/backups"),
+  runBackupNow: () =>
+    request<{ filename: string; size_bytes: number; created_at: string }>("/backups/run", {
+      method: "POST",
+    }),
+  deleteBackup: (filename: string) =>
+    request<void>(`/backups/${encodeURIComponent(filename)}`, { method: "DELETE" }),
+  getBackupDownloadUrl: (filename: string) => `/api/v1/backups/${encodeURIComponent(filename)}/download`,
+
   // Uploads
   uploadImage: async (file: File) => {
     const form = new FormData();

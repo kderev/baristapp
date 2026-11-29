@@ -6,6 +6,7 @@ from app.api.v1 import (
     academy,
     ai,
     auth,
+    backups,
     coffees,
     dashboard,
     data_portability,
@@ -27,6 +28,7 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(passkeys.router)
+api_router.include_router(backups.router)
 api_router.include_router(profile.router)
 api_router.include_router(equipment.router)
 api_router.include_router(coffees.router)

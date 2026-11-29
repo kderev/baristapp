@@ -92,6 +92,12 @@ BARISTAPP_COOKIE_SECURE=false
 
 4. Cliquez sur **Deploy** (Dockge construira l'image ARM64 localement puis démarrera le conteneur).
 
+> **Mise à jour en 1 clic dans Dockge (sans compilation locale)** : utilisez directement `compose.ghcr.yaml` avec `image: ghcr.io/kderev/baristapp:latest` (construit automatiquement pour `linux/arm64` et `linux/amd64` par GitHub Actions). Le bouton **Update** de Dockge téléchargera alors la nouvelle version en quelques secondes.
+> *(Note : sur GitHub → Packages → `baristapp` → Package settings, passez le package en **Public** si vous ne souhaitez pas faire de `docker login ghcr.io`.)*
+
+### Sauvegardes automatiques intégrées
+BaristApp exécute automatiquement une sauvegarde SQLite WAL à chaud toutes les 24 h dans `/app/data/backups/` (rotation sur 7 archives par défaut, réglable via `BARISTAPP_AUTO_BACKUP_ENABLED` et `BARISTAPP_BACKUP_RETENTION_COUNT`), téléchargeable directement depuis **Paramètres → Sauvegardes automatiques**.
+
 ---
 
 ## 4. Reverse Proxy HTTPS & Installation PWA sur iPhone

@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     auth_rate_limit_max: int = Field(default=20, ge=1)
     auth_rate_limit_window_s: int = Field(default=300, ge=10)
 
+    # Automated SQLite WAL backups
+    auto_backup_enabled: bool = Field(default=True)
+    backup_retention_count: int = Field(default=7, ge=1, le=90)
+
     # Uploads
     max_upload_mb: int = Field(default=5, ge=1, le=20)
 
@@ -57,6 +61,10 @@ class Settings(BaseSettings):
     @property
     def uploads_dir(self) -> Path:
         return self.resolved_data_dir / "uploads"
+
+    @property
+    def backups_dir(self) -> Path:
+        return self.resolved_data_dir / "backups"
 
     @property
     def resolved_database_url(self) -> str:
@@ -78,6 +86,7 @@ class Settings(BaseSettings):
     def ensure_directories(self) -> None:
         self.resolved_data_dir.mkdir(parents=True, exist_ok=True)
         self.uploads_dir.mkdir(parents=True, exist_ok=True)
+        self.backups_dir.mkdir(parents=True, exist_ok=True)
 
     def resolve_secret_key(self) -> str:
         """Return a stable secret key, persisting a generated key in data_dir if unset."""
