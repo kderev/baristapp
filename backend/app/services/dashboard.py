@@ -76,6 +76,7 @@ def serialize_extraction(extraction: Extraction) -> ExtractionResponse:
         temperature_label=extraction.temperature_label,
         pressure_bar=extraction.pressure_bar,
         basket_type=extraction.basket_type,
+        water_type=extraction.water_type,
         puck_prep_quality=extraction.puck_prep_quality,
         notes=extraction.notes,
         photo_id=extraction.photo_id,

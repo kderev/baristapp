@@ -109,6 +109,7 @@ class ExtractionCreate(BaseModel):
     temperature_label: str | None = Field(default=None, max_length=48)
     pressure_bar: float | None = Field(default=None, ge=0, le=20)
     basket_type: str | None = Field(default=None, max_length=80)
+    water_type: str | None = Field(default=None, max_length=120)
     puck_prep_quality: PuckPrepQuality | None = None
     notes: str | None = Field(default=None, max_length=4000)
     photo_id: str | None = Field(default=None, max_length=36)
@@ -134,6 +135,7 @@ class ExtractionUpdate(BaseModel):
     temperature_label: str | None = Field(default=None, max_length=48)
     pressure_bar: float | None = Field(default=None, ge=0, le=20)
     basket_type: str | None = Field(default=None, max_length=80)
+    water_type: str | None = Field(default=None, max_length=120)
     puck_prep_quality: PuckPrepQuality | None = None
     notes: str | None = Field(default=None, max_length=4000)
     photo_id: str | None = Field(default=None, max_length=36)
@@ -171,6 +173,7 @@ class ExtractionResponse(BaseModel):
     temperature_label: str | None
     pressure_bar: float | None
     basket_type: str | None
+    water_type: str | None = None
     puck_prep_quality: str | None
     notes: str | None
     photo_id: str | None
@@ -198,5 +201,6 @@ class ExtractionPrefillResponse(BaseModel):
     method: str = "espresso"
     temperature_label: str | None = None
     basket_type: str | None = None
+    water_type: str | None = None
     timer_convention: str = "pump_start"
     accessory_ids: list[str] = Field(default_factory=list)

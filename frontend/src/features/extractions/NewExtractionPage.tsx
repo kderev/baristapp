@@ -45,6 +45,7 @@ export function NewExtractionPage() {
   const [temperatureLabel, setTemperatureLabel] = useState("");
   const [pressureBar, setPressureBar] = useState("");
   const [basketType, setBasketType] = useState("");
+  const [waterType, setWaterType] = useState("");
   const [puckPrep, setPuckPrep] = useState<PuckPrepQuality | "">("");
   const [accessoryIds, setAccessoryIds] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
@@ -97,6 +98,7 @@ export function NewExtractionPage() {
       setTimerConvention(sourceExtraction.timer_convention);
       setTemperatureLabel(sourceExtraction.temperature_label || "");
       setBasketType(sourceExtraction.basket_type || "");
+      setWaterType(sourceExtraction.water_type || "");
       setAccessoryIds(
         sourceExtraction.accessories
           .map((a) => a.accessory_id)
@@ -118,6 +120,7 @@ export function NewExtractionPage() {
     setMethod(prefill.method);
     setTemperatureLabel(prefill.temperature_label ?? "");
     setBasketType(prefill.basket_type ?? "");
+    setWaterType(prefill.water_type ?? "");
     setTimerConvention(prefill.timer_convention);
     setAccessoryIds(prefill.accessory_ids);
     if (prefill.source === "last_coffee_extraction") {
@@ -192,6 +195,7 @@ export function NewExtractionPage() {
       temperature_label: temperatureLabel.trim() || null,
       pressure_bar: pressureBar !== "" ? parseFloat(pressureBar) : null,
       basket_type: basketType.trim() || null,
+      water_type: waterType.trim() || null,
       puck_prep_quality: puckPrep || null,
       notes: notes.trim() || null,
       photo_id: photoId,
@@ -465,6 +469,39 @@ export function NewExtractionPage() {
                     <option value="excellent">{t("extractions.puckQualities.excellent")}</option>
                   </Select>
                 </Field>
+              </div>
+
+              {/* Water profile tracking */}
+              <div className="flex flex-col gap-2">
+                <Field label="Eau utilisée / Water" hint={t("app.optional")}>
+                  <Input
+                    value={waterType}
+                    onChange={(e) => setWaterType(e.target.value)}
+                    placeholder="Ex. Filtrée (Brita / BWT), Volvic, Mont Roucous..."
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-1.5">
+                  {["Filtrée (Brita / BWT)", "Volvic", "Mont Roucous", "Eau du robinet", "Reminéralisée"].map(
+                    (preset) => {
+                      const active = waterType === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setWaterType(active ? "" : preset)}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
+                          style={{
+                            backgroundColor: active ? "var(--accent-warm)" : "var(--bg-canvas)",
+                            color: active ? "#FFFFFF" : "var(--text-secondary)",
+                            borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
+                          }}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
               </div>
 
               {accessories.length > 0 && (

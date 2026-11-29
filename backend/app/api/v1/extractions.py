@@ -290,6 +290,7 @@ def get_extraction_prefill(
         method=candidate.method,
         temperature_label=candidate.temperature_label,
         basket_type=candidate.basket_type,
+        water_type=candidate.water_type,
         timer_convention=candidate.timer_convention or default_timer,
         accessory_ids=[
             link.accessory_id for link in candidate.accessory_links if link.accessory_id
@@ -390,6 +391,7 @@ def create_extraction(
         temperature_label=payload.temperature_label,
         pressure_bar=payload.pressure_bar,
         basket_type=payload.basket_type,
+        water_type=payload.water_type,
         puck_prep_quality=payload.puck_prep_quality,
         notes=payload.notes,
         photo_id=payload.photo_id,

@@ -264,6 +264,7 @@ export interface Extraction {
   temperature_label: string | null;
   pressure_bar: number | null;
   basket_type: string | null;
+  water_type?: string | null;
   puck_prep_quality: PuckPrepQuality | null;
   notes: string | null;
   photo_id: string | null;
@@ -291,6 +292,7 @@ export interface ExtractionPrefill {
   method: BrewMethod;
   temperature_label: string | null;
   basket_type: string | null;
+  water_type?: string | null;
   timer_convention: TimerConvention;
   accessory_ids: string[];
 }

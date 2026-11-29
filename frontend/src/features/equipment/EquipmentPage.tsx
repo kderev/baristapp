@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, History, Plus, RotateCcw, Star, Trash2, Wrench } from "lucide-react";
+import { Archive, ArrowRightLeft, History, Plus, RotateCcw, Star, Trash2, Wrench } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -23,9 +23,11 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/Primitives";
+import { GrinderTransitionModal } from "./GrinderTransitionModal";
 
 export function EquipmentPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const { notify } = useToast();
   const queryClient = useQueryClient();
 
@@ -34,6 +36,7 @@ export function EquipmentPage() {
 
   const [machineModal, setMachineModal] = useState(false);
   const [grinderModal, setGrinderModal] = useState(false);
+  const [transitionModal, setTransitionModal] = useState(false);
   const [accessoryModal, setAccessoryModal] = useState(false);
   const [historyGrinder, setHistoryGrinder] = useState<Grinder | null>(null);
 
@@ -336,14 +339,20 @@ export function EquipmentPage() {
       {tab === "grinders" && (
         <div className="flex flex-col gap-4">
           <div
-            className="rounded-xl px-4 py-3 text-xs border"
+            className="rounded-2xl px-4 py-3 text-xs border flex flex-wrap items-center justify-between gap-3"
             style={{
               backgroundColor: "var(--bg-subtle)",
               borderColor: "var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
           >
-            {t("equipment.grinderNotice")}
+            <span className="flex-1 min-w-52">{t("equipment.grinderNotice")}</span>
+            {grinders.some((g) => !g.is_archived) && (
+              <Button size="sm" variant="secondary" onClick={() => setTransitionModal(true)}>
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                {isFr ? "Changer de moulin" : "Switch grinder"}
+              </Button>
+            )}
           </div>
 
           {grinders.length === 0 ? (
@@ -651,6 +660,12 @@ export function EquipmentPage() {
           </div>
         )}
       </Modal>
+      <GrinderTransitionModal
+        open={transitionModal}
+        onClose={() => setTransitionModal(false)}
+        activeGrinders={grinders.filter((g) => !g.is_archived)}
+        onCompleted={invalidateAll}
+      />
     </div>
   );
 }

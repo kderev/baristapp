@@ -69,6 +69,7 @@ class Extraction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     temperature_label: Mapped[str | None] = mapped_column(String(48), nullable=True)
     pressure_bar: Mapped[float | None] = mapped_column(Float, nullable=True)
     basket_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    water_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
     puck_prep_quality: Mapped[str | None] = mapped_column(String(32), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     photo_id: Mapped[str | None] = mapped_column(String(36), nullable=True)

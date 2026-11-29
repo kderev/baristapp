@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, Heart, PackagePlus, Play, Sliders, Star, Trash2 } from "lucide-react";
@@ -8,6 +8,13 @@ import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { BagStatus, CoffeeStatus } from "@/lib/types";
 import { Badge, Button, Card, Field, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/Primitives";
+import { FreshnessBadge } from "@/components/coffee/FreshnessBadge";
+
+const CoffeeEvolutionChart = lazy(() =>
+  import("@/components/coffee/CoffeeEvolutionChart").then((m) => ({
+    default: m.CoffeeEvolutionChart,
+  }))
+);
 
 export function CoffeeDetailPage() {
   const { id = "" } = useParams();
@@ -272,7 +279,7 @@ export function CoffeeDetailPage() {
                     </span>
                   )}
                   {bag.days_since_roast != null && (
-                    <span style={{ color: "var(--accent-warm)" }}>J+{bag.days_since_roast}</span>
+                    <FreshnessBadge days={bag.days_since_roast} />
                   )}
                   {bag.price != null && (
                     <span style={{ color: "var(--text-secondary)" }}>
@@ -288,6 +295,13 @@ export function CoffeeDetailPage() {
           </div>
         )}
       </section>
+
+      {/* Visual dial-in evolution chart for this coffee */}
+      {extractions.length >= 2 && (
+        <Suspense fallback={null}>
+          <CoffeeEvolutionChart extractions={extractions} />
+        </Suspense>
+      )}
 
       {/* Extractions associated with this coffee */}
       <section className="flex flex-col gap-3">

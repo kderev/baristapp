@@ -20,6 +20,7 @@ import { useI18n } from "@/i18n";
 import type { Extraction } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/Primitives";
 import { RecommendationCard } from "@/components/recommendations/RecommendationCard";
+import { FreshnessBadge } from "@/components/coffee/FreshnessBadge";
 import { QuickLogDrawer } from "./QuickLogDrawer";
 
 function ExtractionSummaryBlock({
@@ -253,15 +254,7 @@ export function TodayPage() {
                     {t("today.activeCoffee")}
                   </span>
                   {data.active_coffee.days_since_roast != null && (
-                    <span
-                      className="font-telemetry text-[11px] px-2.5 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: "rgba(223, 158, 100, 0.16)",
-                        color: "#F3C395",
-                      }}
-                    >
-                      {t("today.daysSinceRoast", { days: data.active_coffee.days_since_roast })}
-                    </span>
+                    <FreshnessBadge days={data.active_coffee.days_since_roast} variant="hero" />
                   )}
                 </div>
 
