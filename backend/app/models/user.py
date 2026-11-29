@@ -83,3 +83,25 @@ class UserProfile(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="profile")
+
+
+class WebAuthnCredential(UUIDPrimaryKeyMixin, Base):
+    __tablename__ = "user_webauthn_credentials"
+
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    credential_id: Mapped[str] = mapped_column(String(512), unique=True, index=True, nullable=False)
+    public_key: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sign_count: Mapped[int] = mapped_column(default=0, nullable=False)
+    device_name: Mapped[str] = mapped_column(String(120), default="Passkey", nullable=False)
+    transports: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped[User] = relationship()

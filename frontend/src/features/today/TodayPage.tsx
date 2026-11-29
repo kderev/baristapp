@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -11,6 +12,7 @@ import {
   Star,
   Timer,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { api, getUploadUrl } from "@/lib/api";
 import { formatBrewRatio } from "@/lib/calculations";
@@ -18,6 +20,7 @@ import { useI18n } from "@/i18n";
 import type { Extraction } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/Primitives";
 import { RecommendationCard } from "@/components/recommendations/RecommendationCard";
+import { QuickLogDrawer } from "./QuickLogDrawer";
 
 function ExtractionSummaryBlock({
   title,
@@ -109,7 +112,9 @@ function ExtractionSummaryBlock({
 
 export function TodayPage() {
   const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const navigate = useNavigate();
+  const [quickLogOpen, setQuickLogOpen] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["dashboard-today"],
@@ -306,18 +311,28 @@ export function TodayPage() {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => navigate(`/extract?coffee=${data.active_coffee!.coffee_id}`)}
-                  className="inline-flex items-center justify-center gap-2 rounded-full px-5 min-h-10 text-xs font-semibold cursor-pointer active:scale-[0.97] hover:opacity-90 shrink-0"
-                  style={{
-                    backgroundColor: "#FAF5EE",
-                    color: "#1B1410",
-                  }}
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  {t("coffees.brewThisCoffee")}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setQuickLogOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-10 text-xs font-semibold cursor-pointer active:scale-[0.97] hover:bg-white/15 border border-white/18 bg-white/8 text-[#FAF5EE]"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-[#DF9E64]" />
+                    {isFr ? "Tirage express" : "Express shot"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/extract?coffee=${data.active_coffee!.coffee_id}`)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full px-5 min-h-10 text-xs font-semibold cursor-pointer active:scale-[0.97] hover:opacity-90"
+                    style={{
+                      backgroundColor: "#FAF5EE",
+                      color: "#1B1410",
+                    }}
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    {t("coffees.brewThisCoffee")}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -466,6 +481,7 @@ export function TodayPage() {
           </div>
         </section>
       )}
+      <QuickLogDrawer open={quickLogOpen} onClose={() => setQuickLogOpen(false)} dashboard={data} />
     </div>
   );
 }

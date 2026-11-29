@@ -269,6 +269,7 @@ export function NewExtractionPage() {
         convention={timerConvention}
         onConventionChange={setTimerConvention}
         onApplyDuration={(sec) => setDurationS(String(sec))}
+        onApplyFirstDrop={(sec) => setPreinfusionS(String(sec))}
       />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">

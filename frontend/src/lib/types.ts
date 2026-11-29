@@ -58,6 +58,14 @@ export interface AuthStatus {
   initialized: boolean;
   allow_registration: boolean;
   authenticated: boolean;
+  has_passkeys?: boolean;
+}
+
+export interface PasskeySummary {
+  id: string;
+  device_name: string;
+  created_at: string;
+  last_used_at: string | null;
 }
 
 export interface UserSummary {

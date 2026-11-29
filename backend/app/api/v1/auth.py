@@ -22,7 +22,7 @@ from app.core.security import (
 )
 from app.core.uploads import delete_upload_file
 from app.models.upload import UploadedFile
-from app.models.user import User, UserProfile, UserSession
+from app.models.user import User, UserProfile, UserSession, WebAuthnCredential
 from app.schemas.auth import (
     AuthSessionResponse,
     AuthStatusResponse,
@@ -112,10 +112,12 @@ def get_auth_status(
     ctx: AuthContext | None = Depends(get_optional_auth_context),
 ) -> AuthStatusResponse:
     user_count = int(db.scalar(select(func.count()).select_from(User)) or 0)
+    passkey_count = int(db.scalar(select(func.count()).select_from(WebAuthnCredential)) or 0)
     return AuthStatusResponse(
         initialized=user_count > 0,
         allow_registration=settings.allow_registration,
         authenticated=ctx is not None,
+        has_passkeys=passkey_count > 0,
     )
 
 

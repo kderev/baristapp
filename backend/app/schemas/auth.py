@@ -11,6 +11,7 @@ class AuthStatusResponse(BaseModel):
     initialized: bool
     allow_registration: bool
     authenticated: bool
+    has_passkeys: bool = False
 
 
 class BootstrapRequest(BaseModel):

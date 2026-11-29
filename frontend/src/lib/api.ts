@@ -310,6 +310,41 @@ export const api = {
       method: "POST",
     }),
 
+  // WebAuthn / Face ID Passkeys
+  listPasskeys: () =>
+    request<Array<{ id: string; device_name: string; created_at: string; last_used_at: string | null }>>(
+      "/auth/passkeys"
+    ),
+  beginPasskeyRegistration: () =>
+    request<{ challenge_token: string; options: Record<string, unknown> }>(
+      "/auth/passkeys/register/options",
+      { method: "POST" }
+    ),
+  finishPasskeyRegistration: (payload: {
+    challenge_token: string;
+    credential: Record<string, unknown>;
+    device_name: string;
+  }) =>
+    request<{ id: string; device_name: string; created_at: string; last_used_at: string | null }>(
+      "/auth/passkeys/register/verify",
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  deletePasskey: (id: string) =>
+    request<void>(`/auth/passkeys/${id}`, { method: "DELETE" }),
+  beginPasskeyLogin: (email?: string) =>
+    request<{ challenge_token: string; options: Record<string, unknown> }>(
+      "/auth/passkeys/login/options",
+      { method: "POST", body: JSON.stringify({ email: email || null }) }
+    ),
+  finishPasskeyLogin: (payload: {
+    challenge_token: string;
+    credential: Record<string, unknown>;
+  }) =>
+    request<AuthSession>("/auth/passkeys/login/verify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   // Uploads
   uploadImage: async (file: File) => {
     const form = new FormData();

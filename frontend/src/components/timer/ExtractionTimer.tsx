@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
+  Droplet,
   Maximize2,
   Minimize2,
   Pause,
@@ -53,17 +54,21 @@ export function ExtractionTimer({
   convention,
   onConventionChange,
   onApplyDuration,
+  onApplyFirstDrop,
 }: {
   convention: TimerConvention;
   onConventionChange: (next: TimerConvention) => void;
   onApplyDuration: (seconds: number) => void;
+  onApplyFirstDrop?: (seconds: number) => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const [timerState, setTimerState] = useState<TimerState>({
     accumulatedMs: 0,
     startedAtMs: null,
   });
   const [displayMs, setDisplayMs] = useState(0);
+  const [firstDropMs, setFirstDropMs] = useState<number | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
@@ -141,6 +146,16 @@ export function ExtractionTimer({
     void acquireWakeLock();
   };
 
+  const handleMarkFirstDrop = () => {
+    const nowMs = computeElapsedMs(timerState, Date.now());
+    setFirstDropMs(nowMs);
+    vibrate(12);
+    if (soundEnabled) playChime(880, 60);
+    if (onApplyFirstDrop && nowMs > 0) {
+      onApplyFirstDrop(elapsedMsToSeconds(nowMs));
+    }
+  };
+
   const handlePause = () => {
     const now = Date.now();
     setTimerState((prev) => ({
@@ -162,12 +177,16 @@ export function ExtractionTimer({
     if (finalMs > 0) {
       onApplyDuration(elapsedMsToSeconds(finalMs));
     }
+    if (firstDropMs != null && firstDropMs > 0 && onApplyFirstDrop) {
+      onApplyFirstDrop(elapsedMsToSeconds(firstDropMs));
+    }
     setFullscreen(false);
   };
 
   const handleReset = () => {
     setTimerState({ accumulatedMs: 0, startedAtMs: null });
     setDisplayMs(0);
+    setFirstDropMs(null);
     void releaseWakeLock();
   };
 
@@ -230,7 +249,16 @@ export function ExtractionTimer({
           <span className="text-xl sm:text-2xl font-normal ml-1.5 text-[#FAF5EE]/45">s</span>
         </div>
 
-        <div className="mt-5 max-w-xs mx-auto">
+        {firstDropMs != null && (
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-telemetry bg-white/10 text-[#F3C395]">
+            <Droplet className="w-3.5 h-3.5 fill-current" />
+            <span>
+              {isFr ? "1re goutte" : "First drop"} · {formatTimerSeconds(firstDropMs)} s
+            </span>
+          </div>
+        )}
+
+        <div className="mt-4 max-w-xs mx-auto">
           <select
             aria-label={t("extractions.fields.timerConvention")}
             value={convention}
@@ -270,14 +298,31 @@ export function ExtractionTimer({
             {displayMs > 0 ? t("timer.resume") : t("timer.start")}
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={handlePause}
-            className="inline-flex items-center justify-center gap-2 min-h-11 px-6 rounded-full text-sm font-medium border border-white/15 bg-white/10 text-[#FAF5EE] cursor-pointer active:scale-[0.97] hover:bg-white/15 flex-1 sm:flex-none min-w-32"
-          >
-            <Pause className="w-4 h-4" />
-            {t("timer.pause")}
-          </button>
+          <>
+            {firstDropMs === null && (
+              <button
+                type="button"
+                onClick={handleMarkFirstDrop}
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full text-sm font-semibold cursor-pointer active:scale-[0.97] hover:opacity-95 flex-1 sm:flex-none"
+                style={{
+                  backgroundColor: "rgba(223, 158, 100, 0.2)",
+                  color: "#F3C395",
+                  border: "1px solid rgba(223, 158, 100, 0.45)",
+                }}
+              >
+                <Droplet className="w-4 h-4" />
+                {isFr ? "1re goutte" : "First drop"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handlePause}
+              className="inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full text-sm font-medium border border-white/15 bg-white/10 text-[#FAF5EE] cursor-pointer active:scale-[0.97] hover:bg-white/15"
+            >
+              <Pause className="w-4 h-4" />
+              {t("timer.pause")}
+            </button>
+          </>
         )}
 
         {(isRunning || displayMs > 0) && (

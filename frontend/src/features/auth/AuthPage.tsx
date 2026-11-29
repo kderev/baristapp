@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { Eye, EyeOff, Fingerprint } from "lucide-react";
 import { api } from "@/lib/api";
+import { getPasskeyAssertion, isWebAuthnSupported } from "@/lib/webauthn";
 import { useAuth } from "@/app/AuthProvider";
 import { useI18n } from "@/i18n";
 import { Button, Field, Input } from "@/components/ui/Primitives";
@@ -13,11 +15,29 @@ export function AuthPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
 
   const activeMode = isBootstrap ? "bootstrap" : mode;
+  const canUsePasskey = activeMode === "login" && Boolean(status?.has_passkeys) && isWebAuthnSupported();
+
+  const handlePasskeyLogin = async () => {
+    setError(null);
+    setPasskeyLoading(true);
+    try {
+      const { challenge_token, options } = await api.beginPasskeyLogin(email.trim() || undefined);
+      const credential = await getPasskeyAssertion(options);
+      const session = await api.finishPasskeyLogin({ challenge_token, credential });
+      applySession(session);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("app.errorGeneric"));
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -210,20 +230,40 @@ export function AuthPage() {
                 hint={activeMode !== "login" ? t("auth.passwordHint") : undefined}
                 htmlFor="auth-password"
               >
-                <Input
-                  id="auth-password"
-                  name="password"
-                  type="password"
-                  required
-                  minLength={activeMode === "login" ? 1 : 10}
-                  autoComplete={activeMode === "login" ? "current-password" : "new-password"}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  className="text-base sm:text-sm"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="relative">
+                  <Input
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={activeMode === "login" ? 1 : 10}
+                    autoComplete={activeMode === "login" ? "current-password" : "new-password"}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="text-base sm:text-sm pr-11"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={
+                      showPassword
+                        ? isFr
+                          ? "Masquer le mot de passe"
+                          : "Hide password"
+                        : isFr
+                          ? "Afficher le mot de passe"
+                          : "Show password"
+                    }
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-9 min-w-9 grid place-items-center rounded-lg hover:bg-[var(--bg-subtle)] cursor-pointer"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </Field>
 
               {error && (
@@ -247,6 +287,24 @@ export function AuthPage() {
                     ? t("auth.signIn")
                     : t("auth.createAccount")}
               </Button>
+
+              {canUsePasskey && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  disabled={passkeyLoading}
+                  onClick={() => void handlePasskeyLogin()}
+                  className="w-full"
+                >
+                  <Fingerprint className="w-4 h-4" style={{ color: "var(--accent-warm)" }} />
+                  {passkeyLoading
+                    ? t("app.loading")
+                    : isFr
+                      ? "Se connecter avec Face ID / Passkey"
+                      : "Sign in with Face ID / Passkey"}
+                </Button>
+              )}
             </form>
 
             {!isBootstrap && status?.allow_registration && (

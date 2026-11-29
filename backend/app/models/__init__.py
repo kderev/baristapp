@@ -19,7 +19,7 @@ from app.models.progression import (
     Recipe,
 )
 from app.models.upload import UploadedFile
-from app.models.user import User, UserProfile, UserSession
+from app.models.user import User, UserProfile, UserSession, WebAuthnCredential
 
 __all__ = [
     "AIProviderConfig",
@@ -47,4 +47,5 @@ __all__ = [
     "User",
     "UserProfile",
     "UserSession",
+    "WebAuthnCredential",
 ]
