@@ -121,12 +121,13 @@ export function AromaWheel({
                   <path
                     d={wedgePath(120, 120, 44, outerR, start, end)}
                     fill={fam.color}
-                    fillOpacity={isSelected ? 0.95 : countInFamily > 0 ? 0.8 : 0.45}
+                    fillOpacity={isSelected ? 0.96 : countInFamily > 0 ? 0.82 : 0.48}
                     stroke="var(--bg-surface)"
-                    strokeWidth="2"
+                    strokeWidth="2.2"
+                    style={{ transition: "all 180ms cubic-bezier(0.22, 1, 0.36, 1)" }}
                   />
                   {countInFamily > 0 && (
-                    <circle cx={midPos.x} cy={midPos.y} r="9" fill="#FFFFFF" fillOpacity="0.92" />
+                    <circle cx={midPos.x} cy={midPos.y} r="9.5" fill="#FFFFFF" fillOpacity="0.94" />
                   )}
                   {countInFamily > 0 && (
                     <text
@@ -135,7 +136,7 @@ export function AromaWheel({
                       textAnchor="middle"
                       fontSize="10"
                       fontWeight="700"
-                      fill="#231812"
+                      fill="#1A130F"
                     >
                       {countInFamily}
                     </text>
@@ -176,9 +177,9 @@ export function AromaWheel({
                   key={fam.category}
                   type="button"
                   onClick={() => setSelectedFamily(fam.category)}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer"
+                  className="min-h-8 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer active:scale-95"
                   style={{
-                    backgroundColor: active ? fam.color : "var(--bg-subtle)",
+                    backgroundColor: active ? fam.color : "var(--bg-canvas)",
                     color: active ? "#FFFFFF" : "var(--text-secondary)",
                     borderColor: active ? fam.color : "var(--border-subtle)",
                   }}
@@ -195,16 +196,16 @@ export function AromaWheel({
               return (
                 <div
                   key={desc}
-                  className="inline-flex items-center rounded-xl border overflow-hidden"
+                  className="inline-flex items-center rounded-full border overflow-hidden"
                   style={{
                     borderColor: selected ? activeDef.color : "var(--border-subtle)",
-                    backgroundColor: selected ? "var(--bg-surface)" : "var(--bg-subtle)",
+                    backgroundColor: selected ? "var(--bg-surface)" : "var(--bg-canvas)",
                   }}
                 >
                   <button
                     type="button"
                     onClick={() => toggleDescriptor(selectedFamily, desc)}
-                    className="px-3 py-1.5 text-xs font-medium cursor-pointer"
+                    className="min-h-9 px-3.5 py-1.5 text-xs font-medium cursor-pointer active:scale-95"
                     style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}
                   >
                     {desc}
