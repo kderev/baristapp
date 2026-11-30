@@ -81,7 +81,21 @@ def delete_uploaded_image(
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
 
-    delete_upload_file(settings, record.relative_path)
+    from sqlalchemy import update
+
+    from app.models.coffee import Coffee
+    from app.models.equipment import Grinder, Machine
+    from app.models.extraction import Extraction
+
+    for model in (Coffee, Machine, Grinder, Extraction):
+        db.execute(
+            update(model)
+            .where(model.user_id == user.id, model.photo_id == file_id)
+            .values(photo_id=None)
+        )
+
+    rel_path = record.relative_path
     db.delete(record)
     db.commit()
+    delete_upload_file(settings, rel_path)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

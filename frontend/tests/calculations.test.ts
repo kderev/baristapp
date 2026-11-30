@@ -27,6 +27,10 @@ describe("brew calculations", () => {
     expect(computeCupCost(18, 14, 250)).toBe(1.01);
     expect(computeCupCost(18, 14, 0)).toBeNull();
     expect(computeCupCost(0, 14, 250)).toBeNull();
+    expect(computeCupCost(Number.NaN, 14, 250)).toBeNull();
+    expect(computeCupCost(18, Number.POSITIVE_INFINITY, 250)).toBeNull();
+    expect(formatTimerSeconds(Number.NaN)).toBe("00.0");
+    expect(elapsedMsToSeconds(Number.NaN)).toBe(0);
   });
 
   it("recomputes stopwatch duration accurately from timestamps across backgrounding", () => {

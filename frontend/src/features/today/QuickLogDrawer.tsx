@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, Zap } from "lucide-react";
 import { api } from "@/lib/api";
@@ -9,6 +9,12 @@ import type { Extraction, DashboardToday } from "@/lib/types";
 import { Button, Input, Modal } from "@/components/ui/Primitives";
 
 type ExpressTaste = "sour" | "balanced" | "bitter" | null;
+
+function parsePositiveNumber(raw: string): number | null {
+  if (!raw.trim()) return null;
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
 
 export function QuickLogDrawer({
   open,
@@ -28,21 +34,31 @@ export function QuickLogDrawer({
   const template: Extraction | null =
     dashboard.reference_extraction_for_active_coffee ?? dashboard.last_extraction ?? null;
 
-  const [doseG, setDoseG] = useState("18");
-  const [yieldG, setYieldG] = useState("36");
-  const [durationS, setDurationS] = useState("27");
+  const [doseG, setDoseG] = useState("");
+  const [yieldG, setYieldG] = useState("");
+  const [durationS, setDurationS] = useState("");
   const [grindSetting, setGrindSetting] = useState("");
   const [rating, setRating] = useState<number>(8);
   const [taste, setTaste] = useState<ExpressTaste>("balanced");
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
     if (template) {
-      setDoseG(template.dose_g != null ? String(template.dose_g) : "18");
-      setYieldG(template.yield_g != null ? String(template.yield_g) : "36");
-      setDurationS(template.duration_s != null ? String(template.duration_s) : "27");
+      setDoseG(template.dose_g != null ? String(template.dose_g) : "");
+      setYieldG(template.yield_g != null ? String(template.yield_g) : "");
+      setDurationS(template.duration_s != null ? String(template.duration_s) : "");
       setGrindSetting(template.grind_setting ?? "");
       setRating(template.tasting?.overall_rating ?? 8);
+      setTaste("balanced");
+    } else {
+      setDoseG("");
+      setYieldG("");
+      setDurationS("");
+      setGrindSetting("");
+      setRating(8);
       setTaste("balanced");
     }
   }, [open, template]);
@@ -60,7 +76,8 @@ export function QuickLogDrawer({
   });
 
   const adjustDuration = (delta: number) => {
-    const current = parseFloat(durationS) || 27;
+    const parsed = parseFloat(durationS);
+    const current = Number.isFinite(parsed) && parsed > 0 ? parsed : 25;
     setDurationS(String(Math.max(1, Math.round((current + delta) * 10) / 10)));
   };
 
@@ -88,15 +105,21 @@ export function QuickLogDrawer({
       tastingPayload.balance = 5;
     }
 
+    const resolvedCoffeeId = dashboard.active_coffee?.coffee_id ?? template?.coffee_id ?? null;
+    const resolvedBagId = dashboard.active_coffee
+      ? dashboard.active_coffee.active_bag_id ??
+        (template?.coffee_id === dashboard.active_coffee.coffee_id ? template.coffee_bag_id : null)
+      : template?.coffee_bag_id ?? null;
+
     const payload: Record<string, unknown> = {
-      coffee_id: dashboard.active_coffee?.coffee_id ?? template?.coffee_id ?? null,
-      coffee_bag_id: dashboard.active_coffee?.active_bag_id ?? template?.coffee_bag_id ?? null,
+      coffee_id: resolvedCoffeeId,
+      coffee_bag_id: resolvedBagId,
       machine_id: template?.machine_id ?? null,
       grinder_id: template?.grinder_id ?? null,
       method: template?.method ?? "espresso",
-      dose_g: parseFloat(doseG) || null,
-      yield_g: parseFloat(yieldG) || null,
-      duration_s: parseFloat(durationS) || null,
+      dose_g: parsePositiveNumber(doseG),
+      yield_g: parsePositiveNumber(yieldG),
+      duration_s: parsePositiveNumber(durationS),
       grind_setting: grindSetting.trim() || null,
       timer_convention: template?.timer_convention ?? "pump_start",
       accessory_ids: [],
@@ -137,6 +160,7 @@ export function QuickLogDrawer({
             <label className="eyebrow text-[10px] block mb-1">{isFr ? "Dose (g)" : "Dose (g)"}</label>
             <Input
               type="number"
+              min="0"
               step="0.1"
               inputMode="decimal"
               className="font-telemetry text-base sm:text-sm"
@@ -148,6 +172,7 @@ export function QuickLogDrawer({
             <label className="eyebrow text-[10px] block mb-1">{isFr ? "Tasse (g)" : "Yield (g)"}</label>
             <Input
               type="number"
+              min="0"
               step="0.1"
               inputMode="decimal"
               className="font-telemetry text-base sm:text-sm"
@@ -175,6 +200,7 @@ export function QuickLogDrawer({
             </Button>
             <Input
               type="number"
+              min="0"
               step="0.5"
               inputMode="decimal"
               className="font-telemetry text-center text-lg font-semibold"

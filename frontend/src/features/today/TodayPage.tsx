@@ -161,9 +161,16 @@ export function TodayPage() {
   }
 
   const activePhotoUrl = getUploadUrl(data.active_coffee?.photo_id);
+  const stockDenominator =
+    data.active_coffee?.initial_weight_g && data.active_coffee.initial_weight_g > 0
+      ? data.active_coffee.initial_weight_g
+      : 250;
   const stockPercent =
     data.active_coffee?.remaining_weight_g != null
-      ? Math.max(4, Math.min(100, Math.round((data.active_coffee.remaining_weight_g / 250) * 100)))
+      ? Math.max(
+          4,
+          Math.min(100, Math.round((data.active_coffee.remaining_weight_g / stockDenominator) * 100))
+        )
       : null;
 
   return (

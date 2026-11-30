@@ -3,6 +3,7 @@
 export function isWebAuthnSupported(): boolean {
   return (
     typeof window !== "undefined" &&
+    Boolean(window.isSecureContext) &&
     typeof window.PublicKeyCredential !== "undefined" &&
     typeof navigator !== "undefined" &&
     typeof navigator.credentials !== "undefined"

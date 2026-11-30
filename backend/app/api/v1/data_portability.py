@@ -321,6 +321,33 @@ class ImportPayload(BaseModel):
     recipes: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
 
 
+def _safe_float(
+    raw: Any, *, min_val: float = 0.0, max_val: float = 100000.0
+) -> float | None:
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, bool):
+        return None
+    try:
+        val = float(raw)
+    except (ValueError, TypeError):
+        return None
+    import math
+
+    if not math.isfinite(val) or val < min_val or val > max_val:
+        return None
+    return val
+
+
+def _safe_str(raw: Any, max_len: int) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    return cleaned[:max_len] if cleaned else None
+
+
 @router.post("/import/full")
 def import_personal_data(
     payload: ImportPayload,
@@ -336,6 +363,20 @@ def import_personal_data(
             detail="Explicit confirmation (confirm_merge=true) is required to import data.",
         )
 
+    valid_roasts = {"light", "light_medium", "medium", "medium_dark", "dark"}
+    valid_methods = {
+        "espresso",
+        "ristretto",
+        "lungo",
+        "americano",
+        "v60",
+        "aeropress",
+        "chemex",
+        "french_press",
+        "cold_brew",
+        "other",
+    }
+
     existing_coffees = {
         (c.name.strip().lower(), (c.roaster or "").strip().lower()): c
         for c in db.scalars(select(Coffee).where(Coffee.user_id == user.id))
@@ -344,26 +385,31 @@ def import_personal_data(
     skipped_coffees = 0
 
     for item in payload.coffees:
-        name = str(item.get("name") or "").strip()
+        name = _safe_str(item.get("name"), 200)
         if not name:
             continue
-        roaster = str(item.get("roaster") or "").strip() or None
+        roaster = _safe_str(item.get("roaster"), 160)
         key = (name.lower(), (roaster or "").lower())
         if key in existing_coffees:
             skipped_coffees += 1
             continue
+        raw_roast = item.get("roast_level")
+        raw_notes = item.get("advertised_notes")
+        notes_list = (
+            [str(n).strip()[:80] for n in raw_notes if isinstance(n, str) and n.strip()][:30]
+            if isinstance(raw_notes, list)
+            else []
+        )
         coffee = Coffee(
             user_id=user.id,
-            name=name[:200],
-            roaster=roaster[:160] if roaster else None,
-            origin_country=item.get("origin_country"),
-            region=item.get("region"),
-            varietal=item.get("varietal"),
-            process=item.get("process"),
-            roast_level=item.get("roast_level"),
-            advertised_notes=item.get("advertised_notes")
-            if isinstance(item.get("advertised_notes"), list)
-            else [],
+            name=name,
+            roaster=roaster,
+            origin_country=_safe_str(item.get("origin_country"), 120),
+            region=_safe_str(item.get("region"), 160),
+            varietal=_safe_str(item.get("varietal"), 160),
+            process=_safe_str(item.get("process"), 120),
+            roast_level=raw_roast if isinstance(raw_roast, str) and raw_roast in valid_roasts else None,
+            advertised_notes=notes_list,
             status=item.get("status")
             if item.get("status") in ("in_stock", "active", "finished", "wishlist")
             else "in_stock",
@@ -393,10 +439,12 @@ def import_personal_data(
                 dt = dt.replace(tzinfo=UTC)
         except ValueError:
             dt = datetime.now(UTC)
-        c_name = str(item.get("coffee_name") or "").strip() or None
-        dose = float(item["dose_g"]) if item.get("dose_g") is not None else None
-        yld = float(item["yield_g"]) if item.get("yield_g") is not None else None
-        dur = float(item["duration_s"]) if item.get("duration_s") is not None else None
+        c_name = _safe_str(item.get("coffee_name"), 240)
+        dose = _safe_float(item.get("dose_g"), min_val=0.0, max_val=500.0)
+        yld = _safe_float(item.get("yield_g"), min_val=0.0, max_val=5000.0)
+        dur = _safe_float(item.get("duration_s"), min_val=0.0, max_val=86400.0)
+        raw_method = item.get("method")
+        method = raw_method if isinstance(raw_method, str) and raw_method in valid_methods else "espresso"
         sig = (dt.strftime("%Y-%m-%dT%H:%M:%S"), c_name or "", dose, yld)
         if sig in existing_ext_sigs:
             skipped_extractions += 1
@@ -405,16 +453,16 @@ def import_personal_data(
             user_id=user.id,
             extracted_at=dt,
             coffee_name_snapshot=c_name,
-            machine_name_snapshot=item.get("machine_name"),
-            grinder_name_snapshot=item.get("grinder_name"),
-            grind_setting=item.get("grind_setting"),
-            method=str(item.get("method") or "espresso"),
+            machine_name_snapshot=_safe_str(item.get("machine_name"), 240),
+            grinder_name_snapshot=_safe_str(item.get("grinder_name"), 240),
+            grind_setting=_safe_str(item.get("grind_setting"), 64),
+            method=method,
             dose_g=dose,
             yield_g=yld,
             duration_s=dur,
             brew_ratio=compute_brew_ratio(dose, yld),
             avg_flow_rate_g_s=compute_avg_flow_rate(yld, dur),
-            notes=item.get("notes"),
+            notes=_safe_str(item.get("notes"), 4000),
         )
         db.add(ext)
         existing_ext_sigs.add(sig)
@@ -425,14 +473,15 @@ def import_personal_data(
     }
     imported_recipes = 0
     for item in payload.recipes:
-        title = str(item.get("title") or "").strip()
+        title = _safe_str(item.get("title"), 200)
         if not title or title.lower() in existing_recipes:
             continue
+        category = _safe_str(item.get("category"), 48) or "espresso"
         db.add(
             Recipe(
                 user_id=user.id,
-                title=title[:200],
-                category=str(item.get("category") or "espresso")[:48],
+                title=title,
+                category=category,
                 ingredients=item.get("ingredients")
                 if isinstance(item.get("ingredients"), list)
                 else [],

@@ -70,14 +70,25 @@ async function request<T>(
 
   const contentType = response.headers.get("content-type") || "";
   const isJson = contentType.includes("application/json");
-  const body = isJson ? await response.json() : null;
+  let body: Record<string, unknown> | null = null;
+  if (isJson) {
+    try {
+      body = (await response.json()) as Record<string, unknown>;
+    } catch {
+      body = null;
+    }
+  }
 
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     if (body && typeof body.detail === "string") {
       detail = body.detail;
-    } else if (body && Array.isArray(body.detail) && body.detail[0]?.msg) {
-      detail = String(body.detail[0].msg);
+    } else if (
+      body &&
+      Array.isArray(body.detail) &&
+      (body.detail[0] as { msg?: unknown } | undefined)?.msg
+    ) {
+      detail = String((body.detail[0] as { msg: unknown }).msg);
     }
     throw new ApiError(response.status, detail);
   }

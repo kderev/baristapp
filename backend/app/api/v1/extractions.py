@@ -266,21 +266,36 @@ def get_extraction_prefill(
     elif default_grinder:
         resolved_grinder_id = default_grinder.id
 
-    resolved_bag_id = candidate.coffee_bag_id
-    if resolved_bag_id:
+    effective_coffee_id = coffee_id or candidate.coffee_id
+    resolved_bag_id: str | None = None
+    if candidate.coffee_bag_id and candidate.coffee_id == effective_coffee_id:
         bag = db.scalar(
             select(CoffeeBag).where(
-                CoffeeBag.id == resolved_bag_id,
+                CoffeeBag.id == candidate.coffee_bag_id,
                 CoffeeBag.user_id == user.id,
                 CoffeeBag.status != "finished",
             )
         )
-        if bag is None:
-            resolved_bag_id = None
+        if bag is not None:
+            resolved_bag_id = bag.id
+    elif effective_coffee_id:
+        # Requested coffee has no prior extractions yet: pick its own active/unopened bag if any
+        own_bag = db.scalar(
+            select(CoffeeBag)
+            .where(
+                CoffeeBag.coffee_id == effective_coffee_id,
+                CoffeeBag.user_id == user.id,
+                CoffeeBag.status != "finished",
+            )
+            .order_by(CoffeeBag.created_at.desc())
+            .limit(1)
+        )
+        if own_bag is not None:
+            resolved_bag_id = own_bag.id
 
     return ExtractionPrefillResponse(
         source=source,  # type: ignore[arg-type]
-        coffee_id=coffee_id or candidate.coffee_id,
+        coffee_id=effective_coffee_id,
         coffee_bag_id=resolved_bag_id,
         machine_id=resolved_machine_id,
         grinder_id=resolved_grinder_id,
@@ -676,6 +691,7 @@ def duplicate_extraction(
         temperature_label=original.temperature_label,
         pressure_bar=original.pressure_bar,
         basket_type=original.basket_type,
+        water_type=original.water_type,
         puck_prep_quality=original.puck_prep_quality,
         notes=original.notes,
         is_favorite=False,
@@ -698,6 +714,10 @@ def duplicate_extraction(
         bag.remaining_weight_g = apply_stock_delta(
             bag.remaining_weight_g, -copy.dose_g, bag.initial_weight_g
         )
+        if bag.status == "unopened":
+            bag.status = "active"
+            if bag.opened_date is None:
+                bag.opened_date = date.today()
         db.add(bag)
 
     db.commit()

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import { Badge, Button, Card, Field, Input, Modal, Select, Textarea } from "@/components/ui/Primitives";
+import type { TimerConvention } from "@/lib/types";
 import { ExtractionTimer } from "@/components/timer/ExtractionTimer";
 
 export function RecipesPage() {
@@ -16,6 +17,7 @@ export function RecipesPage() {
   const [category, setCategory] = useState("");
   const [guidedRecipe, setGuidedRecipe] = useState<Record<string, any> | null>(null);
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
+  const [guidedTimerConvention, setGuidedTimerConvention] = useState<TimerConvention>("pump_start");
   const [createOpen, setCreateOpen] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -46,6 +48,7 @@ export function RecipesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteRecipe(id),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["recipes"] }),
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const handleExportJson = (recipe: Record<string, any>) => {
@@ -55,7 +58,7 @@ export function RecipesPage() {
     a.href = url;
     a.download = `${String(recipe.title).toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleCreate = (e: React.FormEvent) => {
@@ -238,9 +241,8 @@ export function RecipesPage() {
                 </div>
 
                 <ExtractionTimer
-                  convention="pump_start"
-                  onConventionChange={() => {}}
-                  onApplyDuration={() => {}}
+                  convention={guidedTimerConvention}
+                  onConventionChange={setGuidedTimerConvention}
                 />
 
                 <div className="flex items-center justify-between gap-2">

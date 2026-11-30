@@ -94,6 +94,12 @@ def complete_onboarding(
     db.add(profile)
 
     if payload.machine is not None:
+        from sqlalchemy import select
+
+        for prev_m in db.scalars(
+            select(Machine).where(Machine.user_id == user.id, Machine.is_default.is_(True))
+        ):
+            prev_m.is_default = False
         db.add(
             Machine(
                 user_id=user.id,
@@ -106,6 +112,12 @@ def complete_onboarding(
         )
 
     if payload.grinder is not None:
+        from sqlalchemy import select
+
+        for prev_g in db.scalars(
+            select(Grinder).where(Grinder.user_id == user.id, Grinder.is_default.is_(True))
+        ):
+            prev_g.is_default = False
         db.add(
             Grinder(
                 user_id=user.id,

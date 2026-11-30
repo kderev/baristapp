@@ -1,4 +1,4 @@
-const CACHE_NAME = "baristapp-shell-v1";
+const CACHE_NAME = "baristapp-shell-v2";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -38,19 +38,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: network-first, fall back to cached app shell or offline page
+  // Navigation requests: network-first (refreshing cached /index.html), fall back to app shell or offline page
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cachedApp = await caches.match("/index.html");
-        if (cachedApp) return cachedApp;
-        return caches.match("/offline.html");
-      })
+      fetch(request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const copy = res.clone();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy))
+            );
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cachedApp = await caches.match("/index.html");
+          if (cachedApp) return cachedApp;
+          const offlinePage = await caches.match("/offline.html");
+          return offlinePage || new Response("Offline", { status: 503 });
+        })
     );
     return;
   }
 
-  // Static assets: cache-first, refresh in background
+  // Static assets: cache-first, refresh in background safely
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -62,8 +73,13 @@ self.addEventListener("fetch", (event) => {
             }
             return res;
           })
-          .catch(() => cached);
-        return cached || networkFetch;
+          .catch(() => cached || new Response("Offline", { status: 503 }));
+
+        if (cached) {
+          event.waitUntil(networkFetch);
+          return cached;
+        }
+        return networkFetch;
       })
     );
   }

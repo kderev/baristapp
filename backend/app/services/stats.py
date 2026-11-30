@@ -327,7 +327,9 @@ def compute_taste_profile(db: Session, user_id: str) -> dict[str, Any]:
                 "date": _ensure_utc(e.extracted_at).strftime("%Y-%m-%d"),
             }
             for e in rated
-            if e.tasting and (e.tasting.overall_rating or 10) <= 5.5
+            if e.tasting
+            and e.tasting.overall_rating is not None
+            and e.tasting.overall_rating <= 5.5
         ],
         key=lambda x: x["rating"],
     )[:4]

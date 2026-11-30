@@ -187,6 +187,11 @@ def create_dial_in_session(
         )
         if bag is None:
             raise HTTPException(status_code=404, detail="Coffee bag not found.")
+        if coffee_id and bag.coffee_id != coffee_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Selected bag does not belong to the selected coffee.",
+            )
         coffee_id = bag.coffee_id
 
     if coffee_id:
@@ -264,10 +269,20 @@ def add_dial_in_step(
         raise HTTPException(status_code=404, detail="Dial-in session not found.")
 
     # Inherit session coffee/bag/machine/grinder if omitted on step extraction
+    effective_coffee_id = payload.extraction.coffee_id or session_obj.coffee_id
+    inherited_bag_id = (
+        payload.extraction.coffee_bag_id
+        if payload.extraction.coffee_bag_id is not None
+        else (
+            session_obj.coffee_bag_id
+            if effective_coffee_id == session_obj.coffee_id
+            else None
+        )
+    )
     ext_payload = payload.extraction.model_copy(
         update={
-            "coffee_id": payload.extraction.coffee_id or session_obj.coffee_id,
-            "coffee_bag_id": payload.extraction.coffee_bag_id or session_obj.coffee_bag_id,
+            "coffee_id": effective_coffee_id,
+            "coffee_bag_id": inherited_bag_id,
             "machine_id": payload.extraction.machine_id or session_obj.machine_id,
             "grinder_id": payload.extraction.grinder_id or session_obj.grinder_id,
         }

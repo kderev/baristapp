@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Save } from "lucide-react";
@@ -27,6 +27,7 @@ export function NewExtractionPage() {
 
   const initialCoffeeId = searchParams.get("coffee") || "";
   const reproduceFromId = searchParams.get("from") || "";
+  const startInTimerMode = searchParams.get("timer") === "1";
 
   const [advancedMode, setAdvancedMode] = useState(false);
 
@@ -53,6 +54,8 @@ export function NewExtractionPage() {
   const [isReference, setIsReference] = useState(false);
   const [tasting, setTasting] = useState<TastingEvaluation>(EMPTY_TASTING);
   const [prefillBanner, setPrefillBanner] = useState<string | null>(null);
+  const appliedSourceIdRef = useRef<string | null>(null);
+  const appliedPrefillKeyRef = useRef<string | null>(null);
 
   const { data: coffees = [] } = useQuery({
     queryKey: ["coffees", "all"],
@@ -86,7 +89,8 @@ export function NewExtractionPage() {
   });
 
   useEffect(() => {
-    if (sourceExtraction) {
+    if (sourceExtraction && appliedSourceIdRef.current !== sourceExtraction.id) {
+      appliedSourceIdRef.current = sourceExtraction.id;
       setCoffeeId(sourceExtraction.coffee_id || "");
       setCoffeeBagId(sourceExtraction.coffee_bag_id || "");
       setMachineId(sourceExtraction.machine_id || "");
@@ -110,6 +114,9 @@ export function NewExtractionPage() {
 
   useEffect(() => {
     if (reproduceFromId || !prefill) return;
+    const prefillKey = `${coffeeId || "default"}:${prefill.source}:${prefill.coffee_id ?? ""}`;
+    if (appliedPrefillKeyRef.current === prefillKey) return;
+    appliedPrefillKeyRef.current = prefillKey;
     if (prefill.coffee_id && !coffeeId) setCoffeeId(prefill.coffee_id);
     if (prefill.coffee_bag_id) setCoffeeBagId(prefill.coffee_bag_id);
     if (prefill.machine_id) setMachineId(prefill.machine_id);
@@ -126,7 +133,7 @@ export function NewExtractionPage() {
     if (prefill.source === "last_coffee_extraction") {
       setPrefillBanner(t("extractions.prefillBanner"));
     }
-  }, [prefill, reproduceFromId, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prefill, reproduceFromId, coffeeId, t]);
 
   const selectedCoffee = coffees.find((c) => c.id === coffeeId);
   const availableBags = selectedCoffee?.bags.filter((b) => b.status !== "finished") ?? [];
@@ -157,10 +164,16 @@ export function NewExtractionPage() {
   const hasTastingData =
     tasting.overall_rating !== null ||
     tasting.acidity !== null ||
+    tasting.acidity_quality !== null ||
     tasting.bitterness !== null ||
+    tasting.bitterness_quality !== null ||
     tasting.sweetness !== null ||
     tasting.body !== null ||
+    tasting.mouthfeel !== null ||
+    tasting.astringency !== null ||
     tasting.balance !== null ||
+    tasting.finish_length !== null ||
+    tasting.intensity !== null ||
     Boolean(tasting.tasting_notes?.trim()) ||
     tasting.aromas.length > 0;
 
@@ -274,6 +287,7 @@ export function NewExtractionPage() {
         onConventionChange={setTimerConvention}
         onApplyDuration={(sec) => setDurationS(String(sec))}
         onApplyFirstDrop={(sec) => setPreinfusionS(String(sec))}
+        initialFullscreen={startInTimerMode}
       />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">

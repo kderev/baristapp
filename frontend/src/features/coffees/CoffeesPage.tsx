@@ -295,7 +295,7 @@ export function CoffeesPage() {
             const photoUrl = getUploadUrl(coffee.photo_id);
             const roastColorMap: Record<string, string> = {
               light: "#D5A158",
-              medium_light: "#C47D3E",
+              light_medium: "#C47D3E",
               medium: "#98542C",
               medium_dark: "#63361F",
               dark: "#301B12",

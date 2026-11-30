@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
@@ -74,16 +75,21 @@ def _serialize_config(cfg: AIProviderConfig) -> AIProviderConfigResponse:
     )
 
 
-def _check_and_increment_usage(db: Session, cfg: AIProviderConfig) -> None:
+def _ensure_quota_available(cfg: AIProviderConfig) -> str:
     month_key = datetime.now(UTC).strftime("%Y-%m")
-    if cfg.usage_month_key != month_key:
-        cfg.usage_month_key = month_key
-        cfg.requests_used_month = 0
-    if cfg.requests_used_month >= cfg.monthly_request_limit:
+    used = cfg.requests_used_month if cfg.usage_month_key == month_key else 0
+    if used >= cfg.monthly_request_limit:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Monthly AI request limit reached. Increase the limit in Settings or disable AI.",
         )
+    return month_key
+
+
+def _increment_usage(db: Session, cfg: AIProviderConfig, month_key: str) -> None:
+    if cfg.usage_month_key != month_key:
+        cfg.usage_month_key = month_key
+        cfg.requests_used_month = 0
     cfg.requests_used_month += 1
     db.add(cfg)
 
@@ -301,8 +307,6 @@ def ask_coach(
         content=payload.message.strip(),
     )
     conv.messages.append(user_msg)
-    db.flush()
-
     cfg = _get_or_create_ai_config(db, user.id)
     profile = db.get(UserProfile, user.id)
     locale = profile.locale if profile else "fr"
@@ -313,7 +317,7 @@ def ask_coach(
     metadata: dict[str, object] | None = None
 
     if cfg.enabled and cfg.provider != "none":
-        _check_and_increment_usage(db, cfg)
+        month_key = _ensure_quota_available(cfg)
         context = (
             build_user_coffee_context(db, user, coffee_id=conv.coffee_id)
             if (payload.include_context and cfg.share_profile_context)
@@ -322,22 +326,33 @@ def ask_coach(
         system_prompt = build_coach_system_prompt(locale, context)
         history_msgs = [{"role": m.role, "content": m.content} for m in conv.messages[-12:]]
         api_key = decrypt_secret(cfg.encrypted_api_key, settings.resolve_secret_key())
+        provider_name = cfg.provider
+        model_name = cfg.model_name
+        api_base_url = cfg.api_base_url
+        temperature = cfg.temperature
+        max_tokens = cfg.max_tokens
+
+        # Release SQLite write lock before making the external network call
+        db.commit()
+
         ai_res = call_ai_chat(
-            provider=cfg.provider,
-            model=cfg.model_name,
+            provider=provider_name,
+            model=model_name,
             api_key=api_key,
-            api_base_url=cfg.api_base_url,
+            api_base_url=api_base_url,
             system_prompt=system_prompt,
             messages=history_msgs,
-            temperature=cfg.temperature,
-            max_tokens=cfg.max_tokens,
+            temperature=temperature,
+            max_tokens=max_tokens,
         )
+        _increment_usage(db, cfg, month_key)
         reply_text = ai_res.content
         provider_used = ai_res.provider
         model_used = ai_res.model
         est_cost = ai_res.estimated_cost_usd
         metadata = {"context_shared": context is not None, "latency_ms": ai_res.latency_ms}
     else:
+        db.flush()
         reply_text, metadata = build_deterministic_coach_reply(
             db, user, payload.message, coffee_id=conv.coffee_id
         )
@@ -351,8 +366,7 @@ def ask_coach(
         estimated_cost_usd=est_cost,
         structured_metadata=metadata,
     )
-    conv.messages.append(assistant_msg)
-    db.add(conv)
+    db.add(assistant_msg)
     db.commit()
 
     refreshed = db.scalar(
@@ -388,6 +402,20 @@ async def scan_coffee_bag(
     Strictly enforces explicit user consent before sending any image to an external provider,
     never invents absent fields, and falls back gracefully to manual entry with saved photo.
     """
+    cfg = _get_or_create_ai_config(db, user.id)
+    ai_active = cfg.enabled and cfg.provider != "none"
+    month_key: str | None = None
+
+    # Validate consent and quota BEFORE persisting the image to avoid orphaned files on 403/429
+    if ai_active:
+        is_external = cfg.provider != "ollama"
+        if is_external and not (consent_external_ai or cfg.allow_image_scan_external):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Explicit user consent is required before sending a bag photo to an external AI provider.",
+            )
+        month_key = _ensure_quota_available(cfg)
+
     file_id, relative_path, mime_type, size_bytes = await process_and_save_image(
         file, settings, user.id
     )
@@ -401,25 +429,20 @@ async def scan_coffee_bag(
     db.add(record)
     db.commit()
 
-    cfg = _get_or_create_ai_config(db, user.id)
-    if not cfg.enabled or cfg.provider == "none":
+    if not ai_active:
+        profile = db.get(UserProfile, user.id)
+        is_en = bool(profile and profile.locale == "en")
         return BagScanResult(
             used_provider="manual_only",
             photo_id=file_id,
-            notes="Photo enregistrée (EXIF supprimés). Aucun fournisseur IA actif : complétez les champs manuellement.",
+            notes=(
+                "Photo saved (EXIF stripped). No AI provider active: fill in the fields manually."
+                if is_en
+                else "Photo enregistrée (EXIF supprimés). Aucun fournisseur IA actif : complétez les champs manuellement."
+            ),
         )
 
-    is_external = cfg.provider != "ollama"
-    if is_external and not (consent_external_ai or cfg.allow_image_scan_external):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Explicit user consent is required before sending a bag photo to an external AI provider.",
-        )
-
-    _check_and_increment_usage(db, cfg)
-    db.commit()
-
-    clean_bytes = resolve_upload_path(settings, relative_path).read_bytes()
+    clean_bytes = await asyncio.to_thread(resolve_upload_path(settings, relative_path).read_bytes)
     api_key = decrypt_secret(cfg.encrypted_api_key, settings.resolve_secret_key())
     scan_prompt = (
         "Extract ONLY clearly visible information from this coffee bag label into strict JSON with keys: "
@@ -429,7 +452,8 @@ async def scan_coffee_bag(
         "NEVER invent or guess any field that is not visibly printed on the bag; set absent fields to null."
     )
 
-    ai_res = call_ai_chat(
+    ai_res = await asyncio.to_thread(
+        call_ai_chat,
         provider=cfg.provider,
         model=cfg.model_name,
         api_key=api_key,
@@ -441,6 +465,9 @@ async def scan_coffee_bag(
         image_bytes=clean_bytes,
         image_mime=mime_type,
     )
+    if month_key is not None:
+        _increment_usage(db, cfg, month_key)
+        db.commit()
     parsed = extract_json_object(ai_res.content)
     valid_roasts = {"light", "light_medium", "medium", "medium_dark", "dark"}
     roast = parsed.get("roast_level")

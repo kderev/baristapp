@@ -41,15 +41,15 @@ export function DialInSessionPage() {
   const [mouthfeel, setMouthfeel] = useState<MouthfeelType | "">("");
   const [tastingNotes, setTastingNotes] = useState("");
 
-  const { data: session, isLoading } = useQuery({
+  const { data: session, isLoading, error } = useQuery({
     queryKey: ["dial-in-session", id],
     queryFn: () => api.getDialInSession(id),
     enabled: Boolean(id),
   });
 
-  // Pre-fill next step from previous step or session baseline
+  // Pre-fill next step from previous step or session baseline only when step form is closed
   useEffect(() => {
-    if (!session) return;
+    if (!session || showStepForm) return;
     const lastExt = session.steps.length > 0 ? session.steps[session.steps.length - 1].extraction : null;
     if (lastExt) {
       setDoseG(lastExt.dose_g != null ? String(lastExt.dose_g) : "");
@@ -67,7 +67,7 @@ export function DialInSessionPage() {
       else if (v === "yield_longer" || v === "yield_shorter") setVariableChanged("yield_g");
       else if (v === "puck_prep") setVariableChanged("puck_prep");
     }
-  }, [session]);
+  }, [session, showStepForm]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["dial-in-session", id] });
@@ -101,6 +101,7 @@ export function DialInSessionPage() {
         notify(t("dialIn.referenceValidated"));
       }
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const deleteSessionMutation = useMutation({
@@ -109,14 +110,28 @@ export function DialInSessionPage() {
       invalidate();
       navigate("/dial-in");
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
-  if (isLoading || !session) {
+  if (isLoading) {
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-44" />
         <Skeleton className="h-44 w-full" />
       </div>
+    );
+  }
+
+  if (error || !session) {
+    return (
+      <Card>
+        <p className="text-sm" style={{ color: "var(--danger)" }}>
+          {error instanceof Error ? error.message : t("app.errorGeneric")}
+        </p>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={() => navigate("/dial-in")}>
+          {t("app.back")}
+        </Button>
+      </Card>
     );
   }
 

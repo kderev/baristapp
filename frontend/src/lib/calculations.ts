@@ -37,6 +37,9 @@ export function computeCupCost(
     doseG == null ||
     bagPrice == null ||
     bagInitialWeightG == null ||
+    !Number.isFinite(doseG) ||
+    !Number.isFinite(bagPrice) ||
+    !Number.isFinite(bagInitialWeightG) ||
     doseG <= 0 ||
     bagPrice < 0 ||
     bagInitialWeightG <= 0
@@ -60,7 +63,8 @@ export function computeElapsedMs(state: TimerState, nowMs: number = Date.now()):
 }
 
 export function formatTimerSeconds(elapsedMs: number): string {
-  const totalTenths = Math.floor(Math.max(0, elapsedMs) / 100);
+  const safeMs = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  const totalTenths = Math.floor(safeMs / 100);
   const tenths = totalTenths % 10;
   const totalSeconds = Math.floor(totalTenths / 10);
   const minutes = Math.floor(totalSeconds / 60);
@@ -72,5 +76,6 @@ export function formatTimerSeconds(elapsedMs: number): string {
 }
 
 export function elapsedMsToSeconds(elapsedMs: number): number {
-  return Math.floor(Math.max(0, elapsedMs) / 100) / 10;
+  const safeMs = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  return Math.floor(safeMs / 100) / 10;
 }

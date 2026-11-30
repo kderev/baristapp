@@ -31,7 +31,7 @@ export function CoffeeDetailPage() {
   const [bagStatus, setBagStatus] = useState<BagStatus>("active");
   const [bagNotes, setBagNotes] = useState("");
 
-  const { data: coffee, isLoading } = useQuery({
+  const { data: coffee, isLoading, error } = useQuery({
     queryKey: ["coffee", id],
     queryFn: () => api.getCoffee(id),
     enabled: Boolean(id),
@@ -50,6 +50,7 @@ export function CoffeeDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const deleteCoffeeMutation = useMutation({
@@ -59,6 +60,7 @@ export function CoffeeDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
       navigate("/coffees");
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const addBagMutation = useMutation({
@@ -83,14 +85,28 @@ export function CoffeeDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ["coffee", id] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
-  if (isLoading || !coffee) {
+  if (isLoading) {
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-56 w-full" />
       </div>
+    );
+  }
+
+  if (error || !coffee) {
+    return (
+      <Card>
+        <p className="text-sm" style={{ color: "var(--danger)" }}>
+          {error instanceof Error ? error.message : t("app.errorGeneric")}
+        </p>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={() => navigate("/coffees")}>
+          {t("app.back")}
+        </Button>
+      </Card>
     );
   }
 

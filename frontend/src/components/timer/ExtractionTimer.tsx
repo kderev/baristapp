@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   Droplet,
@@ -20,11 +21,30 @@ import {
 import type { TimerConvention } from "@/lib/types";
 import { useI18n } from "@/i18n";
 
+let sharedAudioCtx: AudioContext | null = null;
+
+function getSharedAudioContext(): AudioContext | null {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      void sharedAudioCtx.resume();
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
 function playChime(frequency = 660, durationMs = 90) {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
@@ -50,16 +70,23 @@ function vibrate(pattern: number | number[]) {
   }
 }
 
+interface WakeLockSentinelLike {
+  release: () => Promise<void>;
+  addEventListener?: (type: "release", listener: () => void) => void;
+}
+
 export function ExtractionTimer({
   convention,
   onConventionChange,
   onApplyDuration,
   onApplyFirstDrop,
+  initialFullscreen = false,
 }: {
   convention: TimerConvention;
   onConventionChange: (next: TimerConvention) => void;
-  onApplyDuration: (seconds: number) => void;
+  onApplyDuration?: (seconds: number) => void;
   onApplyFirstDrop?: (seconds: number) => void;
+  initialFullscreen?: boolean;
 }) {
   const { locale, t } = useI18n();
   const isFr = locale !== "en";
@@ -69,21 +96,28 @@ export function ExtractionTimer({
   });
   const [displayMs, setDisplayMs] = useState(0);
   const [firstDropMs, setFirstDropMs] = useState<number | null>(null);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(initialFullscreen);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
-  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
 
   const isRunning = timerState.startedAtMs !== null;
 
   const acquireWakeLock = useCallback(async () => {
     try {
       const nav = navigator as unknown as {
-        wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+        wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
       };
       if (nav.wakeLock && !wakeLockRef.current) {
-        wakeLockRef.current = await nav.wakeLock.request("screen");
+        const sentinel = await nav.wakeLock.request("screen");
+        wakeLockRef.current = sentinel;
         setWakeLockActive(true);
+        sentinel.addEventListener?.("release", () => {
+          if (wakeLockRef.current === sentinel) {
+            wakeLockRef.current = null;
+          }
+          setWakeLockActive(false);
+        });
       }
     } catch {
       setWakeLockActive(false);
@@ -93,8 +127,9 @@ export function ExtractionTimer({
   const releaseWakeLock = useCallback(async () => {
     try {
       if (wakeLockRef.current) {
-        await wakeLockRef.current.release();
+        const sentinel = wakeLockRef.current;
         wakeLockRef.current = null;
+        await sentinel.release();
       }
     } catch {
       // ignore
@@ -102,6 +137,20 @@ export function ExtractionTimer({
       setWakeLockActive(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [fullscreen]);
 
   useEffect(() => {
     if (!isRunning) {
@@ -174,7 +223,7 @@ export function ExtractionTimer({
     vibrate([15, 30, 15]);
     if (soundEnabled) playChime(520, 140);
     void releaseWakeLock();
-    if (finalMs > 0) {
+    if (finalMs > 0 && onApplyDuration) {
       onApplyDuration(elapsedMsToSeconds(finalMs));
     }
     if (firstDropMs != null && firstDropMs > 0 && onApplyFirstDrop) {
@@ -192,11 +241,11 @@ export function ExtractionTimer({
 
   const secondsValue = elapsedMsToSeconds(displayMs);
 
-  return (
+  const content = (
     <div
       className={
         fullscreen
-          ? "fixed inset-0 z-50 flex flex-col justify-between p-6 safe-top safe-bottom surface-instrument"
+          ? "fixed inset-0 z-[65] flex flex-col justify-between p-6 safe-top safe-bottom surface-instrument"
           : "surface-instrument rounded-3xl p-5 sm:p-6"
       }
     >
@@ -325,7 +374,7 @@ export function ExtractionTimer({
           </>
         )}
 
-        {(isRunning || displayMs > 0) && (
+        {(isRunning || (displayMs > 0 && Boolean(onApplyDuration))) && (
           <button
             type="button"
             onClick={handleStopAndApply}
@@ -349,4 +398,9 @@ export function ExtractionTimer({
       </div>
     </div>
   );
+
+  if (fullscreen && typeof document !== "undefined") {
+    return createPortal(content, document.body);
+  }
+  return content;
 }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Info } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
@@ -33,24 +33,33 @@ export function GrinderTransitionModal({
   const [saving, setSaving] = useState(false);
   const [doneName, setDoneName] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    if (!outgoingId || !activeGrinders.some((g) => g.id === outgoingId)) {
+      setOutgoingId(activeGrinders[0]?.id ?? "");
+    }
+  }, [open, activeGrinders, outgoingId]);
+
   const handleTransition = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!brand.trim() || !model.trim()) return;
     setSaving(true);
     try {
-      if (archiveOutgoing && outgoingId) {
-        await api.updateGrinder(outgoingId, { is_archived: true, is_default: false });
-      }
+      const parsedBurr = burrSize.trim() ? parseFloat(burrSize) : null;
       await api.createGrinder({
         brand: brand.trim(),
         model: model.trim(),
         grinder_type: grinderType,
         burr_type: burrType,
-        burr_size_mm: burrSize ? parseInt(burrSize, 10) : null,
+        burr_diameter_mm: parsedBurr != null && Number.isFinite(parsedBurr) && parsedBurr > 0 ? parsedBurr : null,
         adjustment_type: adjustmentType,
         adjustment_unit: unit.trim() || null,
         is_default: true,
       });
+      const targetOutgoingId = outgoingId || activeGrinders[0]?.id || "";
+      if (archiveOutgoing && targetOutgoingId) {
+        await api.updateGrinder(targetOutgoingId, { is_archived: true, is_default: false });
+      }
       setDoneName(`${brand.trim()} ${model.trim()}`);
       onCompleted();
     } catch (err) {
