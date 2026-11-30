@@ -42,8 +42,8 @@ COPY backend/docker-entrypoint.sh /usr/local/bin/baristapp-entrypoint.sh
 COPY --from=frontend-builder /build/frontend/dist /app/static
 
 RUN chmod +x /usr/local/bin/baristapp-entrypoint.sh \
-    && mkdir -p /app/data/uploads \
-    && chown -R 1000:1000 /app
+    && mkdir -p /app/data/uploads /app/data/backups \
+    && chown -R 1000:1000 /app/data
 
 USER 1000:1000
 

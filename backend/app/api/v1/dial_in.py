@@ -86,7 +86,13 @@ def _serialize_session(
     db: Session,
     user: User,
     session_obj: DialInSession,
+    *,
+    profile: UserProfile | None = None,
 ) -> DialInSessionResponse:
+    if profile is None:
+        profile = db.get(UserProfile, user.id)
+    locale = profile.locale if profile else "fr"
+
     extraction_ids = [s.extraction_id for s in session_obj.steps if s.extraction_id]
     ext_map: dict[str, Extraction] = {}
     if extraction_ids:
@@ -100,6 +106,55 @@ def _serialize_session(
         )
         ext_map = {r.id: r for r in rows}
 
+    # Batch-load related equipment, coffees, and extraction counts once for all steps
+    coffee_ids = {e.coffee_id for e in ext_map.values() if e.coffee_id}
+    machine_ids = {e.machine_id for e in ext_map.values() if e.machine_id}
+    grinder_ids = {e.grinder_id for e in ext_map.values() if e.grinder_id}
+
+    coffees_by_id = (
+        {
+            c.id: c
+            for c in db.scalars(
+                select(Coffee).where(Coffee.user_id == user.id, Coffee.id.in_(coffee_ids))
+            )
+        }
+        if coffee_ids
+        else {}
+    )
+    machines_by_id = (
+        {
+            m.id: m
+            for m in db.scalars(
+                select(Machine).where(Machine.user_id == user.id, Machine.id.in_(machine_ids))
+            )
+        }
+        if machine_ids
+        else {}
+    )
+    grinders_by_id = (
+        {
+            g.id: g
+            for g in db.scalars(
+                select(Grinder).where(Grinder.user_id == user.id, Grinder.id.in_(grinder_ids))
+            )
+        }
+        if grinder_ids
+        else {}
+    )
+    coffee_counts = (
+        {
+            cid: int(cnt)
+            for cid, cnt in db.execute(
+                select(Extraction.coffee_id, func.count())
+                .where(Extraction.user_id == user.id, Extraction.coffee_id.in_(coffee_ids))
+                .group_by(Extraction.coffee_id)
+            ).all()
+            if cid is not None
+        }
+        if coffee_ids
+        else {}
+    )
+
     serialized_steps: list[DialInStepResponse] = []
     latest_rec: BaristaRecommendation | None = None
 
@@ -107,7 +162,15 @@ def _serialize_session(
         ext = ext_map.get(step.extraction_id) if step.extraction_id else None
         rec: BaristaRecommendation | None = None
         if ext is not None:
-            rec = _compute_recommendation_for_extraction(db, user, ext)
+            rec = generate_barista_recommendation(
+                ext,
+                coffee=coffees_by_id.get(ext.coffee_id) if ext.coffee_id else None,
+                machine=machines_by_id.get(ext.machine_id) if ext.machine_id else None,
+                grinder=grinders_by_id.get(ext.grinder_id) if ext.grinder_id else None,
+                profile=profile,
+                same_coffee_count=coffee_counts.get(ext.coffee_id, 1) if ext.coffee_id else 1,
+                locale=locale,
+            )
             latest_rec = rec
         elif step.recommendation_snapshot:
             rec = BaristaRecommendation.model_validate(step.recommendation_snapshot)
@@ -165,8 +228,9 @@ def list_dial_in_sessions(
         stmt = stmt.where(DialInSession.status == status_filter)
     if coffee_id:
         stmt = stmt.where(DialInSession.coffee_id == coffee_id)
-    stmt = stmt.order_by(DialInSession.updated_at.desc())
-    return [_serialize_session(db, user, s) for s in db.scalars(stmt)]
+    stmt = stmt.order_by(DialInSession.updated_at.desc()).limit(50)
+    profile = db.get(UserProfile, user.id)
+    return [_serialize_session(db, user, s, profile=profile) for s in db.scalars(stmt)]
 
 
 @router.post("", response_model=DialInSessionResponse, status_code=status.HTTP_201_CREATED)

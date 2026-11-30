@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -13,6 +17,7 @@ jobs:
   backend:
     name: Backend (Ruff & Pytest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -32,6 +37,7 @@ jobs:
   frontend:
     name: Frontend (Typecheck, Vitest & Build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -55,6 +61,7 @@ jobs:
     name: Docker Image Build Verification
     needs: [backend, frontend]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -66,20 +73,28 @@ jobs:
           load: true
           tags: baristapp:ci-test
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Smoke test container /api/v1/health
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
+      - name: Smoke test container /api/v1/health & SPA
         run: |
-          mkdir -p /tmp/baristapp-ci-data
-          chmod 777 /tmp/baristapp-ci-data
-          docker run -d --name baristapp-ci -p 18096:8080 -v /tmp/baristapp-ci-data:/app/data baristapp:ci-test
-          for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:18096/api/v1/health; then
-              echo ""
-              docker rm -f baristapp-ci
+          set -euo pipefail
+          DATA_DIR="$(mktemp -d)"
+          trap 'docker rm -f baristapp-ci >/dev/null 2>&1 || true; sudo rm -rf "$DATA_DIR"' EXIT
+          sudo chown -R 1000:1000 "$DATA_DIR"
+          docker run -d --name baristapp-ci \
+            --user 1000:1000 \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges:true \
+            -p 127.0.0.1:18096:8080 \
+            -v "$DATA_DIR:/app/data" \
+            baristapp:ci-test
+          for i in $(seq 1 25); do
+            if HEALTH="$(curl -fsS http://127.0.0.1:18096/api/v1/health)"; then
+              echo "$HEALTH"
+              echo "$HEALTH" | grep -q '"status":"ok"'
+              curl -fsS http://127.0.0.1:18096/ | grep -qi '<!doctype html>'
               exit 0
             fi
             sleep 1
           done
           docker logs baristapp-ci
-          docker rm -f baristapp-ci
           exit 1

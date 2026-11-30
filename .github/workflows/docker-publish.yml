@@ -10,18 +10,54 @@ on:
     tags:
       - "v*.*.*"
 
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
-  packages: write
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  ci-check:
+    name: Pre-Publish Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Backend lint & tests
+        working-directory: backend
+        run: |
+          pip install -e ".[dev]"
+          ruff check app tests
+          pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend typecheck & tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
   build-and-push:
     name: Build & Push (linux/amd64, linux/arm64)
+    needs: [ci-check]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 

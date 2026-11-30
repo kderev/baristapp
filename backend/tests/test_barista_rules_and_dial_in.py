@@ -119,6 +119,65 @@ def test_deterministic_barista_rules_domain_rigor(auth_client) -> None:
     assert rec_bitter["variable_to_change"] == "yield_shorter"
 
 
+def test_filter_brew_rules_avoid_espresso_assumptions(auth_client) -> None:
+    c, csrf = auth_client
+    h = {"X-CSRF-Token": csrf}
+
+    coffee = c.post(
+        "/api/v1/coffees",
+        json={
+            "name": "Kenya Nyeri Washed",
+            "roast_level": "light",
+            "initial_bag": {"initial_weight_g": 250.0, "status": "active"},
+        },
+        headers=h,
+    ).json()
+
+    # Standard V60 15g -> 250g (ratio 1:16.7) with harsh bitterness must recommend
+    # grind_coarser (NOT espresso's ratio >= 2.4 yield_shorter -5g rule).
+    bitter_v60 = c.post(
+        "/api/v1/extractions",
+        json={
+            "coffee_id": coffee["id"],
+            "method": "v60",
+            "dose_g": 15.0,
+            "yield_g": 250.0,
+            "duration_s": 195.0,
+            "tasting": {"overall_rating": 5.5, "bitterness_quality": "excessive_harsh"},
+        },
+        headers=h,
+    ).json()
+    rec_bitter = c.get(f"/api/v1/extractions/{bitter_v60['id']}/recommendation").json()
+    assert rec_bitter["variable_to_change"] == "grind_coarser"
+    assert "galette" not in rec_bitter["action"].lower()
+    assert "wdt" not in rec_bitter["action"].lower()
+
+    # Simultaneous sharp acidity + harsh bitterness on V60 must talk about pouring/bed,
+    # never WDT / tamping / galette.
+    uneven_v60 = c.post(
+        "/api/v1/extractions",
+        json={
+            "coffee_id": coffee["id"],
+            "method": "v60",
+            "dose_g": 15.0,
+            "yield_g": 250.0,
+            "duration_s": 180.0,
+            "tasting": {
+                "overall_rating": 5.0,
+                "acidity_quality": "unpleasant_sharp",
+                "bitterness_quality": "excessive_harsh",
+            },
+        },
+        headers=h,
+    ).json()
+    rec_uneven = c.get(f"/api/v1/extractions/{uneven_v60['id']}/recommendation").json()
+    assert rec_uneven["variable_to_change"] == "puck_prep"
+    assert "wdt" not in rec_uneven["action"].lower()
+    assert "galette" not in rec_uneven["action"].lower()
+    assert "tassage" not in rec_uneven["action"].lower()
+    assert "versement" in rec_uneven["action"].lower()
+
+
 def test_dial_in_session_lifecycle_and_isolation(auth_client, second_user_client) -> None:
     c1, csrf1 = auth_client
     c2, csrf2 = second_user_client

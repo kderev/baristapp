@@ -200,27 +200,28 @@ def list_conversations(
             .limit(50)
         )
     )
-    results: list[CoachConversationSummary] = []
-    for conv in rows:
-        count = int(
-            db.scalar(
-                select(func.count())
-                .select_from(CoachMessage)
-                .where(CoachMessage.conversation_id == conv.id)
-            )
-            or 0
+    if not rows:
+        return []
+    conv_ids = [c.id for c in rows]
+    msg_counts = {
+        cid: int(cnt)
+        for cid, cnt in db.execute(
+            select(CoachMessage.conversation_id, func.count())
+            .where(CoachMessage.conversation_id.in_(conv_ids))
+            .group_by(CoachMessage.conversation_id)
+        ).all()
+    }
+    return [
+        CoachConversationSummary(
+            id=conv.id,
+            title=conv.title,
+            coffee_id=conv.coffee_id,
+            message_count=msg_counts.get(conv.id, 0),
+            created_at=conv.created_at,
+            updated_at=conv.updated_at,
         )
-        results.append(
-            CoachConversationSummary(
-                id=conv.id,
-                title=conv.title,
-                coffee_id=conv.coffee_id,
-                message_count=count,
-                created_at=conv.created_at,
-                updated_at=conv.updated_at,
-            )
-        )
-    return results
+        for conv in rows
+    ]
 
 
 @router.get("/conversations/{conversation_id}", response_model=CoachConversationDetail)

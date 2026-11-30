@@ -217,6 +217,7 @@ def generate_barista_recommendation(
     )
 
     roast_is_light = bool(coffee and coffee.roast_level in ("light", "light_medium"))
+    is_filter = extraction.method in ("v60", "chemex", "aeropress", "french_press", "cold_brew")
     ratio = extraction.brew_ratio
     flow = extraction.avg_flow_rate_g_s
 
@@ -240,7 +241,13 @@ def generate_barista_recommendation(
                 "Dose" if is_fr else "Dose",
                 "Poids en tasse" if is_fr else "Yield in cup",
                 "Réglage de mouture" if is_fr else "Grind setting",
-                "Préparation de la galette" if is_fr else "Puck preparation",
+                (
+                    "Technique de versement / agitation"
+                    if is_filter
+                    else "Préparation de la galette"
+                )
+                if is_fr
+                else ("Pouring / agitation technique" if is_filter else "Puck preparation"),
             ],
             expected_result=(
                 "Retrouver la même clarté, douceur et équilibre sur les prochaines tasses (avec ajustements mineurs éventuels à mesure que le grain dégaze)."
@@ -255,10 +262,42 @@ def generate_barista_recommendation(
             missing_info=missing,
         )
 
-    # 3. Puck prep irregularity OR simultaneous sharp acidity + harsh bitterness/astringency -> suspect channeling
-    if extraction.puck_prep_quality == "poor" or (
+    # 3. Uneven extraction: puck prep (espresso) OR pour/bed uniformity (filter)
+    if (not is_filter and extraction.puck_prep_quality == "poor") or (
         sharp_acidity and (harsh_bitterness or astringent)
     ):
+        if is_filter:
+            return BaristaRecommendation(
+                confidence=confidence,
+                variable_to_change="puck_prep",
+                observed=observed,
+                why=(
+                    "La présence simultanée d'acidité agressive et d'amertume/astringence en méthode douce évoque souvent une extraction inégale du lit de café (zones sous-extraites et fines sur-extraites)."
+                    if is_fr
+                    else "Simultaneous sharp acidity and harsh bitterness/astringency in filter brewing often indicates uneven extraction across the coffee bed."
+                ),
+                action=(
+                    "Stabilisez le versement (mouillage homogène pendant le bloom, débit doux et régulier pour garder un lit plat sans excès d'agitation) avant de changer la mouture."
+                    if is_fr
+                    else "Stabilize your pouring technique (even bloom saturation, steady gentle pour keeping a flat bed without excessive agitation) before changing grind setting."
+                ),
+                keep_constant=[
+                    "Dose" if is_fr else "Dose",
+                    "Volume d'eau total" if is_fr else "Total water weight",
+                    "Réglage de mouture" if is_fr else "Grind setting",
+                ],
+                expected_result=(
+                    "Une tasse plus nette et plus sucrée, avec moins d'astringence en finale."
+                    if is_fr
+                    else "A cleaner, sweeter cup with less dry astringency on the finish."
+                ),
+                how_to_evaluate=(
+                    "Goûtez si l'acidité et la finale gagnent en propreté à paramètres identiques."
+                    if is_fr
+                    else "Taste whether clarity and finish improve while keeping all numeric parameters unchanged."
+                ),
+                missing_info=missing,
+            )
         return BaristaRecommendation(
             confidence=confidence,
             variable_to_change="puck_prep",
@@ -291,16 +330,24 @@ def generate_barista_recommendation(
             missing_info=missing,
         )
 
-    # 4. Unpleasant sharp acidity -> push extraction gently (either longer yield for light roast / tight ratio, or finer grind)
+    # 4. Unpleasant sharp acidity -> push extraction gently
     if sharp_acidity:
-        if (roast_is_light and ratio is not None and ratio < 2.2) or (
-            flow is not None and flow < 1.0
-        ):
-            target_yield_hint = (
-                f" (ex. vers {round(extraction.yield_g + 4, 0):g}–{round(extraction.yield_g + 6, 0):g} g)"
-                if extraction.yield_g and extraction.yield_g > 0
-                else ""
+        should_extend_yield = (
+            (roast_is_light and ratio is not None and ratio < 15.0)
+            if is_filter
+            else (
+                (roast_is_light and ratio is not None and ratio < 2.2)
+                or (flow is not None and flow < 1.0)
             )
+        )
+        if should_extend_yield:
+            if is_filter and extraction.yield_g and extraction.yield_g > 0:
+                step_g = max(15, round(extraction.yield_g * 0.08, -1))
+                target_yield_hint = f" (ex. +{step_g:g} g d'eau)" if is_fr else f" (e.g. +{step_g:g} g water)"
+            elif not is_filter and extraction.yield_g and extraction.yield_g > 0:
+                target_yield_hint = f" (ex. vers {round(extraction.yield_g + 4, 0):g}–{round(extraction.yield_g + 6, 0):g} g)"
+            else:
+                target_yield_hint = ""
             return BaristaRecommendation(
                 confidence=confidence,
                 variable_to_change="yield_longer",
@@ -346,7 +393,9 @@ def generate_barista_recommendation(
             keep_constant=[
                 "Dose" if is_fr else "Dose",
                 "Poids en tasse" if is_fr else "Yield in cup",
-                "Préparation de la galette" if is_fr else "Puck preparation",
+                ("Technique de versement" if is_filter else "Préparation de la galette")
+                if is_fr
+                else ("Pouring technique" if is_filter else "Puck preparation"),
             ],
             expected_result=(
                 "Un écoulement un peu plus lent, une acidité moins agressive et une douceur plus présente."
@@ -361,14 +410,19 @@ def generate_barista_recommendation(
             missing_info=missing,
         )
 
-    # 5. Excessive bitterness or astringency -> dial back extraction (shorter yield if long ratio, else coarser grind)
+    # 5. Excessive bitterness or astringency -> dial back extraction
     if harsh_bitterness or astringent:
-        if ratio is not None and ratio >= 2.4:
-            target_yield_hint = (
-                f" (ex. vers {max(10, round(extraction.yield_g - 5, 0)):g} g)"
-                if extraction.yield_g and extraction.yield_g > 15
-                else ""
-            )
+        long_ratio_threshold = 17.5 if is_filter else 2.4
+        if ratio is not None and ratio >= long_ratio_threshold:
+            if is_filter and extraction.yield_g and extraction.yield_g > 60:
+                delta_g = max(15, round(extraction.yield_g * 0.08, -1))
+                target_yield_hint = (
+                    f" (ex. vers {max(50, round(extraction.yield_g - delta_g, 0)):g} g)"
+                )
+            elif not is_filter and extraction.yield_g and extraction.yield_g > 15:
+                target_yield_hint = f" (ex. vers {max(10, round(extraction.yield_g - 5, 0)):g} g)"
+            else:
+                target_yield_hint = ""
             return BaristaRecommendation(
                 confidence=confidence,
                 variable_to_change="yield_shorter",
@@ -376,12 +430,20 @@ def generate_barista_recommendation(
                 why=(
                     "Avec un ratio relativement allongé, l'amertume excessive ou l'astringence provient souvent des composés extraits en fin d'écoulement."
                     if is_fr
-                    else "With a relatively long ratio, harsh bitterness or astringency often comes from compounds extracted late in the shot."
+                    else "With a relatively long ratio, harsh bitterness or astringency often comes from compounds extracted late in the brew."
                 ),
                 action=(
-                    f"Arrêtez l'extraction un peu plus tôt pour réduire le poids en tasse{target_yield_hint}, sans toucher au moulin."
+                    (
+                        f"Réduisez légèrement le volume d'eau{target_yield_hint} sans toucher au moulin."
+                        if is_filter
+                        else f"Arrêtez l'extraction un peu plus tôt pour réduire le poids en tasse{target_yield_hint}, sans toucher au moulin."
+                    )
                     if is_fr
-                    else f"Stop the shot slightly earlier for a shorter yield{target_yield_hint}, without changing your grind setting."
+                    else (
+                        f"Reduce total brew water slightly{target_yield_hint} without changing your grind setting."
+                        if is_filter
+                        else f"Stop the shot slightly earlier for a shorter yield{target_yield_hint}, without changing your grind setting."
+                    )
                 ),
                 keep_constant=[
                     "Dose" if is_fr else "Dose",
@@ -405,7 +467,7 @@ def generate_barista_recommendation(
             variable_to_change="grind_coarser",
             observed=observed,
             why=(
-                "L'amertume excessive ou la sensation astringente suggère de réduire légèrement l'extraction ou d'ouvrir un peu l'écoulement pour éviter une sur-sollicitation locale de la galette."
+                "L'amertume excessive ou la sensation astringente suggère de réduire légèrement l'extraction ou d'ouvrir un peu l'écoulement."
                 if is_fr
                 else "Excessive bitterness or astringency suggests easing extraction slightly or opening flow to avoid harshness."
             ),
@@ -413,7 +475,9 @@ def generate_barista_recommendation(
             keep_constant=[
                 "Dose" if is_fr else "Dose",
                 "Poids en tasse" if is_fr else "Yield in cup",
-                "Préparation de la galette" if is_fr else "Puck preparation",
+                ("Technique de versement" if is_filter else "Préparation de la galette")
+                if is_fr
+                else ("Pouring technique" if is_filter else "Puck preparation"),
             ],
             expected_result=(
                 "Une tasse plus douce, moins âcre et une finale moins sèche."
@@ -428,7 +492,7 @@ def generate_barista_recommendation(
             missing_info=missing,
         )
 
-    # 6. Watery mouthfeel / light body -> shorten yield slightly for richer texture
+    # 6. Watery mouthfeel / light body -> tighten ratio slightly for richer texture
     if watery:
         return BaristaRecommendation(
             confidence=confidence,
@@ -440,9 +504,17 @@ def generate_barista_recommendation(
                 else "A watery mouthfeel indicates a cup that feels slightly too diluted for your preferred texture."
             ),
             action=(
-                "Réduisez légèrement le poids en tasse de 3 à 5 g pour concentrer davantage la boisson, tout en gardant dose et mouture stables."
+                (
+                    "Resserrez légèrement le ratio en réduisant le volume d'eau d'environ 5 à 10 %, tout en gardant dose et mouture stables."
+                    if is_filter
+                    else "Réduisez légèrement le poids en tasse de 3 à 5 g pour concentrer davantage la boisson, tout en gardant dose et mouture stables."
+                )
                 if is_fr
-                else "Reduce your yield in cup by 3–5 g to increase concentration while keeping dose and grind setting fixed."
+                else (
+                    "Tighten your brew ratio by reducing total water by about 5–10% while keeping dose and grind setting fixed."
+                    if is_filter
+                    else "Reduce your yield in cup by 3–5 g to increase concentration while keeping dose and grind setting fixed."
+                )
             ),
             keep_constant=[
                 "Dose" if is_fr else "Dose",
@@ -473,7 +545,7 @@ def generate_barista_recommendation(
         machine and machine.temperature_options and len(machine.temperature_options) >= 2
     )
 
-    if prefers_fruity and ratio is not None and ratio < 2.2:
+    if prefers_fruity and not is_filter and ratio is not None and ratio < 2.2:
         return BaristaRecommendation(
             confidence=confidence,
             variable_to_change="yield_longer",

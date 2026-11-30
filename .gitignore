@@ -29,6 +29,7 @@ test-results/
 .env.local
 .env.*.local
 /data/
+/backups/
 /backend/data/
 *.db
 *.db-wal

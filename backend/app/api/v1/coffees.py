@@ -40,15 +40,24 @@ def _verify_photo_owner(db: Session, user_id: str, photo_id: str | None) -> None
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found.")
 
 
-def _serialize_bag(db: Session, bag: CoffeeBag, user_id: str) -> CoffeeBagResponse:
-    ext_count = int(
-        db.scalar(
-            select(func.count())
-            .select_from(Extraction)
-            .where(Extraction.user_id == user_id, Extraction.coffee_bag_id == bag.id)
+def _serialize_bag(
+    db: Session,
+    bag: CoffeeBag,
+    user_id: str,
+    *,
+    bag_ext_counts: dict[str, int] | None = None,
+) -> CoffeeBagResponse:
+    if bag_ext_counts is not None:
+        ext_count = bag_ext_counts.get(bag.id, 0)
+    else:
+        ext_count = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Extraction)
+                .where(Extraction.user_id == user_id, Extraction.coffee_bag_id == bag.id)
+            )
+            or 0
         )
-        or 0
-    )
     return CoffeeBagResponse(
         id=bag.id,
         coffee_id=bag.coffee_id,
@@ -72,29 +81,46 @@ def _serialize_bag(db: Session, bag: CoffeeBag, user_id: str) -> CoffeeBagRespon
     )
 
 
-def _serialize_coffee(db: Session, coffee: Coffee, user_id: str) -> CoffeeResponse:
-    ext_count = int(
-        db.scalar(
-            select(func.count())
-            .select_from(Extraction)
-            .where(Extraction.user_id == user_id, Extraction.coffee_id == coffee.id)
+def _serialize_coffee(
+    db: Session,
+    coffee: Coffee,
+    user_id: str,
+    *,
+    coffee_ext_counts: dict[str, int] | None = None,
+    coffee_ratings: dict[str, tuple[float | None, float | None]] | None = None,
+    bag_ext_counts: dict[str, int] | None = None,
+) -> CoffeeResponse:
+    if coffee_ext_counts is not None:
+        ext_count = coffee_ext_counts.get(coffee.id, 0)
+    else:
+        ext_count = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Extraction)
+                .where(Extraction.user_id == user_id, Extraction.coffee_id == coffee.id)
+            )
+            or 0
         )
-        or 0
-    )
-    avg_rating_raw, best_rating_raw = db.execute(
-        select(
-            func.avg(TastingEvaluation.overall_rating),
-            func.max(TastingEvaluation.overall_rating),
-        )
-        .join(Extraction, TastingEvaluation.extraction_id == Extraction.id)
-        .where(
-            Extraction.user_id == user_id,
-            Extraction.coffee_id == coffee.id,
-            TastingEvaluation.overall_rating.is_not(None),
-        )
-    ).one()
 
-    serialized_bags = [_serialize_bag(db, b, user_id) for b in coffee.bags]
+    if coffee_ratings is not None:
+        avg_rating_raw, best_rating_raw = coffee_ratings.get(coffee.id, (None, None))
+    else:
+        avg_rating_raw, best_rating_raw = db.execute(
+            select(
+                func.avg(TastingEvaluation.overall_rating),
+                func.max(TastingEvaluation.overall_rating),
+            )
+            .join(Extraction, TastingEvaluation.extraction_id == Extraction.id)
+            .where(
+                Extraction.user_id == user_id,
+                Extraction.coffee_id == coffee.id,
+                TastingEvaluation.overall_rating.is_not(None),
+            )
+        ).one()
+
+    serialized_bags = [
+        _serialize_bag(db, b, user_id, bag_ext_counts=bag_ext_counts) for b in coffee.bags
+    ]
     active_weights = [
         b.remaining_weight_g
         for b in coffee.bags
@@ -174,7 +200,62 @@ def list_coffees(
         stmt = stmt.order_by(Coffee.updated_at.desc())
 
     coffees = list(db.scalars(stmt))
-    return [_serialize_coffee(db, c, user.id) for c in coffees]
+    if not coffees:
+        return []
+
+    coffee_ids = [c.id for c in coffees]
+    bag_ids = [b.id for c in coffees for b in c.bags]
+
+    coffee_ext_counts = {
+        cid: int(cnt)
+        for cid, cnt in db.execute(
+            select(Extraction.coffee_id, func.count())
+            .where(Extraction.user_id == user.id, Extraction.coffee_id.in_(coffee_ids))
+            .group_by(Extraction.coffee_id)
+        ).all()
+        if cid is not None
+    }
+    coffee_ratings = {
+        cid: (avg_r, max_r)
+        for cid, avg_r, max_r in db.execute(
+            select(
+                Extraction.coffee_id,
+                func.avg(TastingEvaluation.overall_rating),
+                func.max(TastingEvaluation.overall_rating),
+            )
+            .join(Extraction, TastingEvaluation.extraction_id == Extraction.id)
+            .where(
+                Extraction.user_id == user.id,
+                Extraction.coffee_id.in_(coffee_ids),
+                TastingEvaluation.overall_rating.is_not(None),
+            )
+            .group_by(Extraction.coffee_id)
+        ).all()
+        if cid is not None
+    }
+    bag_ext_counts: dict[str, int] = {}
+    if bag_ids:
+        bag_ext_counts = {
+            bid: int(cnt)
+            for bid, cnt in db.execute(
+                select(Extraction.coffee_bag_id, func.count())
+                .where(Extraction.user_id == user.id, Extraction.coffee_bag_id.in_(bag_ids))
+                .group_by(Extraction.coffee_bag_id)
+            ).all()
+            if bid is not None
+        }
+
+    return [
+        _serialize_coffee(
+            db,
+            c,
+            user.id,
+            coffee_ext_counts=coffee_ext_counts,
+            coffee_ratings=coffee_ratings,
+            bag_ext_counts=bag_ext_counts,
+        )
+        for c in coffees
+    ]
 
 
 @router.post("", response_model=CoffeeResponse, status_code=status.HTTP_201_CREATED)
