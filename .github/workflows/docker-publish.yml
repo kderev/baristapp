@@ -1,12 +1,10 @@
 name: Publish Multi-Arch Docker Image (GHCR)
 
 # Automatically publishes multi-arch (linux/amd64 + linux/arm64 for Raspberry Pi 4/5)
-# images to ghcr.io/<owner>/baristapp:latest on push to main, version tags, or manual run.
+# images to ghcr.io/<owner>/baristapp (:X.Y.Z, :X.Y, :latest) on version tags or manual run.
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
     tags:
       - "v*.*.*"
 
@@ -79,6 +77,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=auto
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
