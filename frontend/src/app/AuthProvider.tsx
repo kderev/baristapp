@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, setCsrfToken } from "@/lib/api";
 import type { AuthSession, AuthStatus } from "@/lib/types";
 import { useI18n } from "@/i18n";
@@ -10,6 +11,7 @@ interface AuthContextValue {
   loading: boolean;
   refreshAuth: () => Promise<void>;
   applySession: (next: AuthSession) => void;
+  setHasPasskeys: (hasPasskeys: boolean) => void;
   logout: () => Promise<void>;
 }
 
@@ -19,25 +21,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const { setLocale } = useI18n();
   const { setTheme } = useTheme();
 
   const applySession = useCallback(
     (next: AuthSession) => {
       setCsrfToken(next.csrf_token);
-      setSession(next);
+      setSession((prev) => {
+        if (prev && prev.user.id !== next.user.id) {
+          queryClient.clear();
+        }
+        return next;
+      });
       setStatus((prev) => ({
         initialized: true,
         allow_registration: prev?.allow_registration ?? false,
         authenticated: true,
+        has_passkeys: prev?.has_passkeys ?? false,
       }));
       if (next.locale === "fr" || next.locale === "en") setLocale(next.locale);
       if (next.theme === "light" || next.theme === "dark" || next.theme === "system") {
         setTheme(next.theme);
       }
     },
-    [setLocale, setTheme]
+    [queryClient, setLocale, setTheme]
   );
+
+  const setHasPasskeys = useCallback((hasPasskeys: boolean) => {
+    setStatus((prev) => (prev ? { ...prev, has_passkeys: hasPasskeys } : prev));
+  }, []);
 
   const refreshAuth = useCallback(async () => {
     setLoading(true);
@@ -50,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setCsrfToken(null);
         setSession(null);
+        queryClient.clear();
       }
     } catch {
       setCsrfToken(null);
@@ -57,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [applySession]);
+  }, [applySession, queryClient]);
 
   useEffect(() => {
     void refreshAuth();
@@ -69,12 +83,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setCsrfToken(null);
       setSession(null);
+      queryClient.clear();
       setStatus((prev) => (prev ? { ...prev, authenticated: false } : prev));
     }
-  }, []);
+  }, [queryClient]);
 
   return (
-    <AuthContext.Provider value={{ status, session, loading, refreshAuth, applySession, logout }}>
+    <AuthContext.Provider
+      value={{ status, session, loading, refreshAuth, applySession, setHasPasskeys, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

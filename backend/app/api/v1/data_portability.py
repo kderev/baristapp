@@ -23,6 +23,15 @@ from app.services.calculations import compute_avg_flow_rate, compute_brew_ratio
 
 router = APIRouter(prefix="/data", tags=["data-portability"])
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value: Any) -> Any:
+    """Prevent CSV formula injection when opened in Excel or LibreOffice."""
+    if isinstance(value, str) and value and value[0] in _CSV_FORMULA_PREFIXES:
+        return f"'{value}"
+    return value
+
 
 @router.get("/export/extractions.csv")
 def export_extractions_csv(
@@ -69,27 +78,30 @@ def export_extractions_csv(
         aromas = "; ".join(f"{a.descriptor}({a.intensity})" for a in t.aromas) if t else ""
         writer.writerow(
             [
-                e.id,
-                e.extracted_at.isoformat(),
-                e.coffee_name_snapshot or "",
-                e.machine_name_snapshot or "",
-                e.grinder_name_snapshot or "",
-                e.grind_setting or "",
-                e.grinder_unit_snapshot or "",
-                e.method,
-                e.dose_g if e.dose_g is not None else "",
-                e.yield_g if e.yield_g is not None else "",
-                e.duration_s if e.duration_s is not None else "",
-                e.timer_convention,
-                e.brew_ratio if e.brew_ratio is not None else "",
-                e.avg_flow_rate_g_s if e.avg_flow_rate_g_s is not None else "",
-                e.estimated_cost if e.estimated_cost is not None else "",
-                t.overall_rating if t and t.overall_rating is not None else "",
-                t.acidity_quality or "" if t else "",
-                t.bitterness_quality or "" if t else "",
-                t.mouthfeel or "" if t else "",
-                aromas,
-                e.notes or "",
+                _csv_safe(v)
+                for v in (
+                    e.id,
+                    e.extracted_at.isoformat(),
+                    e.coffee_name_snapshot or "",
+                    e.machine_name_snapshot or "",
+                    e.grinder_name_snapshot or "",
+                    e.grind_setting or "",
+                    e.grinder_unit_snapshot or "",
+                    e.method,
+                    e.dose_g if e.dose_g is not None else "",
+                    e.yield_g if e.yield_g is not None else "",
+                    e.duration_s if e.duration_s is not None else "",
+                    e.timer_convention,
+                    e.brew_ratio if e.brew_ratio is not None else "",
+                    e.avg_flow_rate_g_s if e.avg_flow_rate_g_s is not None else "",
+                    e.estimated_cost if e.estimated_cost is not None else "",
+                    t.overall_rating if t and t.overall_rating is not None else "",
+                    t.acidity_quality or "" if t else "",
+                    t.bitterness_quality or "" if t else "",
+                    t.mouthfeel or "" if t else "",
+                    aromas,
+                    e.notes or "",
+                )
             ]
         )
     return Response(
@@ -134,19 +146,22 @@ def export_coffees_csv(
     for c in rows:
         writer.writerow(
             [
-                c.id,
-                c.name,
-                c.roaster or "",
-                c.origin_country or "",
-                c.region or "",
-                c.varietal or "",
-                c.process or "",
-                c.roast_level or "",
-                c.status,
-                c.is_favorite,
-                "; ".join(c.advertised_notes or []),
-                len(c.bags),
-                c.comments or "",
+                _csv_safe(v)
+                for v in (
+                    c.id,
+                    c.name,
+                    c.roaster or "",
+                    c.origin_country or "",
+                    c.region or "",
+                    c.varietal or "",
+                    c.process or "",
+                    c.roast_level or "",
+                    c.status,
+                    c.is_favorite,
+                    "; ".join(c.advertised_notes or []),
+                    len(c.bags),
+                    c.comments or "",
+                )
             ]
         )
     return Response(

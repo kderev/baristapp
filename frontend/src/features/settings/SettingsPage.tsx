@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { clearUserOfflineData } from "@/lib/offlineDb";
 import { createPasskeyCredential, isWebAuthnSupported } from "@/lib/webauthn";
 import { useAuth } from "@/app/AuthProvider";
 import { useTheme } from "@/app/ThemeProvider";
@@ -33,7 +34,7 @@ const WhatsNewModal = lazy(() =>
 );
 
 export function SettingsPage() {
-  const { session, logout, refreshAuth } = useAuth();
+  const { session, logout, refreshAuth, setHasPasskeys } = useAuth();
   const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
   const isFr = locale !== "en";
@@ -194,6 +195,7 @@ export function SettingsPage() {
         credential,
         device_name: defaultName,
       });
+      setHasPasskeys(true);
       void queryClient.invalidateQueries({ queryKey: ["passkeys"] });
       notify(isFr ? "Face ID / Passkey activé sur cet appareil !" : "Face ID / Passkey enabled!");
     } catch (err) {
@@ -224,8 +226,11 @@ export function SettingsPage() {
   const handleDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setDeleting(true);
+    const deletingUserId = session?.user.id ?? null;
     try {
       await api.deleteAccount({ password: deletePassword, confirm_text: deleteConfirm });
+      await clearUserOfflineData(deletingUserId);
+      queryClient.clear();
       await refreshAuth();
     } catch (err) {
       notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");

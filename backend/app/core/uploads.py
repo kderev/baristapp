@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import uuid
 from pathlib import Path
@@ -13,6 +14,57 @@ from app.core.config import Settings
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
 MAX_IMAGE_DIMENSION = 2048
+MAX_IMAGE_PIXELS = 25_000_000
+
+
+def _sanitize_image_bytes(raw_bytes: bytes) -> bytes:
+    """Decode, verify, strip EXIF, resize, and re-encode image bytes as WebP."""
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            if img.width * img.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Image resolution exceeds maximum allowed pixel count.",
+                )
+            img.verify()
+
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            if img.format not in ALLOWED_FORMATS:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Unsupported image format. Allowed: JPEG, PNG, WebP, GIF.",
+                )
+            if img.width * img.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Image resolution exceeds maximum allowed pixel count.",
+                )
+
+            # Respect orientation tag before stripping all EXIF metadata
+            img = ImageOps.exif_transpose(img)
+
+            # Convert to RGB/RGBA without attaching any EXIF/ICC/info metadata
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                clean_img = img.convert("RGBA")
+            else:
+                clean_img = img.convert("RGB")
+
+            # Constrain extreme resolutions to preserve Raspberry Pi storage & mobile bandwidth
+            if clean_img.width > MAX_IMAGE_DIMENSION or clean_img.height > MAX_IMAGE_DIMENSION:
+                clean_img.thumbnail(
+                    (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION), Image.Resampling.LANCZOS
+                )
+
+            output_buffer = io.BytesIO()
+            clean_img.save(output_buffer, format="WEBP", quality=85, method=4)
+            return output_buffer.getvalue()
+    except HTTPException:
+        raise
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or corrupted image file.",
+        ) from exc
 
 
 async def process_and_save_image(
@@ -47,42 +99,7 @@ async def process_and_save_image(
             detail="Uploaded file is empty.",
         )
 
-    try:
-        with Image.open(io.BytesIO(raw_bytes)) as img:
-            img.verify()
-
-        with Image.open(io.BytesIO(raw_bytes)) as img:
-            if img.format not in ALLOWED_FORMATS:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Unsupported image format. Allowed: JPEG, PNG, WebP, GIF.",
-                )
-
-            # Respect orientation tag before stripping all EXIF metadata
-            img = ImageOps.exif_transpose(img)
-
-            # Convert to RGB/RGBA without attaching any EXIF/ICC/info metadata
-            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-                clean_img = img.convert("RGBA")
-            else:
-                clean_img = img.convert("RGB")
-
-            # Constrain extreme resolutions to preserve Raspberry Pi storage & mobile bandwidth
-            if clean_img.width > MAX_IMAGE_DIMENSION or clean_img.height > MAX_IMAGE_DIMENSION:
-                clean_img.thumbnail(
-                    (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION), Image.Resampling.LANCZOS
-                )
-
-            output_buffer = io.BytesIO()
-            clean_img.save(output_buffer, format="WEBP", quality=85, method=4)
-            sanitized_bytes = output_buffer.getvalue()
-    except HTTPException:
-        raise
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or corrupted image file.",
-        ) from exc
+    sanitized_bytes = await asyncio.to_thread(_sanitize_image_bytes, raw_bytes)
 
     file_id = str(uuid.uuid4())
     user_dir = settings.uploads_dir / user_id
@@ -98,7 +115,7 @@ def resolve_upload_path(settings: Settings, relative_path: str) -> Path:
     """Safely resolve a stored relative path inside uploads_dir, rejecting traversal."""
     base = settings.uploads_dir.resolve()
     candidate = (base / relative_path).resolve()
-    if not str(candidate).startswith(str(base)):
+    if not candidate.is_relative_to(base):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid upload path.")
     return candidate
 

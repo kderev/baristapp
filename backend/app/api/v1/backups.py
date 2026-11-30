@@ -85,8 +85,9 @@ def download_backup(
 ) -> FileResponse:
     if not BACKUP_FILENAME_RE.match(filename):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid backup filename.")
-    target = (settings.backups_dir / filename).resolve()
-    if not str(target).startswith(str(settings.backups_dir.resolve())) or not target.is_file():
+    base_dir = settings.backups_dir.resolve()
+    target = (base_dir / filename).resolve()
+    if not target.is_relative_to(base_dir) or not target.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Backup not found.")
     return FileResponse(
         path=target,
@@ -103,8 +104,9 @@ def delete_backup(
 ) -> Response:
     if not BACKUP_FILENAME_RE.match(filename):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid backup filename.")
-    target = (settings.backups_dir / filename).resolve()
-    if not str(target).startswith(str(settings.backups_dir.resolve())) or not target.is_file():
+    base_dir = settings.backups_dir.resolve()
+    target = (base_dir / filename).resolve()
+    if not target.is_relative_to(base_dir) or not target.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Backup not found.")
     target.unlink()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

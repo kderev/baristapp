@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.models.coffee import Coffee
+from app.models.equipment import Grinder, Machine
 from app.models.extraction import Extraction
 from app.models.progression import Recipe
 from app.models.user import User, UserProfile
@@ -15,6 +17,27 @@ from app.schemas.progression import RecipeCreate, RecipeResponse, RecipeUpdate
 from app.services.recipes_catalog import get_builtin_recipes
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
+
+
+def _verify_recipe_refs(
+    db: Session,
+    user_id: str,
+    coffee_id: str | None,
+    machine_id: str | None,
+    grinder_id: str | None,
+) -> None:
+    if coffee_id and db.scalar(
+        select(Coffee.id).where(Coffee.id == coffee_id, Coffee.user_id == user_id)
+    ) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Coffee not found.")
+    if machine_id and db.scalar(
+        select(Machine.id).where(Machine.id == machine_id, Machine.user_id == user_id)
+    ) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found.")
+    if grinder_id and db.scalar(
+        select(Grinder.id).where(Grinder.id == grinder_id, Grinder.user_id == user_id)
+    ) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grinder not found.")
 
 
 @router.get("", response_model=list[RecipeResponse])
@@ -51,6 +74,7 @@ def create_recipe(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RecipeResponse:
+    _verify_recipe_refs(db, user.id, payload.coffee_id, payload.machine_id, payload.grinder_id)
     recipe = Recipe(
         user_id=user.id,
         title=payload.title.strip(),
@@ -154,6 +178,13 @@ def update_recipe(
         raise HTTPException(status_code=404, detail="Recipe not found.")
 
     updates = payload.model_dump(exclude_unset=True)
+    _verify_recipe_refs(
+        db,
+        user.id,
+        updates.get("coffee_id"),
+        updates.get("machine_id"),
+        updates.get("grinder_id"),
+    )
     if "ingredients" in updates and updates["ingredients"] is not None:
         updates["ingredients"] = [
             i.model_dump() if hasattr(i, "model_dump") else i for i in updates["ingredients"]

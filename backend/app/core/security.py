@@ -22,6 +22,10 @@ _password_hasher = PasswordHasher(
 )
 
 
+_DUMMY_PASSWORD_HASH: str | None = None
+_DUMMY_HASH_LOCK = Lock()
+
+
 def hash_password(password: str) -> str:
     return _password_hasher.hash(password)
 
@@ -31,6 +35,16 @@ def verify_password(password_hash: str, password: str) -> bool:
         return _password_hasher.verify(password_hash, password)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+
+
+def verify_dummy_password(password: str) -> None:
+    """Run an Argon2id verify against a dummy hash to equalize timing when a user is unknown."""
+    global _DUMMY_PASSWORD_HASH
+    if _DUMMY_PASSWORD_HASH is None:
+        with _DUMMY_HASH_LOCK:
+            if _DUMMY_PASSWORD_HASH is None:
+                _DUMMY_PASSWORD_HASH = _password_hasher.hash("baristapp-dummy-timing-guard")
+    verify_password(_DUMMY_PASSWORD_HASH, password)
 
 
 def needs_rehash(password_hash: str) -> bool:
@@ -61,7 +75,9 @@ def verify_csrf_token(expected: str, provided: str | None) -> bool:
 
 
 class SlidingWindowRateLimiter:
-    """Thread-safe in-memory rate limiter for auth endpoints."""
+    """Thread-safe in-memory rate limiter with bounded bucket eviction for auth endpoints."""
+
+    _MAX_BUCKETS = 4096
 
     def __init__(self) -> None:
         self._buckets: dict[str, deque[float]] = defaultdict(deque)
@@ -71,6 +87,12 @@ class SlidingWindowRateLimiter:
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
+            if len(self._buckets) > self._MAX_BUCKETS:
+                stale_keys = [
+                    k for k, q in self._buckets.items() if not q or q[-1] < cutoff
+                ]
+                for k in stale_keys:
+                    self._buckets.pop(k, None)
             bucket = self._buckets[key]
             while bucket and bucket[0] < cutoff:
                 bucket.popleft()

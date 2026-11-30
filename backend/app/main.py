@@ -83,6 +83,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Permissions-Policy",
             "geolocation=(), microphone=(), payment=()",
         )
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "img-src 'self' data: blob:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; "
+            "font-src 'self' data:; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none'",
+        )
+        if active_settings.cookie_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
         return response
 
     app.include_router(api_router)
@@ -100,7 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="Not found.")
             candidate = (static_root / full_path).resolve()
-            if full_path and str(candidate).startswith(str(static_root)) and candidate.is_file():
+            if full_path and candidate.is_relative_to(static_root) and candidate.is_file():
                 return FileResponse(candidate)
             index_file = static_root / "index.html"
             if not index_file.is_file():

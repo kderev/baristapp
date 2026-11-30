@@ -100,12 +100,37 @@ def list_schedules(
     return sorted(statuses, key=lambda x: (not x.is_due, x.title.lower()))
 
 
+def _verify_equipment_owner(
+    db: Session,
+    user_id: str,
+    equipment_kind: str,
+    equipment_id: str | None,
+) -> None:
+    if not equipment_id:
+        return
+    from app.models.equipment import Grinder, Machine
+
+    if equipment_kind == "machine":
+        exists = db.scalar(
+            select(Machine.id).where(Machine.id == equipment_id, Machine.user_id == user_id)
+        )
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Machine not found.")
+    elif equipment_kind == "grinder":
+        exists = db.scalar(
+            select(Grinder.id).where(Grinder.id == equipment_id, Grinder.user_id == user_id)
+        )
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Grinder not found.")
+
+
 @router.post("/schedules", response_model=MaintenanceScheduleStatus, status_code=201)
 def create_schedule(
     payload: MaintenanceScheduleCreate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MaintenanceScheduleStatus:
+    _verify_equipment_owner(db, user.id, payload.equipment_kind, payload.equipment_id)
     sched = MaintenanceSchedule(user_id=user.id, **payload.model_dump())
     db.add(sched)
     db.commit()
@@ -151,6 +176,7 @@ def create_log(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MaintenanceLogResponse:
+    _verify_equipment_owner(db, user.id, payload.equipment_kind, payload.equipment_id)
     performed_at = payload.performed_at or datetime.now(UTC)
     next_due = payload.next_due_date
 

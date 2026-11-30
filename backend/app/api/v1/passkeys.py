@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import secrets
+import threading
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -10,7 +13,8 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from webauthn import (
     generate_authentication_options,
@@ -38,31 +42,41 @@ from app.core.database import get_db
 from app.models.user import User, WebAuthnCredential
 from app.schemas.auth import AuthSessionResponse
 
+logger = logging.getLogger("baristapp.passkeys")
+
 router = APIRouter(prefix="/auth/passkeys", tags=["auth"])
 
 # Short-lived in-memory challenge store (single-worker SQLite deployment)
 # key -> (challenge_bytes, user_id_or_none, expires_monotonic)
 _CHALLENGES: dict[str, tuple[bytes, str | None, float]] = {}
+_CHALLENGES_LOCK = threading.Lock()
 _CHALLENGE_TTL_S = 300.0
+_MAX_CHALLENGES = 1024
 
 
-def _purge_expired_challenges() -> None:
+def _purge_expired_challenges_locked() -> None:
     now = time.monotonic()
     expired = [k for k, (_, _, exp) in _CHALLENGES.items() if exp <= now]
     for k in expired:
         _CHALLENGES.pop(k, None)
+    if len(_CHALLENGES) >= _MAX_CHALLENGES:
+        oldest = sorted(_CHALLENGES.items(), key=lambda kv: kv[1][2])[: len(_CHALLENGES) // 2]
+        for k, _ in oldest:
+            _CHALLENGES.pop(k, None)
 
 
 def _store_challenge(challenge: bytes, user_id: str | None) -> str:
-    _purge_expired_challenges()
-    token = secrets.token_urlsafe(24)
-    _CHALLENGES[token] = (challenge, user_id, time.monotonic() + _CHALLENGE_TTL_S)
-    return token
+    with _CHALLENGES_LOCK:
+        _purge_expired_challenges_locked()
+        token = secrets.token_urlsafe(24)
+        _CHALLENGES[token] = (challenge, user_id, time.monotonic() + _CHALLENGE_TTL_S)
+        return token
 
 
 def _pop_challenge(token: str) -> tuple[bytes, str | None]:
-    _purge_expired_challenges()
-    entry = _CHALLENGES.pop(token, None)
+    with _CHALLENGES_LOCK:
+        _purge_expired_challenges_locked()
+        entry = _CHALLENGES.pop(token, None)
     if entry is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -77,19 +91,45 @@ def _pop_challenge(token: str) -> tuple[bytes, str | None]:
     return challenge, user_id
 
 
-def _resolve_rp_and_origin(request: Request) -> tuple[str, str]:
-    """Derive WebAuthn rp_id and expected_origin safely from Origin / proxy headers."""
-    origin_hdr = request.headers.get("origin")
+def _resolve_rp_and_origin(request: Request, settings: Settings) -> tuple[str, str]:
+    """Derive WebAuthn rp_id and expected_origin safely using configured allowlists when set.
+
+    Never reads raw untrusted X-Forwarded-* headers directly; relies on configured settings or
+    uvicorn's --forwarded-allow-ips-validated request URL.
+    """
+    allowed_origins = settings.webauthn_allowed_origin_list
+    origin_hdr = (request.headers.get("origin") or "").strip().rstrip("/")
+
+    derived_origin: str | None = None
+    derived_host: str | None = None
+
     if origin_hdr:
         parsed = urlparse(origin_hdr)
         if parsed.scheme in {"http", "https"} and parsed.hostname:
             port_part = f":{parsed.port}" if parsed.port else ""
-            return parsed.hostname, f"{parsed.scheme}://{parsed.hostname}{port_part}"
+            derived_origin = f"{parsed.scheme}://{parsed.hostname}{port_part}"
+            derived_host = parsed.hostname
 
-    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
-    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost").split(",")[0].strip()
-    hostname = host.split(":")[0]
-    return hostname, f"{proto}://{host}"
+    if allowed_origins:
+        if derived_origin is None or derived_origin not in allowed_origins:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Request origin is not permitted for WebAuthn on this instance.",
+            )
+        rp_id = settings.webauthn_rp_id.strip() or (derived_host or "localhost")
+        return rp_id, derived_origin
+
+    if derived_origin and derived_host:
+        rp_id = settings.webauthn_rp_id.strip() or derived_host
+        return rp_id, derived_origin
+
+    proto = request.url.scheme or "http"
+    hostname = request.url.hostname or "localhost"
+    port = request.url.port
+    default_port = (proto == "http" and port == 80) or (proto == "https" and port == 443)
+    port_part = f":{port}" if port and not default_port else ""
+    rp_id = settings.webauthn_rp_id.strip() or hostname
+    return rp_id, f"{proto}://{hostname}{port_part}"
 
 
 class PasskeySummary(BaseModel):
@@ -142,8 +182,9 @@ def begin_passkey_registration(
     request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    rp_id, _ = _resolve_rp_and_origin(request)
+    rp_id, _ = _resolve_rp_and_origin(request, settings)
     existing = list(
         db.scalars(select(WebAuthnCredential).where(WebAuthnCredential.user_id == user.id)).all()
     )
@@ -151,7 +192,9 @@ def begin_passkey_registration(
         PublicKeyCredentialDescriptor(id=base64url_to_bytes(c.credential_id))
         for c in existing
     ]
-    display_name = (user.profile.display_name if user.profile and user.profile.display_name else user.email)
+    display_name = (
+        user.profile.display_name if user.profile and user.profile.display_name else user.email
+    )
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name="BaristApp",
@@ -160,13 +203,11 @@ def begin_passkey_registration(
         user_display_name=display_name,
         exclude_credentials=exclude,
         authenticator_selection=AuthenticatorSelectionCriteria(
-            resident_key=ResidentKeyRequirement.PREFERRED,
-            user_verification=UserVerificationRequirement.PREFERRED,
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
     challenge_token = _store_challenge(options.challenge, user.id)
-    import json
-
     return {
         "challenge_token": challenge_token,
         "options": json.loads(options_to_json(options)),
@@ -179,24 +220,26 @@ def finish_passkey_registration(
     request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> PasskeySummary:
     challenge, expected_user_id = _pop_challenge(payload.challenge_token)
     if expected_user_id != user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid challenge owner.")
 
-    rp_id, expected_origin = _resolve_rp_and_origin(request)
+    rp_id, expected_origin = _resolve_rp_and_origin(request, settings)
     try:
         verified = verify_registration_response(
             credential=payload.credential,
             expected_challenge=challenge,
             expected_rp_id=rp_id,
             expected_origin=expected_origin,
-            require_user_verification=False,
+            require_user_verification=True,
         )
     except Exception as exc:
+        logger.warning("Passkey registration verification failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Passkey registration verification failed: {exc}",
+            detail="Passkey registration verification failed.",
         ) from exc
 
     cred_id_b64 = bytes_to_base64url(verified.credential_id)
@@ -221,7 +264,14 @@ def finish_passkey_registration(
         transports=transports if isinstance(transports, list) else [],
     )
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This passkey is already registered.",
+        ) from exc
     db.refresh(row)
 
     return PasskeySummary(
@@ -259,30 +309,25 @@ def begin_passkey_login(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     _enforce_rate_limit(request, "passkey_login", settings)
-    rp_id, _ = _resolve_rp_and_origin(request)
+    rp_id, _ = _resolve_rp_and_origin(request, settings)
 
-    stmt = select(WebAuthnCredential)
-    if payload.email and payload.email.strip():
-        target_user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
-        if target_user:
-            stmt = stmt.where(WebAuthnCredential.user_id == target_user.id)
-
-    creds = list(db.scalars(stmt).all())
-    if not creds:
+    total_passkeys = int(db.scalar(select(func.count()).select_from(WebAuthnCredential)) or 0)
+    if total_passkeys == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No passkey registered yet. Sign in with your password and enable Face ID in Settings.",
         )
 
-    allow = [PublicKeyCredentialDescriptor(id=base64url_to_bytes(c.credential_id)) for c in creds]
+    # Never dump cross-user credential IDs or leak email existence:
+    # Always use discoverable credentials (empty allow_credentials) so the authenticator selects
+    # the resident passkey for rp_id locally without exposing any user's credential_id list.
+    _ = payload
     options = generate_authentication_options(
         rp_id=rp_id,
-        allow_credentials=allow,
-        user_verification=UserVerificationRequirement.PREFERRED,
+        allow_credentials=[],
+        user_verification=UserVerificationRequirement.REQUIRED,
     )
     challenge_token = _store_challenge(options.challenge, None)
-    import json
-
     return {
         "challenge_token": challenge_token,
         "options": json.loads(options_to_json(options)),
@@ -308,9 +353,9 @@ def finish_passkey_login(
         select(WebAuthnCredential).where(WebAuthnCredential.credential_id == cred_id)
     )
     if cred_row is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unknown passkey.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid passkey.")
 
-    rp_id, expected_origin = _resolve_rp_and_origin(request)
+    rp_id, expected_origin = _resolve_rp_and_origin(request, settings)
     try:
         verified = verify_authentication_response(
             credential=payload.credential,
@@ -319,12 +364,13 @@ def finish_passkey_login(
             expected_origin=expected_origin,
             credential_public_key=base64url_to_bytes(cred_row.public_key),
             credential_current_sign_count=cred_row.sign_count,
-            require_user_verification=False,
+            require_user_verification=True,
         )
     except Exception as exc:
+        logger.warning("Passkey authentication verification failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Passkey authentication failed: {exc}",
+            detail="Passkey authentication failed.",
         ) from exc
 
     user = db.scalar(

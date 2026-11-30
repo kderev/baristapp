@@ -1,6 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, WifiOff } from "lucide-react";
+import { RefreshCw, Trash2, WifiOff } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   enqueueExtraction,
@@ -9,6 +9,7 @@ import {
   updateQueuedExtractionError,
   type QueuedExtraction,
 } from "@/lib/offlineDb";
+import { useAuth } from "@/app/AuthProvider";
 import { useI18n } from "@/i18n";
 
 interface OfflineSyncContextValue {
@@ -16,12 +17,15 @@ interface OfflineSyncContextValue {
   pending: QueuedExtraction[];
   syncing: boolean;
   queueExtraction: (payload: Record<string, unknown>) => Promise<void>;
+  discardQueuedExtraction: (clientId: string) => Promise<void>;
   syncNow: () => Promise<void>;
 }
 
 const OfflineSyncContext = createContext<OfflineSyncContextValue | null>(null);
 
 export function OfflineSyncProvider({ children }: { children: React.ReactNode }) {
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
   const { locale } = useI18n();
   const isFr = locale !== "en";
   const queryClient = useQueryClient();
@@ -31,21 +35,31 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
   );
   const [pending, setPending] = useState<QueuedExtraction[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
 
   const reloadPending = useCallback(async () => {
-    const items = await listQueuedExtractions();
+    if (!userId) {
+      setPending([]);
+      return;
+    }
+    const items = await listQueuedExtractions(userId);
     setPending(items);
-  }, []);
+  }, [userId]);
 
   const syncNow = useCallback(async () => {
+    if (!userId) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     setSyncing(true);
     try {
-      const items = await listQueuedExtractions();
+      const items = await listQueuedExtractions(userId);
+      let syncedAny = false;
       for (const item of items) {
         try {
           await api.createExtraction(item.payload);
           await removeQueuedExtraction(item.clientId);
+          syncedAny = true;
         } catch (err) {
           await updateQueuedExtractionError(
             item.clientId,
@@ -54,26 +68,49 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
         }
       }
       await reloadPending();
-      if (items.length > 0) {
+      if (syncedAny) {
         void queryClient.invalidateQueries({ queryKey: ["extractions"] });
         void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
         void queryClient.invalidateQueries({ queryKey: ["coffees"] });
       }
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
     }
-  }, [queryClient, reloadPending]);
+  }, [queryClient, reloadPending, userId]);
 
   const queueExtraction = useCallback(
     async (payload: Record<string, unknown>) => {
-      await enqueueExtraction(payload);
+      if (!userId) return;
+      await enqueueExtraction(payload, undefined, userId);
+      await reloadPending();
+    },
+    [reloadPending, userId]
+  );
+
+  const discardQueuedExtraction = useCallback(
+    async (clientId: string) => {
+      await removeQueuedExtraction(clientId);
       await reloadPending();
     },
     [reloadPending]
   );
 
   useEffect(() => {
-    void reloadPending();
+    let cancelled = false;
+    void (async () => {
+      if (!userId) {
+        setPending([]);
+        return;
+      }
+      const items = await listQueuedExtractions(userId);
+      if (cancelled) return;
+      setPending(items);
+      if (items.length > 0 && (typeof navigator === "undefined" || navigator.onLine)) {
+        void syncNow();
+      }
+    })();
+
     const onOnline = () => {
       setOnline(true);
       void syncNow();
@@ -82,17 +119,22 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     return () => {
+      cancelled = true;
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };
-  }, [reloadPending, syncNow]);
+  }, [syncNow, userId]);
+
+  const firstFailed = pending.find((item) => Boolean(item.lastError));
 
   return (
-    <OfflineSyncContext.Provider value={{ online, pending, syncing, queueExtraction, syncNow }}>
-      {(!online || pending.length > 0) && (
+    <OfflineSyncContext.Provider
+      value={{ online, pending, syncing, queueExtraction, discardQueuedExtraction, syncNow }}
+    >
+      {Boolean(userId) && (!online || pending.length > 0) && (
         <div
           role="status"
-          className="sticky top-0 z-50 px-4 py-2 text-xs font-medium flex items-center justify-center gap-3 border-b"
+          className="sticky top-0 z-50 px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-center gap-3 border-b"
           style={{
             backgroundColor: online ? "var(--accent-warm-soft)" : "var(--bg-subtle)",
             borderColor: "var(--border-strong)",
@@ -114,6 +156,11 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
                 : `${pending.length} unsynced extraction(s)`}
             </span>
           )}
+          {firstFailed?.lastError && (
+            <span style={{ color: "var(--danger)" }}>
+              ({firstFailed.lastError})
+            </span>
+          )}
           {online && pending.length > 0 && (
             <button
               type="button"
@@ -124,6 +171,17 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
               {isFr ? "Synchroniser" : "Sync now"}
+            </button>
+          )}
+          {firstFailed && (
+            <button
+              type="button"
+              onClick={() => void discardQueuedExtraction(firstFailed.clientId)}
+              className="inline-flex items-center gap-1 underline cursor-pointer"
+              style={{ color: "var(--danger)" }}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {isFr ? "Ignorer l'échec" : "Discard failed"}
             </button>
           )}
         </div>

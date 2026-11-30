@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import ipaddress
+import socket
 from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -43,11 +44,58 @@ def mask_api_key(plaintext: str) -> str:
     return f"{cleaned[:4]}••••{cleaned[-4:]}"
 
 
-def validate_outbound_url(url: str, *, allow_local_network: bool = False) -> str:
+def _check_ip_allowed(
+    ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address,
+    *,
+    allow_local_network: bool,
+) -> None:
+    # Unwrap IPv4-mapped IPv6 addresses (e.g. ::ffff:169.254.169.254)
+    effective_ip: ipaddress.IPv4Address | ipaddress.IPv6Address = (
+        ip_obj.ipv4_mapped
+        if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None
+        else ip_obj
+    )
+    if (
+        effective_ip.is_link_local
+        or effective_ip.is_multicast
+        or effective_ip.is_unspecified
+        or effective_ip.is_reserved
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Target IP address is not permitted.",
+        )
+    if not allow_local_network and (effective_ip.is_private or effective_ip.is_loopback):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Private or loopback IP addresses are not permitted for this provider.",
+        )
+
+
+def _try_parse_ip_literal(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    # Catch non-canonical IPv4 encodings (integer 2852039166, hex 0x7f000001, octal 0177.0.0.1, shorthand 169.254.43518)
+    try:
+        packed = socket.inet_aton(host)
+        return ipaddress.IPv4Address(packed)
+    except OSError:
+        return None
+
+
+def validate_outbound_url(
+    url: str,
+    *,
+    allow_local_network: bool = False,
+    resolve_dns: bool = True,
+) -> str:
     """Validate an outbound HTTP(S) URL against SSRF risks.
 
-    - Rejects non-HTTP(S) schemes (file://, ftp://, gopher://, etc.).
-    - Always rejects link-local / cloud metadata addresses (169.254.x.x, metadata.google.internal).
+    - Rejects non-HTTP(S) schemes (file://, ftp://, gopher://, etc.) and embedded credentials.
+    - Strips trailing FQDN dots and rejects link-local / cloud metadata / non-canonical IP encodings.
+    - Resolves hostnames via DNS and validates every resolved IP when DNS is reachable.
     - Allows RFC1918 LAN / loopback addresses ONLY when explicitly permitted (e.g. Ollama LAN, Home Assistant, ntfy).
     """
     cleaned = url.strip().rstrip("/")
@@ -57,32 +105,38 @@ def validate_outbound_url(url: str, *, allow_local_network: bool = False) -> str
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="URL must be a valid http:// or https:// address.",
         )
+    if parsed.username or parsed.password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Embedded credentials in outbound URLs are not permitted.",
+        )
 
-    host = parsed.hostname.lower()
-    if host in BLOCKED_HOSTS:
+    host = parsed.hostname.rstrip(".").lower()
+    if not host or host in BLOCKED_HOSTS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Target host is not permitted.",
         )
 
-    try:
-        ip = ipaddress.ip_address(host)
-        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Target IP address is not permitted.",
-            )
-        if not allow_local_network and (ip.is_private or ip.is_loopback):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Private or loopback IP addresses are not permitted for this provider.",
-            )
-    except ValueError:
-        # Hostname rather than literal IP
-        if not allow_local_network and (host == "localhost" or host.endswith(".internal")):
+    literal_ip = _try_parse_ip_literal(host)
+    if literal_ip is not None:
+        _check_ip_allowed(literal_ip, allow_local_network=allow_local_network)
+    else:
+        if host.endswith(".internal") or (
+            not allow_local_network and (host == "localhost" or host.endswith(".localhost"))
+        ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Localhost or internal hostnames are not permitted for this provider.",
-            ) from None
+            )
+        if resolve_dns:
+            try:
+                infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+            except socket.gaierror:
+                infos = []
+            for _family, _type, _proto, _canonname, sockaddr in infos:
+                addr_str = sockaddr[0]
+                resolved_ip = ipaddress.ip_address(addr_str)
+                _check_ip_allowed(resolved_ip, allow_local_network=allow_local_network)
 
     return cleaned

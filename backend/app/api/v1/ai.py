@@ -278,6 +278,14 @@ def ask_coach(
         if conv is None:
             raise HTTPException(status_code=404, detail="Conversation not found.")
     else:
+        if payload.coffee_id:
+            from app.models.coffee import Coffee
+
+            owned_coffee = db.scalar(
+                select(Coffee.id).where(Coffee.id == payload.coffee_id, Coffee.user_id == user.id)
+            )
+            if owned_coffee is None:
+                raise HTTPException(status_code=404, detail="Coffee not found.")
         title = payload.message.strip()[:72]
         conv = CoachConversation(
             user_id=user.id,

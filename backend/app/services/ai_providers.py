@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -16,6 +17,10 @@ import httpx
 from fastapi import HTTPException, status
 
 from app.core.crypto import validate_outbound_url
+
+logger = logging.getLogger("baristapp.ai_providers")
+
+_MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,160}\Z")
 
 DEFAULT_MODELS: dict[str, str] = {
     "openai": "gpt-4o-mini",
@@ -57,6 +62,32 @@ def resolve_provider_endpoint(provider: str, custom_url: str | None) -> str:
     return validate_outbound_url(raw_url, allow_local_network=allow_lan)
 
 
+def _validate_model_name(model: str) -> str:
+    if not _MODEL_NAME_RE.match(model) or ".." in model:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid AI model name.",
+        )
+    return model
+
+
+def _parse_json_or_502(resp: httpx.Response, provider: str) -> dict[str, Any]:
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        logger.warning("AI provider %s returned invalid JSON", provider)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"AI provider '{provider}' returned an invalid JSON response.",
+        ) from exc
+    if not isinstance(data, dict):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"AI provider '{provider}' returned an unexpected response format.",
+        )
+    return data
+
+
 def call_ai_chat(
     *,
     provider: str,
@@ -72,7 +103,7 @@ def call_ai_chat(
     timeout_s: float = 35.0,
 ) -> AIChatResult:
     """Invoke the configured AI provider cleanly and normalize response or raise clear HTTP errors."""
-    chosen_model = (model or "").strip() or DEFAULT_MODELS.get(provider, "gpt-4o-mini")
+    chosen_model = _validate_model_name((model or "").strip() or DEFAULT_MODELS.get(provider, "gpt-4o-mini"))
     base_url = resolve_provider_endpoint(provider, api_base_url)
 
     if provider in ("openai", "anthropic", "gemini", "openrouter") and not api_key:
@@ -83,7 +114,7 @@ def call_ai_chat(
 
     t0 = time.monotonic()
     try:
-        with httpx.Client(timeout=timeout_s) as client:
+        with httpx.Client(timeout=timeout_s, follow_redirects=False) as client:
             if provider in ("openai", "openrouter", "openai_compatible"):
                 content, cost = _call_openai_compat(
                     client,
@@ -144,9 +175,10 @@ def call_ai_chat(
             detail=f"AI provider '{provider}' timed out after {int(timeout_s)}s.",
         ) from exc
     except httpx.HTTPError as exc:
+        logger.warning("AI provider '%s' HTTP transport error: %s", provider, type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Unable to reach AI provider '{provider}': {exc}",
+            detail=f"Unable to reach AI provider '{provider}'. Check endpoint configuration and network.",
         ) from exc
 
     latency = int((time.monotonic() - t0) * 1000)
@@ -208,16 +240,26 @@ def _call_openai_compat(
         },
     )
     if resp.status_code >= 400:
+        logger.warning("%s returned HTTP %s", provider, resp.status_code)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"{provider} error ({resp.status_code}): {resp.text[:240]}",
+            detail=f"{provider} request failed with HTTP {resp.status_code}.",
         )
-    data = resp.json()
-    text = data["choices"][0]["message"]["content"]
-    usage = data.get("usage") or {}
+    data = _parse_json_or_502(resp, provider)
+    try:
+        choices = data["choices"]
+        text = choices[0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"{provider} returned an unexpected response payload.",
+        ) from exc
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
     total_tokens = usage.get("total_tokens")
-    est_cost = round(float(total_tokens) * 0.000001, 5) if total_tokens else None
-    return str(text), est_cost
+    est_cost: float | None = None
+    if isinstance(total_tokens, int | float) and total_tokens > 0:
+        est_cost = round(float(total_tokens) * 0.000001, 5)
+    return str(text or ""), est_cost
 
 
 def _call_anthropic(
@@ -267,17 +309,28 @@ def _call_anthropic(
         },
     )
     if resp.status_code >= 400:
+        logger.warning("anthropic returned HTTP %s", resp.status_code)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"anthropic error ({resp.status_code}): {resp.text[:240]}",
+            detail=f"anthropic request failed with HTTP {resp.status_code}.",
         )
-    data = resp.json()
-    blocks = data.get("content") or []
-    text = "\n".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-    usage = data.get("usage") or {}
+    data = _parse_json_or_502(resp, "anthropic")
+    blocks = data.get("content") if isinstance(data.get("content"), list) else []
+    text = "\n".join(
+        str(b.get("text", ""))
+        for b in blocks
+        if isinstance(b, dict) and b.get("type") == "text"
+    )
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
     in_tok = usage.get("input_tokens", 0)
     out_tok = usage.get("output_tokens", 0)
-    est_cost = round((in_tok * 0.000001) + (out_tok * 0.000005), 5) if (in_tok or out_tok) else None
+    est_cost = (
+        round((float(in_tok) * 0.000001) + (float(out_tok) * 0.000005), 5)
+        if isinstance(in_tok, int | float)
+        and isinstance(out_tok, int | float)
+        and (in_tok or out_tok)
+        else None
+    )
     return text, est_cost
 
 
@@ -304,7 +357,10 @@ def _call_gemini(
 
     resp = client.post(
         f"{base_url}/v1beta/models/{model}:generateContent",
-        params={"key": api_key},
+        headers={
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+        },
         json={
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": contents,
@@ -312,16 +368,22 @@ def _call_gemini(
         },
     )
     if resp.status_code >= 400:
+        logger.warning("gemini returned HTTP %s", resp.status_code)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"gemini error ({resp.status_code}): {resp.text[:240]}",
+            detail=f"gemini request failed with HTTP {resp.status_code}.",
         )
-    data = resp.json()
-    candidates = data.get("candidates") or []
-    if not candidates:
+    data = _parse_json_or_502(resp, "gemini")
+    candidates = data.get("candidates") if isinstance(data.get("candidates"), list) else []
+    if not candidates or not isinstance(candidates[0], dict):
         raise HTTPException(status_code=502, detail="Gemini returned no candidates.")
-    parts_out = candidates[0].get("content", {}).get("parts") or []
-    text = "\n".join(p.get("text", "") for p in parts_out if "text" in p)
+    content_obj = candidates[0].get("content")
+    parts_out = content_obj.get("parts") if isinstance(content_obj, dict) else []
+    text = "\n".join(
+        str(p.get("text", ""))
+        for p in (parts_out or [])
+        if isinstance(p, dict) and "text" in p
+    )
     return text, None
 
 
@@ -351,13 +413,15 @@ def _call_ollama(
         },
     )
     if resp.status_code >= 400:
+        logger.warning("ollama returned HTTP %s", resp.status_code)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"ollama error ({resp.status_code}): {resp.text[:240]}",
+            detail=f"ollama request failed with HTTP {resp.status_code}.",
         )
-    data = resp.json()
-    text = data.get("message", {}).get("content", "")
-    return str(text), 0.0
+    data = _parse_json_or_502(resp, "ollama")
+    msg_obj = data.get("message") if isinstance(data.get("message"), dict) else {}
+    text = msg_obj.get("content", "")
+    return str(text or ""), 0.0
 
 
 def extract_json_object(raw_text: str) -> dict[str, Any]:

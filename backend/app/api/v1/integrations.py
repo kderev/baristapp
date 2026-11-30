@@ -2,21 +2,27 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
+import logging
+import re
 import secrets
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
+from app.api.v1.auth import _enforce_rate_limit
 from app.api.v1.maintenance import evaluate_schedule_status
 from app.core.config import Settings, get_settings
-from app.core.crypto import encrypt_secret, mask_api_key, validate_outbound_url
+from app.core.crypto import decrypt_secret, encrypt_secret, mask_api_key, validate_outbound_url
 from app.core.database import get_db
 from app.core.security import hash_session_token
 from app.models.coffee import Coffee, CoffeeBag
@@ -26,7 +32,21 @@ from app.models.integrations import NotificationPreference, SharedRecipeLink
 from app.models.progression import MaintenanceSchedule, Recipe
 from app.models.user import User
 
+logger = logging.getLogger("baristapp.integrations")
+
+_NTFY_TOPIC_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}\Z")
+
 router = APIRouter(prefix="/integrations", tags=["integrations"])
+
+
+def _validate_ntfy_topic(topic: str) -> str:
+    cleaned = topic.strip()
+    if not _NTFY_TOPIC_RE.match(cleaned) or ".." in cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ntfy topic name (allowed: letters, digits, '.', '_', '-').",
+        )
+    return cleaned
 
 
 def _get_or_create_prefs(db: Session, user_id: str) -> NotificationPreference:
@@ -74,6 +94,7 @@ class PreferencesUpdate(BaseModel):
     ntfy_topic: str | None = Field(default=None, max_length=120)
     webhook_url: str | None = Field(default=None, max_length=500)
     webhook_secret: str | None = Field(default=None, max_length=256)
+    clear_webhook_secret: bool = False
 
 
 @router.get("/preferences")
@@ -94,11 +115,17 @@ def update_integration_preferences(
     prefs = _get_or_create_prefs(db, user.id)
     updates = payload.model_dump(exclude_unset=True)
     raw_secret = updates.pop("webhook_secret", None)
+    clear_secret = updates.pop("clear_webhook_secret", False)
 
     if updates.get("ntfy_url"):
         updates["ntfy_url"] = validate_outbound_url(updates["ntfy_url"], allow_local_network=True)
     elif "ntfy_url" in updates:
         updates["ntfy_url"] = None
+
+    if updates.get("ntfy_topic"):
+        updates["ntfy_topic"] = _validate_ntfy_topic(updates["ntfy_topic"])
+    elif "ntfy_topic" in updates:
+        updates["ntfy_topic"] = None
 
     if updates.get("webhook_url"):
         updates["webhook_url"] = validate_outbound_url(
@@ -110,7 +137,9 @@ def update_integration_preferences(
     for k, v in updates.items():
         setattr(prefs, k, v)
 
-    if raw_secret and raw_secret.strip():
+    if clear_secret:
+        prefs.encrypted_webhook_secret = None
+    elif raw_secret and raw_secret.strip():
         prefs.encrypted_webhook_secret = encrypt_secret(
             raw_secret.strip(), settings.resolve_secret_key()
         )
@@ -149,7 +178,7 @@ def list_active_notifications(
                     "category": "low_stock",
                     "severity": "warning",
                     "title": b.coffee.name if b.coffee else "Coffee bag",
-                    "detail": f"{b.remaining_weight_g} g restants estimés",
+                    "detail": f"{b.remaining_weight_g} g",
                     "link": f"/coffees/{b.coffee_id}",
                 }
             )
@@ -190,7 +219,7 @@ def list_active_notifications(
                     "category": "dial_in",
                     "severity": "info",
                     "title": f"Dial-in: {sess.coffee_name_snapshot or sess.method}",
-                    "detail": "Session active",
+                    "detail": "Active",
                     "link": f"/dial-in/{sess.id}",
                 }
             )
@@ -206,37 +235,53 @@ def test_ntfy_notification(
     prefs = _get_or_create_prefs(db, user.id)
     if not prefs.ntfy_url or not prefs.ntfy_topic:
         raise HTTPException(status_code=400, detail="Configure ntfy URL and topic first.")
-    target = f"{validate_outbound_url(prefs.ntfy_url, allow_local_network=True)}/{prefs.ntfy_topic.strip('/')}"
+    topic = _validate_ntfy_topic(prefs.ntfy_topic)
+    target = f"{validate_outbound_url(prefs.ntfy_url, allow_local_network=True)}/{topic}"
     try:
         resp = httpx.post(
             target,
             content=b"BaristApp test notification",
             headers={"Title": "BaristApp"},
             timeout=10.0,
+            follow_redirects=False,
         )
         return {"ok": resp.status_code < 400, "status_code": resp.status_code}
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"ntfy request failed: {exc}") from exc
+        logger.warning("ntfy request failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Unable to reach ntfy server.") from exc
 
 
 @router.post("/test-webhook")
 def test_webhook(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     prefs = _get_or_create_prefs(db, user.id)
     if not prefs.webhook_url:
         raise HTTPException(status_code=400, detail="Configure a webhook URL first.")
     target = validate_outbound_url(prefs.webhook_url, allow_local_network=True)
+    body_bytes = json.dumps(
+        {"event": "baristapp.test", "timestamp": datetime.now(UTC).isoformat()},
+        separators=(",", ":"),
+    ).encode("utf-8")
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    webhook_secret = decrypt_secret(prefs.encrypted_webhook_secret, settings.resolve_secret_key())
+    if webhook_secret:
+        sig = hmac.new(webhook_secret.encode("utf-8"), body_bytes, hashlib.sha256).hexdigest()
+        headers["X-BaristApp-Signature"] = f"sha256={sig}"
     try:
         resp = httpx.post(
             target,
-            json={"event": "baristapp.test", "timestamp": datetime.now(UTC).isoformat()},
+            content=body_bytes,
+            headers=headers,
             timeout=10.0,
+            follow_redirects=False,
         )
         return {"ok": resp.status_code < 400, "status_code": resp.status_code}
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Webhook request failed: {exc}") from exc
+        logger.warning("Webhook request failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Unable to reach webhook endpoint.") from exc
 
 
 # --- Home Assistant Read-Only Sensor Token & Endpoint ---
@@ -262,13 +307,29 @@ def generate_home_assistant_token(
     }
 
 
+@router.delete("/home-assistant/token", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_home_assistant_token(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Revoke the active Home Assistant Bearer token."""
+    prefs = _get_or_create_prefs(db, user.id)
+    prefs.ha_token_hash = None
+    prefs.ha_token_hint = None
+    db.add(prefs)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/home-assistant/summary")
 def get_home_assistant_summary(
+    request: Request,
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     """Read-only Home Assistant REST sensor endpoint authenticated via dedicated Bearer token."""
+    _enforce_rate_limit(request, "ha_summary", settings)
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Bearer token required."
@@ -281,6 +342,12 @@ def get_home_assistant_summary(
     if prefs is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Home Assistant token."
+        )
+
+    owner = db.get(User, prefs.user_id)
+    if owner is None or not owner.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Account inactive."
         )
 
     user_id = prefs.user_id

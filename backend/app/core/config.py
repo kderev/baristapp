@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
+import os
 import secrets
+import threading
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("baristapp.config")
 
 DEFAULT_INSECURE_SECRET = "change-me-generate-a-long-random-secret-key"
+_SECRET_KEY_LOCK = threading.Lock()
 
 
 class Settings(BaseSettings):
@@ -25,6 +27,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    _cached_secret_key: str | None = PrivateAttr(default=None)
 
     app_name: str = "BaristApp"
     app_version: str = "1.1.0"
@@ -42,6 +46,8 @@ class Settings(BaseSettings):
     allow_registration: bool = Field(default=False)
     auth_rate_limit_max: int = Field(default=20, ge=1)
     auth_rate_limit_window_s: int = Field(default=300, ge=10)
+    webauthn_rp_id: str = Field(default="")
+    webauthn_allowed_origins: str = Field(default="")
 
     # Automated SQLite WAL backups
     auto_backup_enabled: bool = Field(default=True)
@@ -83,6 +89,12 @@ class Settings(BaseSettings):
             return []
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
+    @property
+    def webauthn_allowed_origin_list(self) -> list[str]:
+        if not self.webauthn_allowed_origins.strip():
+            return []
+        return [o.strip().rstrip("/") for o in self.webauthn_allowed_origins.split(",") if o.strip()]
+
     def ensure_directories(self) -> None:
         self.resolved_data_dir.mkdir(parents=True, exist_ok=True)
         self.uploads_dir.mkdir(parents=True, exist_ok=True)
@@ -93,23 +105,38 @@ class Settings(BaseSettings):
         if self.secret_key and self.secret_key != DEFAULT_INSECURE_SECRET:
             return self.secret_key
 
-        self.ensure_directories()
-        key_file = self.resolved_data_dir / ".secret_key"
-        if key_file.exists():
-            stored = key_file.read_text(encoding="utf-8").strip()
-            if len(stored) >= 32:
-                return stored
+        if self._cached_secret_key is not None:
+            return self._cached_secret_key
 
-        generated = secrets.token_urlsafe(48)
-        key_file.write_text(generated, encoding="utf-8")
-        with contextlib.suppress(OSError):
-            key_file.chmod(0o600)
-        logger.warning(
-            "BARISTAPP_SECRET_KEY was not explicitly configured; generated and stored a local key "
-            "at %s. Set BARISTAPP_SECRET_KEY explicitly in production.",
-            key_file,
-        )
-        return generated
+        with _SECRET_KEY_LOCK:
+            if self._cached_secret_key is not None:
+                return self._cached_secret_key
+
+            self.ensure_directories()
+            key_file = self.resolved_data_dir / ".secret_key"
+            if key_file.exists():
+                stored = key_file.read_text(encoding="utf-8").strip()
+                if len(stored) >= 32:
+                    self._cached_secret_key = stored
+                    return stored
+
+            generated = secrets.token_urlsafe(48)
+            fd = os.open(
+                str(key_file),
+                os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                0o600,
+            )
+            try:
+                os.write(fd, generated.encode("utf-8"))
+            finally:
+                os.close(fd)
+            logger.warning(
+                "BARISTAPP_SECRET_KEY was not explicitly configured; generated and stored a local key "
+                "at %s. Set BARISTAPP_SECRET_KEY explicitly in production.",
+                key_file,
+            )
+            self._cached_secret_key = generated
+            return generated
 
 
 @lru_cache(maxsize=1)

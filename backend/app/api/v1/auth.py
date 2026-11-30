@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import AuthContext, get_auth_context, get_optional_auth_context
@@ -18,6 +20,7 @@ from app.core.security import (
     hash_password,
     hash_session_token,
     needs_rehash,
+    verify_dummy_password,
     verify_password,
 )
 from app.core.uploads import delete_upload_file
@@ -34,6 +37,7 @@ from app.schemas.auth import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+_BOOTSTRAP_LOCK = threading.Lock()
 
 
 def _client_key(request: Request, action: str) -> str:
@@ -93,6 +97,16 @@ def _create_session_cookie(
     return session_row
 
 
+def _clear_session_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(
+        key=settings.cookie_name,
+        path="/",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
+
+
 def _build_session_response(user: User, session_row: UserSession) -> AuthSessionResponse:
     profile = user.profile
     extra = (profile.extra_preferences if profile and profile.extra_preferences else {}) or {}
@@ -133,31 +147,45 @@ def bootstrap_first_admin(
 ) -> AuthSessionResponse:
     _enforce_rate_limit(request, "bootstrap", settings)
 
-    existing_count = int(db.scalar(select(func.count()).select_from(User)) or 0)
-    if existing_count > 0:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Instance is already initialized. Please sign in instead.",
-        )
+    # Serialize first-admin creation both in-process and at SQLite write-transaction level
+    with _BOOTSTRAP_LOCK:
+        if db.bind is not None and db.bind.dialect.name == "sqlite":
+            db.rollback()
+            db.execute(text("BEGIN IMMEDIATE"))
 
-    normalized_email = payload.email.strip().lower()
-    user = User(
-        email=normalized_email,
-        password_hash=hash_password(payload.password),
-        role="admin",
-        is_active=True,
-    )
-    profile = UserProfile(
-        user=user,
-        display_name=payload.display_name.strip() if payload.display_name else None,
-        locale=payload.locale,
-        theme="system",
-        onboarding_completed=False,
-    )
-    db.add(user)
-    db.add(profile)
-    db.commit()
-    db.refresh(user)
+        existing_count = int(db.scalar(select(func.count()).select_from(User)) or 0)
+        if existing_count > 0:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Instance is already initialized. Please sign in instead.",
+            )
+
+        normalized_email = payload.email.strip().lower()
+        user = User(
+            email=normalized_email,
+            password_hash=hash_password(payload.password),
+            role="admin",
+            is_active=True,
+        )
+        profile = UserProfile(
+            user=user,
+            display_name=payload.display_name.strip() if payload.display_name else None,
+            locale=payload.locale,
+            theme="system",
+            onboarding_completed=False,
+        )
+        db.add(user)
+        db.add(profile)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Instance is already initialized. Please sign in instead.",
+            ) from exc
+        db.refresh(user)
 
     session_row = _create_session_cookie(db, user, request, response, settings)
     user = db.scalar(select(User).options(selectinload(User.profile)).where(User.id == user.id))  # type: ignore[assignment]
@@ -208,7 +236,14 @@ def register_user(
     )
     db.add(user)
     db.add(profile)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        ) from exc
     db.refresh(user)
 
     session_row = _create_session_cookie(db, user, request, response, settings)
@@ -230,11 +265,14 @@ def login(
     user = db.scalar(
         select(User).options(selectinload(User.profile)).where(User.email == normalized_email)
     )
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(user.password_hash, payload.password)
-    ):
+    if user is None:
+        verify_dummy_password(payload.password)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if not user.is_active or not verify_password(user.password_hash, payload.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -258,7 +296,7 @@ def logout(
 ) -> Response:
     db.delete(ctx.session)
     db.commit()
-    response.delete_cookie(key=settings.cookie_name, path="/")
+    _clear_session_cookie(response, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT, headers=response.headers)
 
 
@@ -270,11 +308,14 @@ def get_me(ctx: AuthContext = Depends(get_auth_context)) -> AuthSessionResponse:
 @router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
 def delete_own_account(
     payload: DeleteAccountRequest,
+    request: Request,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> Response:
+    _enforce_rate_limit(request, "delete_account", settings)
+
     if payload.confirm_text.strip().upper() != "DELETE":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -286,12 +327,17 @@ def delete_own_account(
             detail="Invalid password.",
         )
 
-    # Remove uploaded files from disk before cascading DB deletion
-    uploads = list(db.scalars(select(UploadedFile).where(UploadedFile.user_id == ctx.user.id)))
-    for upload in uploads:
-        delete_upload_file(settings, upload.relative_path)
+    upload_paths = [
+        u.relative_path
+        for u in db.scalars(select(UploadedFile).where(UploadedFile.user_id == ctx.user.id))
+    ]
 
     db.delete(ctx.user)
     db.commit()
-    response.delete_cookie(key=settings.cookie_name, path="/")
+
+    # Delete files from disk only after the database commit succeeds
+    for rel_path in upload_paths:
+        delete_upload_file(settings, rel_path)
+
+    _clear_session_cookie(response, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT, headers=response.headers)

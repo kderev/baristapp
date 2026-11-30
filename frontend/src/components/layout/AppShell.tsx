@@ -25,7 +25,9 @@ const WhatsNewModal = lazy(() =>
   import("@/components/whatsnew/WhatsNewModal").then((m) => ({ default: m.WhatsNewModal }))
 );
 
-const SEEN_RELEASE_STORAGE_KEY = "baristapp_seen_release";
+function seenReleaseStorageKey(userId: string): string {
+  return `baristapp_seen_release_${userId}`;
+}
 
 export function AppShell() {
   const { session, applySession } = useAuth();
@@ -42,7 +44,10 @@ export function AppShell() {
     if (!session?.onboarding_completed) return;
     if (session.last_seen_release === CURRENT_RELEASE_VERSION) return;
     try {
-      if (window.localStorage.getItem(SEEN_RELEASE_STORAGE_KEY) === CURRENT_RELEASE_VERSION) {
+      if (
+        window.localStorage.getItem(seenReleaseStorageKey(session.user.id)) ===
+        CURRENT_RELEASE_VERSION
+      ) {
         return;
       }
     } catch {
@@ -53,10 +58,12 @@ export function AppShell() {
 
   const handleCloseWhatsNew = useCallback(() => {
     setWhatsNewOpen(false);
-    try {
-      window.localStorage.setItem(SEEN_RELEASE_STORAGE_KEY, CURRENT_RELEASE_VERSION);
-    } catch {
-      // Ignore storage write errors.
+    if (session) {
+      try {
+        window.localStorage.setItem(seenReleaseStorageKey(session.user.id), CURRENT_RELEASE_VERSION);
+      } catch {
+        // Ignore storage write errors.
+      }
     }
     if (session && session.last_seen_release !== CURRENT_RELEASE_VERSION) {
       applySession({ ...session, last_seen_release: CURRENT_RELEASE_VERSION });
