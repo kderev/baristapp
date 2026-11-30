@@ -4,12 +4,12 @@
 
 **BaristApp** (`baristapp`) est une application personnelle, auto-hébergée et mobile-first dédiée au café de spécialité. Elle accompagne les amateurs — du débutant au barista expérimenté — pour enregistrer leurs extractions, affiner leurs réglages (dial-in), comprendre leurs préférences gustatives, entretenir leur matériel et progresser au quotidien.
 
-> **Version actuelle : `v1.0.0` (Version stable)**
+> **Version actuelle : `v1.1.1` (Version stable)**
 > 100 % fonctionnelle sans clé API ni abonnement. Un seul conteneur Docker léger, compatible **ARM64** (Raspberry Pi 4/5, Apple Silicon) et **AMD64**, sans PostgreSQL ni Redis requis.
 
 ---
 
-## Fonctionnalités complètes (`v1.0.0`)
+## Fonctionnalités complètes (`v1.1.1`)
 
 ### Cœur quotidien & Extraction
 - **Dashboard « Aujourd'hui »** : salutation personnalisée, café actif, photo du paquet, fraîcheur (`J+N`), stock estimé, dernière/meilleure/référence extraction, recommandation barista fondée exclusivement sur vos données réelles et alertes actives.

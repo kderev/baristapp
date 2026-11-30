@@ -3,6 +3,24 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.1.1] — 2026-11-30 (Durcissement sécurité, fiabilité, performances & méthodes douces)
+
+### Sécurité
+- **Sauvegardes Docker & permissions** : staging temporaire dans `/app/data/backups` (corrige `EXDEV` entre partitions Docker), verrou de concurrence, archives en `0600` et validation stricte des chemins (`Path.is_relative_to`).
+- **WebAuthn / Passkeys & Auth** : suppression de l'énumération d'e-mails et des listes d'identifiants inter-utilisateurs (discoverable credentials), vérification biométrique obligatoire (`require_user_verification=True`), origine/RP ID configurables (`BARISTAPP_WEBAUTHN_RP_ID`, `BARISTAPP_WEBAUTHN_ALLOWED_ORIGINS`), sérialisation atomique du bootstrap admin, garde anti-timing Argon2id et purge des rate-limiters.
+- **SSRF, IA, Intégrations & Exports** : validation DNS + IPv4/IPv6 mappées sur les URLs sortantes, clé Gemini déplacée dans l'en-tête `x-goog-api-key`, `follow_redirects=False` et erreurs amont assainies, signature HMAC-SHA256 des webhooks, validation des clés étrangères par utilisateur (anti-IDOR), protection CSV contre l'injection de formules, révocation du jeton Home Assistant (`DELETE /api/v1/integrations/home-assistant/token`), en-têtes CSP/HSTS et limite `MAX_IMAGE_PIXELS` contre les bombes de décompression Pillow.
+- **Isolement multi-utilisateurs côté client** : vidage complet du cache TanStack Query à la déconnexion/changement de compte, file hors connexion IndexedDB / `localStorage` cloisonnée par `user_id` avec synchronisation automatique et visibilité des échecs, et clé `baristapp_seen_release_${userId}` par utilisateur.
+
+### Fiabilité & Expérience utilisateur
+- **Concurrence SQLite & IA** : découplage du verrou d'écriture SQLite avant les appels HTTP vers les fournisseurs IA, vérification du consentement/quota avant l'enregistrement des images de scan, et incrémentation du quota IA uniquement après réponse valide.
+- **Corrections métier & formulaires** : pré-remplissage et duplication cohérents entre café et paquet actif (avec conservation de `water_type`), validation stricte des imports JSON, suppression des références `photo_id` orphelines, correction de `burr_diameter_mm` et ordre sûr dans `GrinderTransitionModal`, correction de la note `0` dans les statistiques, et correction de la bande de torréfaction `light_medium`.
+- **UI, Chronomètre & PWA** : portail `document.body` pour les modales et le chronomètre plein écran (échappe au `transform` des animations), `AudioContext` partagé sans fuite, écouteur `release` sur `WakeLock`, états d'erreur explicites sur les pages détail café / Dial-in, `?timer=1` branché sur le mode plein écran, et cache Service Worker mis à jour (`baristapp-shell-v2`).
+
+### Performance, Café de spécialité & DevOps
+- **Méthodes douces (`barista_rules.py`)** : règles déterministes adaptées aux extractions V60, Chemex, AeroPress, piston et cold brew (versement / lit de café et ratios d'eau proportionnels plutôt que WDT/galette espresso).
+- **Élimination des requêtes N+1** : agrégations SQL par lots sur la liste des cafés, les conversations Coach et les sessions Dial-in.
+- **Docker, CI/CD & scripts** : couche applicative en lecture seule (`chown` limité à `/app/data`), vérification préalable d'écriture dans `docker-entrypoint.sh`, parité complète `compose.yaml` / `compose.ghcr.yaml` / `.env.example`, qualité vérifiée avant publication GHCR, durcissement de `scripts/backup.sh` (`umask 077`, UTC, écriture atomique) et `scripts/dev.sh`, et documentation de conservation de `.secret_key` dans `docs/BACKUP_RESTORE.md`.
+
 ## [1.1.0] — 2026-11-29 (Refonte éditoriale, UX matin, Face ID, sauvegardes & Nouveautés)
 
 ### Ajouté & Amélioré

@@ -29,9 +29,71 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.1.0";
+export const CURRENT_RELEASE_VERSION = "1.1.1";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.1.1",
+    date: "2026-11-30",
+    headline: {
+      fr: "Plus sûre, plus fiable et affûtée pour le filtre",
+      en: "Safer, faster, and tuned for filter brewing",
+    },
+    subtitle: {
+      fr: "Un audit complet de sécurité, de fiabilité quotidienne, de performances et d'exploitation Docker.",
+      en: "A comprehensive security, daily reliability, performance, and self-hosting hardening update.",
+    },
+    highlights: [
+      {
+        icon: "shield",
+        tone: "sage",
+        title: {
+          fr: "Sécurité & isolement multi-utilisateurs renforcés",
+          en: "Hardened security & multi-user isolation",
+        },
+        description: {
+          fr: "Passkeys / Face ID avec vérification biométrique obligatoire, sauvegardes Docker fiabilisées, protection SSRF durcie, webhooks signés HMAC et séparation stricte du cache et de la file hors ligne par compte.",
+          en: "Enforced biometric verification for Passkeys / Face ID, reliable Docker backups, hardened SSRF protection, HMAC-signed webhooks, and strict per-account cache and offline queue isolation.",
+        },
+      },
+      {
+        icon: "coffee",
+        tone: "warm",
+        title: {
+          fr: "Conseils barista dédiés aux méthodes douces",
+          en: "Tailored guidance for filter & immersion brews",
+        },
+        description: {
+          fr: "Le moteur déterministe distingue désormais V60, Chemex, AeroPress et piston de l'espresso pour proposer des ajustements pertinents (versement, homogénéité du lit et ratios d'eau adaptés).",
+          en: "The deterministic brew engine now adapts advice for V60, Chemex, AeroPress, and French press — focusing on pouring, bed uniformity, and proportional water ratios instead of espresso assumptions.",
+        },
+      },
+      {
+        icon: "zap",
+        tone: "warm",
+        title: {
+          fr: "Fiabilité du quotidien, chronomètre & hors-ligne",
+          en: "Everyday reliability, stopwatch & offline sync",
+        },
+        description: {
+          fr: "Tirage express et transition de moulin corrigés, modales et chronomètre plein écran fluides sur mobile, synchronisation hors ligne automatique avec suivi des erreurs, et quotas IA décomptés uniquement en cas de succès.",
+          en: "Fixed Express Shot prefill and grinder transition, rock-solid fullscreen stopwatch and modals on mobile, automatic offline queue sync with error recovery, and AI quotas counted only on successful replies.",
+        },
+      },
+      {
+        icon: "trending",
+        tone: "espresso",
+        title: {
+          fr: "Chargements plus rapides & exploitation NAS durcie",
+          en: "Faster lists & hardened NAS / Docker operations",
+        },
+        description: {
+          fr: "Requêtes groupées sur les cafés, sessions Dial-in et conversations Coach, image Docker en lecture seule hors /app/data et publication GHCR protégée par la suite de tests.",
+          en: "Batched database queries across coffees, Dial-in sessions, and Coach threads, read-only container layers outside /app/data, and test-gated GHCR image publishing.",
+        },
+      },
+    ],
+  },
   {
     version: "1.1.0",
     date: "2026-11-29",

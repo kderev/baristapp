@@ -29,12 +29,13 @@ describe("WhatsNewModal", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(`v${CURRENT_RELEASE_VERSION}`)).toBeInTheDocument();
-    expect(screen.getByText("29 novembre 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Un rituel du matin encore plus fluide/)).toBeInTheDocument();
-    expect(screen.getByText(/Tirage express/)).toBeInTheDocument();
+    expect(screen.getByText("30 novembre 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Plus sûre, plus fiable et affûtée pour le filtre/)).toBeInTheDocument();
+    expect(screen.getByText(/Conseils barista dédiés aux méthodes douces/)).toBeInTheDocument();
 
     // Expand previous releases accordion
     fireEvent.click(screen.getByRole("button", { name: /Versions précédentes/i }));
+    expect(screen.getByText("v1.1.0")).toBeInTheDocument();
     expect(screen.getByText("v1.0.0")).toBeInTheDocument();
 
     // Dismiss via CTA button
@@ -54,8 +55,8 @@ describe("WhatsNewModal", () => {
       </I18nProvider>
     );
 
-    expect(screen.getByText("November 29, 2026")).toBeInTheDocument();
-    expect(screen.getByText(/An even smoother morning ritual/)).toBeInTheDocument();
+    expect(screen.getByText("November 30, 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Safer, faster, and tuned for filter brewing/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continue/i })).toBeInTheDocument();
   });
 });
