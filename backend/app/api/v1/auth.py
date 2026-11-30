@@ -95,6 +95,7 @@ def _create_session_cookie(
 
 def _build_session_response(user: User, session_row: UserSession) -> AuthSessionResponse:
     profile = user.profile
+    extra = (profile.extra_preferences if profile and profile.extra_preferences else {}) or {}
     return AuthSessionResponse(
         user=UserSummary.model_validate(user),
         csrf_token=session_row.csrf_token,
@@ -102,6 +103,7 @@ def _build_session_response(user: User, session_row: UserSession) -> AuthSession
         display_name=profile.display_name if profile else None,
         locale=profile.locale if profile else "fr",
         theme=profile.theme if profile else "system",
+        last_seen_release=extra.get("last_seen_release"),
     )
 
 

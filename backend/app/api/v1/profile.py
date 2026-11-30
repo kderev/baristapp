@@ -6,12 +6,20 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.equipment import Accessory, Grinder, Machine
 from app.models.user import User, UserProfile
 from app.schemas.profile import OnboardingRequest, ProfileResponse, ProfileUpdate
 
 router = APIRouter(prefix="/profile", tags=["profile"])
+
+
+def _serialize_profile(profile: UserProfile) -> ProfileResponse:
+    extra = profile.extra_preferences or {}
+    resp = ProfileResponse.model_validate(profile)
+    resp.last_seen_release = extra.get("last_seen_release")
+    return resp
 
 
 def _get_or_create_profile(db: Session, user: User) -> UserProfile:
@@ -30,7 +38,7 @@ def get_profile(
     db: Session = Depends(get_db),
 ) -> ProfileResponse:
     profile = _get_or_create_profile(db, user)
-    return ProfileResponse.model_validate(profile)
+    return _serialize_profile(profile)
 
 
 @router.patch("", response_model=ProfileResponse)
@@ -41,6 +49,14 @@ def update_profile(
 ) -> ProfileResponse:
     profile = _get_or_create_profile(db, user)
     updates = payload.model_dump(exclude_unset=True)
+    if "last_seen_release" in updates:
+        seen = updates.pop("last_seen_release")
+        extra = dict(profile.extra_preferences or {})
+        if seen:
+            extra["last_seen_release"] = seen.strip()
+        else:
+            extra.pop("last_seen_release", None)
+        profile.extra_preferences = extra
     for field, value in updates.items():
         if field == "display_name" and isinstance(value, str):
             value = value.strip() or None
@@ -48,7 +64,7 @@ def update_profile(
     db.add(profile)
     db.commit()
     db.refresh(profile)
-    return ProfileResponse.model_validate(profile)
+    return _serialize_profile(profile)
 
 
 @router.post("/onboarding", response_model=ProfileResponse)
@@ -72,6 +88,9 @@ def complete_onboarding(
     if payload.theme is not None:
         profile.theme = payload.theme
     profile.onboarding_completed = True
+    extra = dict(profile.extra_preferences or {})
+    extra.setdefault("last_seen_release", get_settings().app_version)
+    profile.extra_preferences = extra
     db.add(profile)
 
     if payload.machine is not None:
@@ -110,4 +129,4 @@ def complete_onboarding(
 
     db.commit()
     db.refresh(profile)
-    return ProfileResponse.model_validate(profile)
+    return _serialize_profile(profile)

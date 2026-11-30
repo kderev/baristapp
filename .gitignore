@@ -28,7 +28,8 @@ test-results/
 .env
 .env.local
 .env.*.local
-data/
+/data/
+/backend/data/
 *.db
 *.db-wal
 *.db-shm

@@ -1,6 +1,6 @@
-"""End-to-end & visual Playwright verification against the live BaristApp v1.0.0 Docker container.
+"""End-to-end & visual Playwright verification against the live BaristApp v1.1.0 Docker container.
 
-Verifies the full v1.0.0 user journey (Phases 1–4) on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
+Verifies the full v1.1.0 user journey (Phases 1–4) on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
 captures screenshots for visual inspection, and verifies zero console/page errors or horizontal overflow.
 """
 
@@ -74,9 +74,17 @@ def run_e2e() -> None:
 
         # Today Dashboard (Empty state -> strictly honest, zero fake recs)
         expect(page.get_by_text("Prêt pour votre première extraction ?")).to_be_visible()
-        expect(page.get_by_text("BaristApp v1.0.0")).to_be_visible()
+        expect(page.get_by_text("BaristApp v1.1.0")).to_be_visible()
         assert_no_horizontal_overflow(page, "desktop-today-empty")
         page.screenshot(path=str(SCREENSHOT_DIR / "02_desktop_today_empty.png"))
+
+        # Verify What's New editorial modal opens on demand from sidebar version badge
+        page.get_by_role("button", name="BaristApp v1.1.0").click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+        expect(page.get_by_text("29 novembre 2026")).to_be_visible()
+        page.screenshot(path=str(SCREENSHOT_DIR / "02b_desktop_whats_new.png"))
+        page.get_by_role("button", name="C'est parti").click()
+        expect(page.get_by_role("dialog")).not_to_be_visible()
 
         # Add a Coffee with initial bag
         page.get_by_role("link", name="Mes cafés").click()
@@ -206,11 +214,18 @@ def run_e2e() -> None:
         # Switch to Dark mode in Settings to verify both themes & mobile hub
         m_page.get_by_role("link", name="Profil").click()
         expect(m_page.get_by_role("heading", name="Profil & Paramètres")).to_be_visible()
-        expect(m_page.get_by_text("À propos de BaristApp v1.0.0")).to_be_visible()
+        expect(m_page.get_by_text("À propos de BaristApp v1.1.0")).to_be_visible()
         m_page.get_by_role("button", name="Sombre").click()
         m_page.wait_for_timeout(200)
         assert_no_horizontal_overflow(m_page, "mobile-settings-dark")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "07_mobile_settings_dark.png"))
+
+        # Verify What's New editorial sheet on iPhone in dark mode
+        m_page.get_by_role("button", name="Nouveautés v1.1.0").click()
+        expect(m_page.get_by_role("dialog")).to_be_visible()
+        m_page.screenshot(path=str(SCREENSHOT_DIR / "07b_mobile_whats_new_dark.png"))
+        m_page.get_by_role("button", name="C'est parti").click()
+        expect(m_page.get_by_role("dialog")).not_to_be_visible()
 
         # Check Mobile Today in Dark Mode
         m_page.get_by_role("link", name="Aujourd'hui").click()
@@ -234,7 +249,7 @@ def run_e2e() -> None:
         browser.close()
 
     assert not console_errors, f"Browser console/page errors detected: {console_errors}"
-    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro v1.0.0 checks passed! Screenshots in {SCREENSHOT_DIR}")
+    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro v1.1.0 checks passed! Screenshots in {SCREENSHOT_DIR}")
 
 
 if __name__ == "__main__":

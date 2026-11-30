@@ -23,6 +23,7 @@ Ce fichier résume les règles techniques, métier et qualité à respecter dans
 - Mobile-first : vérifier chaque écran sur viewport iPhone (`393×852`) avec prise en charge `safe-area-inset` et sur desktop (`1440×900`).
 - Bilingue FR / EN dès la Phase 1 : toute chaîne visible dans l'interface passe par i18n.
 - Thèmes clair, sombre et automatique via variables CSS sémantiques.
+- Notes de version obligatoires à chaque mise à jour : incrémenter la version (`backend/app/core/config.py`, `backend/app/__init__.py`, `backend/pyproject.toml`, `frontend/package.json`, `compose.yaml`, `frontend/src/i18n/*.json`) et ajouter une entrée éditoriale bilingue FR/EN en tête de `frontend/src/data/releases.ts` (date, version, titre et points clés lisibles — jamais de log git/terminal brut) afin que la modale **Nouveautés** s'affiche une seule fois par version après la mise à jour, puis documenter dans `CHANGELOG.md`.
 
 ## 4. Sécurité
 - Authentification obligatoire, aucun compte par défaut, mots de passe Argon2id, cookies `HttpOnly` + CSRF.

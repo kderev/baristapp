@@ -50,6 +50,7 @@ class AuthSessionResponse(BaseModel):
     display_name: str | None
     locale: str
     theme: str
+    last_seen_release: str | None = None
 
 
 class DeleteAccountRequest(BaseModel):

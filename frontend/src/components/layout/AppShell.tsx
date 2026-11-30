@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   BarChart3,
@@ -16,16 +16,53 @@ import {
   Sun,
   Wrench,
 } from "lucide-react";
+import { useAuth } from "@/app/AuthProvider";
+import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
+import { CURRENT_RELEASE_VERSION } from "@/data/releases";
+
+const WhatsNewModal = lazy(() =>
+  import("@/components/whatsnew/WhatsNewModal").then((m) => ({ default: m.WhatsNewModal }))
+);
+
+const SEEN_RELEASE_STORAGE_KEY = "baristapp_seen_release";
 
 export function AppShell() {
+  const { session, applySession } = useAuth();
   const { locale, t } = useI18n();
   const isFr = locale !== "en";
   const location = useLocation();
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!session?.onboarding_completed) return;
+    if (session.last_seen_release === CURRENT_RELEASE_VERSION) return;
+    try {
+      if (window.localStorage.getItem(SEEN_RELEASE_STORAGE_KEY) === CURRENT_RELEASE_VERSION) {
+        return;
+      }
+    } catch {
+      // Ignore storage access errors in private browsing modes.
+    }
+    setWhatsNewOpen(true);
+  }, [session?.user.id, session?.onboarding_completed, session?.last_seen_release]);
+
+  const handleCloseWhatsNew = useCallback(() => {
+    setWhatsNewOpen(false);
+    try {
+      window.localStorage.setItem(SEEN_RELEASE_STORAGE_KEY, CURRENT_RELEASE_VERSION);
+    } catch {
+      // Ignore storage write errors.
+    }
+    if (session && session.last_seen_release !== CURRENT_RELEASE_VERSION) {
+      applySession({ ...session, last_seen_release: CURRENT_RELEASE_VERSION });
+      void api.updateProfile({ last_seen_release: CURRENT_RELEASE_VERSION }).catch(() => undefined);
+    }
+  }, [session, applySession]);
 
   const navGroups = [
     {
@@ -172,7 +209,14 @@ export function AppShell() {
             );
           })}
           <div className="px-3 pt-2.5 flex items-center justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
-            <span className="font-medium">BaristApp v1.0.0</span>
+            <button
+              type="button"
+              onClick={() => setWhatsNewOpen(true)}
+              className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--accent-warm)] cursor-pointer transition-colors"
+              title={isFr ? "Voir les nouveautés" : "View release notes"}
+            >
+              <span>BaristApp v{CURRENT_RELEASE_VERSION}</span>
+            </button>
             <span>{isFr ? "Local" : "Local"}</span>
           </div>
         </div>
@@ -251,6 +295,12 @@ export function AppShell() {
           })}
         </div>
       </nav>
+
+      {whatsNewOpen && (
+        <Suspense fallback={null}>
+          <WhatsNewModal open={whatsNewOpen} onClose={handleCloseWhatsNew} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -83,6 +83,7 @@ export interface AuthSession {
   display_name: string | null;
   locale: LocaleCode;
   theme: ThemeMode;
+  last_seen_release?: string | null;
 }
 
 export interface Profile {
@@ -98,6 +99,7 @@ export interface Profile {
   theme: ThemeMode;
   default_timer_convention: TimerConvention;
   onboarding_completed: boolean;
+  last_seen_release?: string | null;
   updated_at: string;
 }
 

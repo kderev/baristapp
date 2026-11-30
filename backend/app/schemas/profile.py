@@ -28,6 +28,7 @@ class ProfileResponse(BaseModel):
     theme: str
     default_timer_convention: str
     onboarding_completed: bool
+    last_seen_release: str | None = None
     updated_at: datetime
 
 
@@ -42,6 +43,7 @@ class ProfileUpdate(BaseModel):
     locale: LocaleCode | None = None
     theme: ThemeMode | None = None
     default_timer_convention: TimerConvention | None = None
+    last_seen_release: str | None = Field(default=None, max_length=32)
 
 
 class OnboardingMachineInput(BaseModel):

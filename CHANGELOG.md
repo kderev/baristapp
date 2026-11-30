@@ -3,6 +3,16 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.1.0] — 2026-11-29 (Refonte éditoriale, UX matin, Face ID, sauvegardes & Nouveautés)
+
+### Ajouté & Amélioré
+- **Direction artistique café de spécialité** : toile papier coton texturée, carte héro espresso avec jauge de stock, chronomètre façon instrument de précision, navigation groupée desktop, dock iPhone translucide et contraste adaptatif clair/sombre (`--accent-primary-fg`).
+- **UX du matin & Biométrie** : tiroir **Tirage express** en 1 tap depuis Aujourd'hui (`QuickLogDrawer`), chronomètre à marquage 1re goutte en 2 taps (`ExtractionTimer`), icône œil pour afficher le mot de passe, auto-remplissage fiable du gestionnaire de mots de passe iOS, authentification **Face ID / Touch ID / Passkeys** (WebAuthn), et recadrage carré caméra iPhone (`ImageUpload`).
+- **Outils café de spécialité** : suivi de l'eau utilisée (`water_type`), badge de fraîcheur non dogmatique `J+N` (`FreshnessBadge`), courbe d'évolution de dial-in par café (`CoffeeEvolutionChart`, chargement différé), et assistant de changement de moulin sans comparaison trompeuse de crans (`GrinderTransitionModal`).
+- **Dégustation tactile** : diagnostic express 3 boutons, sélecteur de note 1–10 avec pas ±0,5 et roue aromatique optimisée pour le pouce.
+- **Exploitation NAS / Dockge** : sauvegardes quotidiennes automatiques SQLite WAL avec rétention et téléchargement depuis Paramètres, publication automatique des images Docker ARM64/AMD64 sur GHCR à chaque push sur `main` (`compose.ghcr.yaml`).
+- **Modale éditoriale « Nouveautés »** (`WhatsNewModal`, `frontend/src/data/releases.ts`) : affichée une seule fois par version après chaque mise à jour (synchronisée sur le profil utilisateur + `localStorage`, sans interrompre l'onboarding initial), et ré-ouvrable à tout moment depuis Paramètres ou le pied de barre latérale.
+
 ## [1.0.0] — 2026-11-28 (Phase 5 — Première version stable)
 
 ### Ajouté & Finalisé

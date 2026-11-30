@@ -416,8 +416,8 @@
     "defaultTimer": "Convention de chronométrage par défaut",
     "pwaSection": "Installer sur iPhone (PWA)",
     "pwaGuide": "Dans Safari sur iPhone : touchez le bouton Partager en bas de l'écran, puis sélectionnez « Sur l'écran d'accueil ». BaristApp s'ouvrira alors en plein écran comme une application native.",
-    "roadmapSection": "À propos de BaristApp v1.0.0",
-    "roadmapNote": "Vous utilisez BaristApp v1.0.0 — auto-hébergée, sans abonnement et 100 % fonctionnelle sans clé API.",
+    "roadmapSection": "À propos de BaristApp v1.1.0",
+    "roadmapNote": "Vous utilisez BaristApp v1.1.0 — auto-hébergée, sans abonnement et 100 % fonctionnelle sans clé API.",
     "roadmapItems": {
       "phase2": "Journal d'extraction, chronomètre hors-ligne, roue aromatique, Dial-in guidé et Coach barista (règles déterministes + IA optionnelle).",
       "phase3": "Statistiques avancées, profil gustatif radar, Wrapped annuel, carnet de recettes guidées, Barista Academy, entretien matériel et découverte.",

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -26,6 +26,11 @@ import type {
   TimerConvention,
 } from "@/lib/types";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui/Primitives";
+import { CURRENT_RELEASE_VERSION } from "@/data/releases";
+
+const WhatsNewModal = lazy(() =>
+  import("@/components/whatsnew/WhatsNewModal").then((m) => ({ default: m.WhatsNewModal }))
+);
 
 export function SettingsPage() {
   const { session, logout, refreshAuth } = useAuth();
@@ -34,6 +39,7 @@ export function SettingsPage() {
   const isFr = locale !== "en";
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
 
   const { data: profile } = useQuery({
     queryKey: ["profile"],
@@ -655,7 +661,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {/* About BaristApp v1.0.0 */}
+      {/* About BaristApp */}
       <Card className="flex items-start gap-3.5">
         <div
           className="w-10 h-10 rounded-xl grid place-items-center shrink-0"
@@ -673,7 +679,11 @@ export function SettingsPage() {
             <li>{t("settings.roadmapItems.phase3")}</li>
             <li>{t("settings.roadmapItems.phase4")}</li>
           </ul>
-          <div className="pt-1">
+          <div className="pt-1 flex flex-wrap gap-2">
+            <Button variant="warm" size="sm" onClick={() => setWhatsNewOpen(true)}>
+              <Sparkles className="w-3.5 h-3.5" />
+              {isFr ? `Nouveautés v${CURRENT_RELEASE_VERSION}` : `What's new in v${CURRENT_RELEASE_VERSION}`}
+            </Button>
             <Link to="/integrations">
               <Button variant="secondary" size="sm">
                 {locale === "en" ? "Data Export, Alerts & Integrations" : "Import/Export, Alertes & Intégrations"}
@@ -714,6 +724,12 @@ export function SettingsPage() {
           </Button>
         </form>
       </Card>
+
+      {whatsNewOpen && (
+        <Suspense fallback={null}>
+          <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
