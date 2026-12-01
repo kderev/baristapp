@@ -114,6 +114,9 @@ export interface Machine {
   temperature_options: string[];
   has_preinfusion: boolean | null;
   purchase_date: string | null;
+  purchase_price?: number | null;
+  purchase_currency?: string;
+  amortization_shots?: number | null;
   photo_id: string | null;
   official_docs_url: string | null;
   technical_notes: string | null;
@@ -134,6 +137,9 @@ export interface Grinder {
   adjustment_unit: string | null;
   zero_point_reference: string | null;
   purchase_date: string | null;
+  purchase_price?: number | null;
+  purchase_currency?: string;
+  amortization_shots?: number | null;
   photo_id: string | null;
   notes: string | null;
   is_default: boolean;
@@ -161,6 +167,10 @@ export interface Accessory {
   brand: string | null;
   model: string | null;
   specs: string | null;
+  purchase_date?: string | null;
+  purchase_price?: number | null;
+  purchase_currency?: string;
+  amortization_shots?: number | null;
   is_archived: boolean;
   created_at: string;
   updated_at: string;
@@ -190,6 +200,7 @@ export interface Coffee {
   id: string;
   name: string;
   roaster: string | null;
+  roaster_country?: string | null;
   origin_country: string | null;
   region: string | null;
   farm_or_producer: string | null;
@@ -276,6 +287,12 @@ export interface Extraction {
   avg_flow_rate_g_s: number | null;
   estimated_cost: number | null;
   estimated_cost_currency: string | null;
+  drink_type?: string | null;
+  extra_ingredients_cost?: number | null;
+  consumables_cost?: number | null;
+  direct_cost?: number | null;
+  full_cost?: number | null;
+  academy_exercise_id?: string | null;
   accessories: ExtractionAccessory[];
   tasting: TastingEvaluation | null;
   created_at: string;
@@ -396,6 +413,33 @@ export interface DashboardToday {
   factual_note_params: Record<string, string | number>;
   today_recommendation: BaristaRecommendation | null;
   active_dial_in_session_id: string | null;
+  budget_summary?: {
+    currency: string;
+    month_spend: number;
+    monthly_budget: number | null;
+    monthly_remaining: number | null;
+    avg_cup_cost: number | null;
+    all_time_savings: number;
+  } | null;
+  passport_summary?: {
+    discovered_count: number;
+    total_countries: number;
+    global_progress_pct: number;
+    latest_country_code: string | null;
+    latest_country_name: string | null;
+    latest_country_flag: string | null;
+    latest_discovered_at: string | null;
+  } | null;
+  academy_summary?: {
+    completed_lessons: number;
+    total_lessons: number;
+    total_xp: number;
+    rank_title: string;
+    due_reviews_count: number;
+    next_lesson_slug: string | null;
+    next_lesson_title: string | null;
+    next_lesson_level: number | null;
+  } | null;
 }
 
 export type AIProviderType =

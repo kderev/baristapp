@@ -6,11 +6,14 @@ import {
   ArrowUpRight,
   Award,
   Coffee,
+  Globe,
+  GraduationCap,
   Play,
   Plus,
   Sparkles,
   Star,
   Timer,
+  Wallet,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -422,6 +425,112 @@ export function TodayPage() {
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Interconnected Modules Overview: Budget, Passport & Academy */}
+      {(data.budget_summary || data.passport_summary || data.academy_summary) && (
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {data.budget_summary && (
+            <Link to="/budget" className="block">
+              <Card className="h-full flex flex-col justify-between gap-3 hover:border-[var(--accent-sage)]">
+                <div className="flex items-center justify-between">
+                  <span className="eyebrow" style={{ color: "var(--accent-sage)" }}>
+                    Coffee Budget
+                  </span>
+                  <Wallet className="w-4 h-4" style={{ color: "var(--accent-sage)" }} />
+                </div>
+                <div>
+                  <div className="font-telemetry text-2xl font-semibold">
+                    {data.budget_summary.month_spend.toFixed(2)} {data.budget_summary.currency}
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                    {isFr ? "Dépenses du mois" : "Spent this month"}
+                    {data.budget_summary.monthly_budget != null
+                      ? ` / ${data.budget_summary.monthly_budget.toFixed(0)} ${data.budget_summary.currency}`
+                      : ""}
+                  </div>
+                </div>
+                <div className="text-[11px] font-telemetry pt-2 border-t flex items-center justify-between" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+                  <span>
+                    {data.budget_summary.avg_cup_cost != null
+                      ? `${isFr ? "Moy." : "Avg."} ${data.budget_summary.avg_cup_cost.toFixed(2)} ${data.budget_summary.currency}/${isFr ? "tasse" : "cup"}`
+                      : isFr
+                        ? "Coût/tasse auto"
+                        : "Auto cup cost"}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" style={{ color: "var(--accent-sage)" }} />
+                </div>
+              </Card>
+            </Link>
+          )}
+
+          {data.passport_summary && (
+            <Link to="/passport" className="block">
+              <Card className="h-full flex flex-col justify-between gap-3 hover:border-[var(--accent-warm)]">
+                <div className="flex items-center justify-between">
+                  <span className="eyebrow" style={{ color: "var(--accent-warm)" }}>
+                    Coffee Passport
+                  </span>
+                  <Globe className="w-4 h-4" style={{ color: "var(--accent-warm)" }} />
+                </div>
+                <div>
+                  <div className="font-telemetry text-2xl font-semibold">
+                    {data.passport_summary.discovered_count}
+                    <span className="text-sm font-normal" style={{ color: "var(--text-muted)" }}>
+                      {" "}
+                      / {data.passport_summary.total_countries}
+                    </span>
+                  </div>
+                  <div className="text-xs mt-0.5 truncate" style={{ color: "var(--text-secondary)" }}>
+                    {data.passport_summary.latest_country_name
+                      ? `${data.passport_summary.latest_country_flag || ""} ${data.passport_summary.latest_country_name}`
+                      : isFr
+                        ? "Origines dégustées"
+                        : "Origins tasted"}
+                  </div>
+                </div>
+                <div className="text-[11px] pt-2 border-t flex items-center justify-between" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+                  <span className="font-telemetry">{data.passport_summary.global_progress_pct}%</span>
+                  <ArrowRight className="w-3.5 h-3.5" style={{ color: "var(--accent-warm)" }} />
+                </div>
+              </Card>
+            </Link>
+          )}
+
+          {data.academy_summary && (
+            <Link
+              to={
+                data.academy_summary.next_lesson_slug
+                  ? `/academy?lesson=${encodeURIComponent(data.academy_summary.next_lesson_slug)}`
+                  : "/academy"
+              }
+              className="block"
+            >
+              <Card className="h-full flex flex-col justify-between gap-3 hover:border-[var(--accent-primary)]">
+                <div className="flex items-center justify-between">
+                  <span className="eyebrow">Coffee Academy</span>
+                  <GraduationCap className="w-4 h-4" style={{ color: "var(--accent-warm)" }} />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold line-clamp-2 leading-snug">
+                    {data.academy_summary.next_lesson_title ||
+                      (isFr ? "Parcours terminé !" : "Curriculum complete!")}
+                  </div>
+                  <div className="text-[11px] mt-1" style={{ color: "var(--text-secondary)" }}>
+                    {data.academy_summary.rank_title} · {data.academy_summary.total_xp} XP
+                  </div>
+                </div>
+                <div className="text-[11px] font-telemetry pt-2 border-t flex items-center justify-between" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+                  <span>
+                    {data.academy_summary.completed_lessons}/{data.academy_summary.total_lessons}{" "}
+                    {isFr ? "leçons" : "lessons"}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" style={{ color: "var(--accent-warm)" }} />
+                </div>
+              </Card>
+            </Link>
+          )}
         </section>
       )}
 

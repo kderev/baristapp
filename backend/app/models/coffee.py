@@ -23,6 +23,7 @@ class Coffee(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     roaster: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    roaster_country: Mapped[str | None] = mapped_column(String(120), nullable=True)
     origin_country: Mapped[str | None] = mapped_column(String(120), nullable=True)
     region: Mapped[str | None] = mapped_column(String(160), nullable=True)
     farm_or_producer: Mapped[str | None] = mapped_column(String(160), nullable=True)

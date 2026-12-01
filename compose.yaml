@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: baristapp:1.1.1
+    image: baristapp:1.2.0
     container_name: baristapp
     user: "${BARISTAPP_UID:-1000}:${BARISTAPP_GID:-1000}"
     restart: unless-stopped

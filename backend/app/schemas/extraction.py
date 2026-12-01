@@ -115,6 +115,10 @@ class ExtractionCreate(BaseModel):
     photo_id: str | None = Field(default=None, max_length=36)
     is_favorite: bool = False
     is_reference: bool = False
+    drink_type: str | None = Field(default=None, max_length=48)
+    extra_ingredients_cost: float | None = Field(default=None, ge=0, le=500)
+    consumables_cost: float | None = Field(default=None, ge=0, le=500)
+    academy_exercise_id: str | None = Field(default=None, max_length=120)
     accessory_ids: list[str] = Field(default_factory=list, max_length=30)
     tasting: TastingEvaluationInput | None = None
 
@@ -141,6 +145,10 @@ class ExtractionUpdate(BaseModel):
     photo_id: str | None = Field(default=None, max_length=36)
     is_favorite: bool | None = None
     is_reference: bool | None = None
+    drink_type: str | None = Field(default=None, max_length=48)
+    extra_ingredients_cost: float | None = Field(default=None, ge=0, le=500)
+    consumables_cost: float | None = Field(default=None, ge=0, le=500)
+    academy_exercise_id: str | None = Field(default=None, max_length=120)
     accessory_ids: list[str] | None = Field(default=None, max_length=30)
     tasting: TastingEvaluationInput | None = None
 
@@ -183,6 +191,12 @@ class ExtractionResponse(BaseModel):
     avg_flow_rate_g_s: float | None
     estimated_cost: float | None
     estimated_cost_currency: str | None
+    drink_type: str | None = None
+    extra_ingredients_cost: float | None = None
+    consumables_cost: float | None = None
+    direct_cost: float | None = None
+    full_cost: float | None = None
+    academy_exercise_id: str | None = None
     accessories: list[ExtractionAccessoryResponse] = Field(default_factory=list)
     tasting: TastingEvaluationResponse | None = None
     created_at: datetime

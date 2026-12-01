@@ -29,9 +29,59 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.1.1";
+export const CURRENT_RELEASE_VERSION = "1.2.0";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.2.0",
+    date: "2026-12-01",
+    headline: {
+      fr: "Coffee Budget, Coffee Passport & Coffee Academy",
+      en: "Coffee Budget, Coffee Passport & Coffee Academy",
+    },
+    subtitle: {
+      fr: "Trois nouveaux modules interconnectés pour maîtriser votre budget café, collectionner vos origines du monde et progresser du niveau débutant au home barista avancé.",
+      en: "Three deeply connected modules to master your coffee budget, stamp origins around the world, and grow from beginner to advanced home barista.",
+    },
+    highlights: [
+      {
+        icon: "trending",
+        tone: "warm",
+        title: {
+          fr: "Coffee Budget : coût par tasse, économies & rentabilité",
+          en: "Coffee Budget: cost per cup, savings & gear break-even",
+        },
+        description: {
+          fr: "Suivi complet des dépenses synchronisé automatiquement avec vos paquets et votre matériel, coût direct vs coût complet amorti, comparaison coffee shop, objectifs mensuels/annuels, prévisions et export CSV.",
+          en: "Full expense tracking synced automatically with your bags and equipment, direct vs amortized cup cost, coffee shop comparison, monthly/annual goals, end-of-month forecast, and CSV export.",
+        },
+      },
+      {
+        icon: "coffee",
+        tone: "espresso",
+        title: {
+          fr: "Coffee Passport : carte du monde & tampons d'origines",
+          en: "Coffee Passport: world coffee-belt map & origin stamps",
+        },
+        description: {
+          fr: "Carte interactive de 25 pays producteurs avec fiches documentées, carnet de tampons débloqués par vos vraies dégustations, 11 succès, distinction pays producteur / torréfacteur et recommandations ciblées.",
+          en: "Interactive map of 25 producing countries with documented guides, stamp book unlocked only by real tastings, 11 achievements, producing vs roasting stats, and tailored origin recommendations.",
+        },
+      },
+      {
+        icon: "sparkles",
+        tone: "sage",
+        title: {
+          fr: "Coffee Academy : 6 niveaux, 40 leçons & ateliers connectés",
+          en: "Coffee Academy: 6 levels, 40 lessons & connected labs",
+        },
+        description: {
+          fr: "Parcours complet (Fondamentaux, Espresso, Lait, Méthodes douces, Science, Avancé) avec schémas, quiz variés, examens, répétition espacée, ateliers pratiques reliés à votre journal et tuteur adapté à votre matériel.",
+          en: "Complete curriculum (Fundamentals, Espresso, Milk Drinks, Filter, Science, Advanced) with technical diagrams, varied quizzes, level exams, spaced repetition, journal-linked labs, and gear-aware tutoring.",
+        },
+      },
+    ],
+  },
   {
     version: "1.1.1",
     date: "2026-11-30",

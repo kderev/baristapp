@@ -31,7 +31,6 @@ from app.services.calculations import (
     apply_stock_delta,
     compute_avg_flow_rate,
     compute_brew_ratio,
-    compute_estimated_cup_cost,
 )
 from app.services.dashboard import serialize_extraction
 
@@ -163,19 +162,32 @@ def _upsert_tasting(db: Session, extraction: Extraction, payload: TastingEvaluat
         )
 
 
-def _recompute_metrics(extraction: Extraction, bag: CoffeeBag | None) -> None:
+def _recompute_metrics(
+    extraction: Extraction,
+    bag: CoffeeBag | None,
+    *,
+    machine: Machine | None = None,
+    grinder: Grinder | None = None,
+    db: Session | None = None,
+) -> None:
+    from app.services.budget import compute_extraction_costs, get_or_create_budget_settings
+
     extraction.brew_ratio = compute_brew_ratio(extraction.dose_g, extraction.yield_g)
     extraction.avg_flow_rate_g_s = compute_avg_flow_rate(extraction.yield_g, extraction.duration_s)
-    if bag is not None:
-        extraction.estimated_cost = compute_estimated_cup_cost(
-            extraction.dose_g, bag.price, bag.initial_weight_g
-        )
-        extraction.estimated_cost_currency = (
-            bag.currency if extraction.estimated_cost is not None else None
-        )
-    else:
-        extraction.estimated_cost = None
-        extraction.estimated_cost_currency = None
+    settings = get_or_create_budget_settings(db, extraction.user_id) if db is not None else None
+    bean_c, direct_c, full_c, cur = compute_extraction_costs(
+        dose_g=extraction.dose_g,
+        bag=bag,
+        machine=machine,
+        grinder=grinder,
+        extra_ingredients_cost=extraction.extra_ingredients_cost,
+        consumables_cost=extraction.consumables_cost,
+        settings=settings,
+    )
+    extraction.estimated_cost = bean_c
+    extraction.direct_cost = direct_c
+    extraction.full_cost = full_c
+    extraction.estimated_cost_currency = cur
 
 
 @router.get("/prefill", response_model=ExtractionPrefillResponse)
@@ -412,11 +424,35 @@ def create_extraction(
         photo_id=payload.photo_id,
         is_favorite=payload.is_favorite,
         is_reference=payload.is_reference,
+        drink_type=payload.drink_type,
+        extra_ingredients_cost=payload.extra_ingredients_cost,
+        consumables_cost=payload.consumables_cost,
+        academy_exercise_id=payload.academy_exercise_id,
     )
-    _recompute_metrics(extraction, bag)
+    _recompute_metrics(extraction, bag, machine=machine, grinder=grinder, db=db)
 
     db.add(extraction)
     db.flush()
+
+    if payload.academy_exercise_id:
+        from app.models.progression import AcademyExerciseSession
+
+        active_session = db.scalar(
+            select(AcademyExerciseSession)
+            .where(
+                AcademyExerciseSession.user_id == user.id,
+                AcademyExerciseSession.exercise_id == payload.academy_exercise_id,
+                AcademyExerciseSession.status == "active",
+            )
+            .order_by(AcademyExerciseSession.started_at.desc())
+            .limit(1)
+        )
+        if active_session is not None:
+            ids = list(active_session.linked_extraction_ids or [])
+            if extraction.id not in ids:
+                ids.append(extraction.id)
+                active_session.linked_extraction_ids = ids
+                db.add(active_session)
 
     if payload.accessory_ids:
         _apply_accessories(db, extraction, user.id, payload.accessory_ids)
@@ -575,7 +611,7 @@ def update_extraction(
         extraction.grinder_name_snapshot = grinder.display_label
         extraction.grinder_unit_snapshot = grinder.adjustment_unit
 
-    _recompute_metrics(extraction, bag)
+    _recompute_metrics(extraction, bag, machine=machine, grinder=grinder, db=db)
 
     if accessory_ids is not None:
         _apply_accessories(db, extraction, user.id, accessory_ids)

@@ -19,4 +19,6 @@ def get_today_dashboard(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DashboardTodayResponse:
-    return build_today_dashboard(db, user.id)
+    res = build_today_dashboard(db, user.id)
+    db.commit()
+    return res

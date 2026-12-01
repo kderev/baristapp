@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 def test_release_version_and_last_seen_release_lifecycle(client: TestClient) -> None:
     health = client.get("/api/v1/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "1.1.1"
+    assert health.json()["version"] == "1.2.0"
 
     boot = client.post(
         "/api/v1/auth/bootstrap",
@@ -41,29 +41,29 @@ def test_release_version_and_last_seen_release_lifecycle(client: TestClient) -> 
         },
     )
     assert onb.status_code == 200
-    assert onb.json()["last_seen_release"] == "1.1.1"
+    assert onb.json()["last_seen_release"] == "1.2.0"
 
-    # Simulate an existing user from v1.1.0 upgrading and acknowledging v1.1.1
+    # Simulate an existing user from v1.1.1 upgrading and acknowledging v1.2.0
     patch_old = client.patch(
-        "/api/v1/profile",
-        headers={"X-CSRF-Token": csrf},
-        json={"last_seen_release": "1.1.0"},
-    )
-    assert patch_old.status_code == 200
-    assert patch_old.json()["last_seen_release"] == "1.1.0"
-
-    me_old = client.get("/api/v1/auth/me")
-    assert me_old.status_code == 200
-    assert me_old.json()["last_seen_release"] == "1.1.0"
-
-    patch_new = client.patch(
         "/api/v1/profile",
         headers={"X-CSRF-Token": csrf},
         json={"last_seen_release": "1.1.1"},
     )
+    assert patch_old.status_code == 200
+    assert patch_old.json()["last_seen_release"] == "1.1.1"
+
+    me_old = client.get("/api/v1/auth/me")
+    assert me_old.status_code == 200
+    assert me_old.json()["last_seen_release"] == "1.1.1"
+
+    patch_new = client.patch(
+        "/api/v1/profile",
+        headers={"X-CSRF-Token": csrf},
+        json={"last_seen_release": "1.2.0"},
+    )
     assert patch_new.status_code == 200
-    assert patch_new.json()["last_seen_release"] == "1.1.1"
+    assert patch_new.json()["last_seen_release"] == "1.2.0"
 
     profile = client.get("/api/v1/profile")
     assert profile.status_code == 200
-    assert profile.json()["last_seen_release"] == "1.1.1"
+    assert profile.json()["last_seen_release"] == "1.2.0"

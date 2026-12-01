@@ -82,6 +82,16 @@ class Extraction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     estimated_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
     estimated_cost_currency: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
+    # Coffee Budget & Academy interconnections (optional, zero disruption)
+    drink_type: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    extra_ingredients_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    consumables_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    direct_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    full_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    academy_exercise_id: Mapped[str | None] = mapped_column(
+        String(120), index=True, nullable=True
+    )
+
     accessory_links: Mapped[list[ExtractionAccessory]] = relationship(
         back_populates="extraction",
         cascade="all, delete-orphan",

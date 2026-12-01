@@ -44,6 +44,9 @@ class MachineCreate(BaseModel):
     temperature_options: list[str] = Field(default_factory=list, max_length=20)
     has_preinfusion: bool | None = None
     purchase_date: date | None = None
+    purchase_price: float | None = Field(default=None, ge=0, le=100000)
+    purchase_currency: str = Field(default="EUR", min_length=3, max_length=8)
+    amortization_shots: int | None = Field(default=None, ge=10, le=50000)
     photo_id: str | None = Field(default=None, max_length=36)
     official_docs_url: str | None = Field(default=None, max_length=500)
     technical_notes: str | None = Field(default=None, max_length=4000)
@@ -65,6 +68,9 @@ class MachineUpdate(BaseModel):
     temperature_options: list[str] | None = Field(default=None, max_length=20)
     has_preinfusion: bool | None = None
     purchase_date: date | None = None
+    purchase_price: float | None = Field(default=None, ge=0, le=100000)
+    purchase_currency: str | None = Field(default=None, min_length=3, max_length=8)
+    amortization_shots: int | None = Field(default=None, ge=10, le=50000)
     photo_id: str | None = Field(default=None, max_length=36)
     official_docs_url: str | None = Field(default=None, max_length=500)
     technical_notes: str | None = Field(default=None, max_length=4000)
@@ -90,6 +96,9 @@ class MachineResponse(BaseModel):
     temperature_options: list[str]
     has_preinfusion: bool | None
     purchase_date: date | None
+    purchase_price: float | None = None
+    purchase_currency: str = "EUR"
+    amortization_shots: int | None = None
     photo_id: str | None
     official_docs_url: str | None
     technical_notes: str | None
@@ -109,6 +118,9 @@ class GrinderCreate(BaseModel):
     adjustment_unit: str | None = Field(default=None, max_length=48)
     zero_point_reference: str | None = Field(default=None, max_length=160)
     purchase_date: date | None = None
+    purchase_price: float | None = Field(default=None, ge=0, le=100000)
+    purchase_currency: str = Field(default="EUR", min_length=3, max_length=8)
+    amortization_shots: int | None = Field(default=None, ge=10, le=50000)
     photo_id: str | None = Field(default=None, max_length=36)
     notes: str | None = Field(default=None, max_length=4000)
     is_default: bool = False
@@ -124,6 +136,9 @@ class GrinderUpdate(BaseModel):
     adjustment_unit: str | None = Field(default=None, max_length=48)
     zero_point_reference: str | None = Field(default=None, max_length=160)
     purchase_date: date | None = None
+    purchase_price: float | None = Field(default=None, ge=0, le=100000)
+    purchase_currency: str | None = Field(default=None, min_length=3, max_length=8)
+    amortization_shots: int | None = Field(default=None, ge=10, le=50000)
     photo_id: str | None = Field(default=None, max_length=36)
     notes: str | None = Field(default=None, max_length=4000)
     is_default: bool | None = None
@@ -143,6 +158,9 @@ class GrinderResponse(BaseModel):
     adjustment_unit: str | None
     zero_point_reference: str | None
     purchase_date: date | None
+    purchase_price: float | None = None
+    purchase_currency: str = "EUR"
+    amortization_shots: int | None = None
     photo_id: str | None
     notes: str | None
     is_default: bool
@@ -157,6 +175,10 @@ class AccessoryCreate(BaseModel):
     brand: str | None = Field(default=None, max_length=120)
     model: str | None = Field(default=None, max_length=160)
     specs: str | None = Field(default=None, max_length=2000)
+    purchase_date: date | None = None
+    purchase_price: float | None = Field(default=None, ge=0, le=100000)
+    purchase_currency: str = Field(default="EUR", min_length=3, max_length=8)
+    amortization_shots: int | None = Field(default=None, ge=10, le=50000)
 
 
 class AccessoryUpdate(BaseModel):
@@ -165,6 +187,10 @@ class AccessoryUpdate(BaseModel):
     brand: str | None = Field(default=None, max_length=120)
     model: str | None = Field(default=None, max_length=160)
     specs: str | None = Field(default=None, max_length=2000)
+    purchase_date: date | None = None
+    purchase_price: float | None = Field(default=None, ge=0, le=100000)
+    purchase_currency: str | None = Field(default=None, min_length=3, max_length=8)
+    amortization_shots: int | None = Field(default=None, ge=10, le=50000)
     is_archived: bool | None = None
 
 
@@ -177,6 +203,10 @@ class AccessoryResponse(BaseModel):
     brand: str | None
     model: str | None
     specs: str | None
+    purchase_date: date | None = None
+    purchase_price: float | None = None
+    purchase_currency: str = "EUR"
+    amortization_shots: int | None = None
     is_archived: bool
     created_at: datetime
     updated_at: datetime

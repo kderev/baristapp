@@ -3,6 +3,24 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.2.0] — 2026-12-01 (Coffee Budget, Coffee Passport & Coffee Academy)
+
+### Ajouté
+- **Coffee Budget (`/budget`, `/api/v1/budget/*`)** :
+  - Gestion complète des dépenses café (grains, machines, moulins, accessoires, entretien, consommables, lait/ingrédients, autres) avec justificatif/photo Pillow EXIF-free et synchronisation automatique depuis les paquets (`coffee_bags`) et le catalogue matériel (`machines`, `grinders`, `accessories`) sans double saisie.
+  - Calcul exact (`Decimal`) du **coût direct par tasse** (grains + lait/ingrédients + consommables) distinct du **coût complet avec amortissement matériel**, stocké sur chaque extraction (`direct_cost`, `full_cost`).
+  - Tableau de bord financier avec filtres temporels (semaine, mois, trimestre, année, tout, période personnalisée), courbes d'évolution et répartition par catégorie (Recharts), meilleur rapport qualité-prix par café et par origine, comparaison coffee shop personnalisable, indicateur d'amortissement matériel avec hypothèses transparentes, objectifs mensuels/annuels avec alertes, historique, prévision de fin de mois et exports CSV sécurisés.
+- **Coffee Passport (`/passport`, `/api/v1/passport/*`)** :
+  - Carte interactive SVG sans service payant de 25 pays producteurs de la ceinture du café, avec zoom par région/continent, légende, compteurs et notes moyennes.
+  - Fiches pays bilingues documentées (drapeau, culture, histoire, régions, variétés, altitudes, traitements, tendances aromatiques non dogmatiques, terroir, périodes de récolte, cafés dégustés et sources consultables).
+  - Carnet de tampons façon passeport débloqués **uniquement par de vraies dégustations** (jamais par un simple achat ; origines explicitement renseignées pour les assemblages ; recalcul dynamique sur édition/suppression), 11 succès automatiques à critères transparents, statistiques personnelles distinguant pays producteur et pays de torréfaction (`roaster_country`), lien rapport qualité-prix avec Budget et recommandations d'origines (déterministes + IA optionnelle sans produits commerciaux inventés).
+- **Coffee Academy v2 (`/academy`, `/api/v1/academy/*`)** :
+  - Parcours structuré en 6 niveaux et 40 leçons complètes bilingues (Fondamentaux, Espresso, Boissons lactées, Méthodes douces, Science du café, Home Barista avancé) avec schémas techniques SVG, erreurs fréquentes, exercices pratiques, résumés et références.
+  - Quiz multi-formats (QCM, Vrai/Faux, mises en situation, identification d'erreurs, calculs de ratios, analyse d'extractions), 6 examens de fin de niveau délivrant des attestations internes (distinctes de toute certification professionnelle), file de révision à répétition espacée (SM-2) et gamification saine (XP, 6 rangs, 8 badges, objectif hebdomadaire d'étude optionnel n'encourageant jamais une surconsommation de caféine).
+  - 6 ateliers pratiques directement connectés au journal d'extraction (`academy_exercise_id`) sans second journal, et Tuteur pédagogique adapté au matériel enregistré (ex. De'Longhi La Specialista Arte, Kingrinder K2), 100 % fonctionnel hors IA et enrichi si un fournisseur IA est activé.
+- **Interconnexions & Tableau de bord** : cartes synthétiques Budget, Passport et Academy sur `Aujourd'hui`, champs optionnels de coût/type de boisson dans le journal d'extraction, `roaster_country` sur les cafés et prix d'achat sur le matériel.
+- **Migration Alembic** : `a9c4e2f81b3d_add_budget_passport_academy` (tables `budget_expenses`, `budget_settings`, `budget_history`, `academy_level_exams`, `academy_exercise_sessions`, `academy_user_settings` + colonnes additives non destructives).
+
 ## [1.1.1] — 2026-11-30 (Durcissement sécurité, fiabilité, performances & méthodes douces)
 
 ### Sécurité

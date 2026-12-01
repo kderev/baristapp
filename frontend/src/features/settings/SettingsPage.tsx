@@ -259,12 +259,14 @@ export function SettingsPage() {
       {/* Mobile / Quick Navigation Hub for secondary sections */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:hidden">
         {[
+          { to: "/budget", label: "Coffee Budget" },
+          { to: "/passport", label: "Coffee Passport" },
+          { to: "/academy", label: "Coffee Academy" },
           { to: "/equipment", label: t("nav.equipment") },
           { to: "/dial-in", label: t("dialIn.title") },
           { to: "/history", label: t("nav.history") },
           { to: "/stats", label: locale === "en" ? "Statistics" : "Statistiques" },
           { to: "/recipes", label: locale === "en" ? "Recipes" : "Recettes" },
-          { to: "/academy", label: "Academy" },
           { to: "/discovery", label: locale === "en" ? "Discovery" : "Découverte" },
           { to: "/maintenance", label: locale === "en" ? "Maintenance" : "Entretien" },
           { to: "/integrations", label: locale === "en" ? "Data & Alerts" : "Export & Alertes" },

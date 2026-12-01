@@ -248,3 +248,21 @@ erDiagram
 - **Frontend (Vitest)** : tests des calculs locaux, du chronomètre basé sur horodatages (reprise après arrière-plan), des composants clés.
 - **End-to-End & Visuel (Playwright)** : parcours complet création compte → onboarding → ajout matériel → ajout café → extraction avec chronomètre → évaluation → dashboard, vérifié sur viewport Desktop (`1440×900`) et Mobile iPhone 15 Pro (`393×852`) avec inspection des captures d'écran.
 - **Docker** : build de l'image, démarrage via `docker compose up -d --build`, vérification `/api/v1/health`, redémarrage du conteneur et vérification de la persistance du volume `/app/data`.
+
+---
+
+## 8. Extension v1.2.0 — Coffee Budget, Coffee Passport & Coffee Academy v2
+
+La migration Alembic `a9c4e2f81b3d_add_budget_passport_academy` (entièrement additive et réversible) introduit les tables et colonnes interconnectées suivantes :
+
+- **Coffee Budget (`backend/app/models/budget.py`, `services/budget.py`, `api/v1/budget.py`)** :
+  - `budget_expenses` : registre des dépenses par catégorie (`coffee_beans`, `machine`, `grinder`, `accessory`, `maintenance`, `consumables`, `milk_ingredients`, `other`), justificatif photo (`photo_id`), clés étrangères optionnelles `SET NULL` vers `coffee_bags`, `machines`, `grinders` et `accessories` pour éviter toute double saisie.
+  - `budget_settings` & `budget_history` : budgets mensuel/annuel, prix coffee shop de référence (y compris boissons personnalisées), objectifs d'économies, option d'amortissement matériel et historique mensuel.
+  - Colonnes sur `machines`/`grinders`/`accessories` (`purchase_price`, `purchase_currency`, `amortization_shots`) et sur `extractions` (`drink_type`, `extra_ingredients_cost`, `consumables_cost`, `direct_cost`, `full_cost`) avec calculs exacts `Decimal`.
+- **Coffee Passport (`services/passport_atlas.py`, `services/passport.py`, `api/v1/passport.py`)** :
+  - Atlas documenté de 25 pays producteurs (coordonnées carte SVG sans service externe payant, histoire, terroir, régions, variétés, altitudes, traitements, tendances aromatiques non dogmatiques, sources).
+  - Tampons calculés dynamiquement à partir des **extractions réelles** (un simple achat dans `coffee_bags` ne débloque aucun tampon ; les assemblages ne comptabilisent que les origines explicitement renseignées).
+  - Distinction pays producteur (`coffees.origin_country`) vs pays de torréfaction (`coffees.roaster_country`), croisement rapport qualité-prix avec Coffee Budget et recommandations déterministes + IA optionnelle.
+- **Coffee Academy v2 (`models/progression.py`, `services/academy_curriculum_l1_l3.py`, `academy_curriculum_l4_l6.py`, `academy_service.py`, `api/v1/academy.py`)** :
+  - 6 niveaux / 40 leçons complètes bilingues, 4 schémas SVG techniques, quiz multi-formats, 6 examens de fin de niveau (`academy_level_exams`) avec attestations internes, répétition espacée SM-2 sur `academy_progress`, gamification saine (`academy_user_settings`), 6 ateliers pratiques reliés directement à `extractions.academy_exercise_id` via `academy_exercise_sessions`, et tuteur pédagogique adapté au matériel réel de l'utilisateur.
+

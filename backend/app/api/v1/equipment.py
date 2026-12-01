@@ -84,6 +84,22 @@ def create_machine(
         **payload.model_dump(),
     )
     db.add(machine)
+    db.flush()
+    if machine.purchase_price and machine.purchase_price > 0:
+        from app.services.budget import sync_equipment_expense
+
+        sync_equipment_expense(
+            db,
+            user.id,
+            kind="machine",
+            equipment_id=machine.id,
+            name=machine.display_label,
+            price=machine.purchase_price,
+            currency=machine.purchase_currency,
+            purchase_date=machine.purchase_date,
+            vendor=machine.brand,
+            amortization_shots=machine.amortization_shots,
+        )
     db.commit()
     db.refresh(machine)
     return MachineResponse.model_validate(machine)
@@ -109,6 +125,21 @@ def update_machine(
     for key, value in updates.items():
         setattr(machine, key, value)
     db.add(machine)
+    if machine.purchase_price and machine.purchase_price > 0:
+        from app.services.budget import sync_equipment_expense
+
+        sync_equipment_expense(
+            db,
+            user.id,
+            kind="machine",
+            equipment_id=machine.id,
+            name=machine.display_label,
+            price=machine.purchase_price,
+            currency=machine.purchase_currency,
+            purchase_date=machine.purchase_date,
+            vendor=machine.brand,
+            amortization_shots=machine.amortization_shots,
+        )
     db.commit()
     db.refresh(machine)
     return MachineResponse.model_validate(machine)
@@ -161,6 +192,22 @@ def create_grinder(
         **payload.model_dump(),
     )
     db.add(grinder)
+    db.flush()
+    if grinder.purchase_price and grinder.purchase_price > 0:
+        from app.services.budget import sync_equipment_expense
+
+        sync_equipment_expense(
+            db,
+            user.id,
+            kind="grinder",
+            equipment_id=grinder.id,
+            name=grinder.display_label,
+            price=grinder.purchase_price,
+            currency=grinder.purchase_currency,
+            purchase_date=grinder.purchase_date,
+            vendor=grinder.brand,
+            amortization_shots=grinder.amortization_shots,
+        )
     db.commit()
     db.refresh(grinder)
     return GrinderResponse.model_validate(grinder)
@@ -186,6 +233,21 @@ def update_grinder(
     for key, value in updates.items():
         setattr(grinder, key, value)
     db.add(grinder)
+    if grinder.purchase_price and grinder.purchase_price > 0:
+        from app.services.budget import sync_equipment_expense
+
+        sync_equipment_expense(
+            db,
+            user.id,
+            kind="grinder",
+            equipment_id=grinder.id,
+            name=grinder.display_label,
+            price=grinder.purchase_price,
+            currency=grinder.purchase_currency,
+            purchase_date=grinder.purchase_date,
+            vendor=grinder.brand,
+            amortization_shots=grinder.amortization_shots,
+        )
     db.commit()
     db.refresh(grinder)
     return GrinderResponse.model_validate(grinder)
@@ -267,6 +329,22 @@ def create_accessory(
 ) -> AccessoryResponse:
     accessory = Accessory(user_id=user.id, **payload.model_dump())
     db.add(accessory)
+    db.flush()
+    if accessory.purchase_price and accessory.purchase_price > 0:
+        from app.services.budget import sync_equipment_expense
+
+        sync_equipment_expense(
+            db,
+            user.id,
+            kind="accessory",
+            equipment_id=accessory.id,
+            name=accessory.name,
+            price=accessory.purchase_price,
+            currency=accessory.purchase_currency,
+            purchase_date=accessory.purchase_date,
+            vendor=accessory.brand,
+            amortization_shots=accessory.amortization_shots,
+        )
     db.commit()
     db.refresh(accessory)
     return AccessoryResponse.model_validate(accessory)
@@ -288,6 +366,21 @@ def update_accessory(
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(accessory, key, value)
     db.add(accessory)
+    if accessory.purchase_price and accessory.purchase_price > 0:
+        from app.services.budget import sync_equipment_expense
+
+        sync_equipment_expense(
+            db,
+            user.id,
+            kind="accessory",
+            equipment_id=accessory.id,
+            name=accessory.name,
+            price=accessory.purchase_price,
+            currency=accessory.purchase_currency,
+            purchase_date=accessory.purchase_date,
+            vendor=accessory.brand,
+            amortization_shots=accessory.amortization_shots,
+        )
     db.commit()
     db.refresh(accessory)
     return AccessoryResponse.model_validate(accessory)

@@ -86,6 +86,12 @@ def serialize_extraction(extraction: Extraction) -> ExtractionResponse:
         avg_flow_rate_g_s=extraction.avg_flow_rate_g_s,
         estimated_cost=extraction.estimated_cost,
         estimated_cost_currency=extraction.estimated_cost_currency,
+        drink_type=extraction.drink_type,
+        extra_ingredients_cost=extraction.extra_ingredients_cost,
+        consumables_cost=extraction.consumables_cost,
+        direct_cost=extraction.direct_cost,
+        full_cost=extraction.full_cost,
+        academy_exercise_id=extraction.academy_exercise_id,
         accessories=[
             ExtractionAccessoryResponse(
                 accessory_id=link.accessory_id,
@@ -337,12 +343,57 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         )
 
     from app.models.dial_in import DialInSession
+    from app.schemas.dashboard import (
+        AcademyDashboardSummary,
+        BudgetDashboardSummary,
+        PassportDashboardSummary,
+    )
+    from app.services.academy_service import build_academy_overview
+    from app.services.budget import build_budget_dashboard
+    from app.services.passport import build_passport_overview
 
     active_dial_in_id = db.scalar(
         select(DialInSession.id)
         .where(DialInSession.user_id == user_id, DialInSession.status == "active")
         .order_by(DialInSession.updated_at.desc())
         .limit(1)
+    )
+
+    locale = "en" if (profile and profile.locale == "en") else "fr"
+
+    budget_data = build_budget_dashboard(db, user_id, period="month", locale=locale)
+    budget_summary = BudgetDashboardSummary(
+        currency=budget_data["currency"],
+        month_spend=budget_data["kpis"]["month_spend"],
+        monthly_budget=budget_data["kpis"]["monthly_budget"],
+        monthly_remaining=budget_data["kpis"]["monthly_remaining"],
+        avg_cup_cost=budget_data["kpis"]["avg_direct_cup_cost"],
+        all_time_savings=budget_data["cafe_comparison"]["all_time_savings"],
+    )
+
+    passport_data = build_passport_overview(db, user_id, locale=locale)
+    latest_disc = passport_data.get("latest_discovery")
+    passport_summary = PassportDashboardSummary(
+        discovered_count=passport_data["discovered_count"],
+        total_countries=passport_data["total_countries"],
+        global_progress_pct=passport_data["global_progress_pct"],
+        latest_country_code=latest_disc["code"] if latest_disc else None,
+        latest_country_name=latest_disc["country_name"] if latest_disc else None,
+        latest_country_flag=latest_disc["flag"] if latest_disc else None,
+        latest_discovered_at=latest_disc["discovered_at"] if latest_disc else None,
+    )
+
+    academy_data = build_academy_overview(db, user_id, locale=locale)
+    next_lesson = academy_data.get("next_recommended_lesson")
+    academy_summary = AcademyDashboardSummary(
+        completed_lessons=academy_data["completed_lessons"],
+        total_lessons=academy_data["total_lessons"],
+        total_xp=academy_data["rank"]["total_xp"],
+        rank_title=academy_data["rank"]["title"],
+        due_reviews_count=len(academy_data.get("due_reviews", [])),
+        next_lesson_slug=next_lesson["slug"] if next_lesson else None,
+        next_lesson_title=next_lesson["title"] if next_lesson else None,
+        next_lesson_level=next_lesson["level"] if next_lesson else None,
     )
 
     return DashboardTodayResponse(
@@ -375,4 +426,7 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         factual_note_params=factual_note_params,
         today_recommendation=today_recommendation,
         active_dial_in_session_id=active_dial_in_id,
+        budget_summary=budget_summary,
+        passport_summary=passport_summary,
+        academy_summary=academy_summary,
     )

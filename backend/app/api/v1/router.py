@@ -7,6 +7,7 @@ from app.api.v1 import (
     ai,
     auth,
     backups,
+    budget,
     coffees,
     dashboard,
     data_portability,
@@ -18,6 +19,7 @@ from app.api.v1 import (
     integrations,
     maintenance,
     passkeys,
+    passport,
     profile,
     recipes,
     stats,
@@ -39,6 +41,8 @@ api_router.include_router(stats.router)
 api_router.include_router(recipes.router)
 api_router.include_router(maintenance.router)
 api_router.include_router(academy.router)
+api_router.include_router(budget.router)
+api_router.include_router(passport.router)
 api_router.include_router(discovery.router)
 api_router.include_router(data_portability.router)
 api_router.include_router(integrations.router)

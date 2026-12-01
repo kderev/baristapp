@@ -26,9 +26,15 @@ import { MaintenancePage } from "@/features/maintenance/MaintenancePage";
 import { DiscoveryPage } from "@/features/discovery/DiscoveryPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 
-// Lazy-load Recharts-heavy StatsPage to keep initial mobile PWA bundle fast
+// Lazy-load Recharts-heavy StatsPage, BudgetPage, and PassportPage to keep initial mobile PWA bundle fast
 const StatsPage = lazy(() =>
   import("@/features/stats/StatsPage").then((m) => ({ default: m.StatsPage }))
+);
+const BudgetPage = lazy(() =>
+  import("@/features/budget/BudgetPage").then((m) => ({ default: m.BudgetPage }))
+);
+const PassportPage = lazy(() =>
+  import("@/features/passport/PassportPage").then((m) => ({ default: m.PassportPage }))
 );
 
 const queryClient = new QueryClient({
@@ -83,6 +89,8 @@ function AppRoutes() {
           <Route path="/history" element={<ExtractionsHistoryPage />} />
           <Route path="/equipment" element={<EquipmentPage />} />
           <Route path="/stats" element={<StatsPage />} />
+          <Route path="/budget" element={<BudgetPage />} />
+          <Route path="/passport" element={<PassportPage />} />
           <Route path="/recipes" element={<RecipesPage />} />
           <Route path="/academy" element={<AcademyPage />} />
           <Route path="/maintenance" element={<MaintenancePage />} />

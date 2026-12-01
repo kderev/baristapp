@@ -40,6 +40,7 @@ export function CoffeesPage() {
   // Add Coffee form state
   const [name, setName] = useState("");
   const [roaster, setRoaster] = useState("");
+  const [roasterCountry, setRoasterCountry] = useState("");
   const [originCountry, setOriginCountry] = useState("");
   const [region, setRegion] = useState("");
   const [farm, setFarm] = useState("");
@@ -103,6 +104,9 @@ export function CoffeesPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
+      void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["budget-expenses"] });
+      void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
       setModalOpen(false);
       resetForm();
       notify(t("coffees.addCoffee"));
@@ -118,6 +122,7 @@ export function CoffeesPage() {
   const resetForm = () => {
     setName("");
     setRoaster("");
+    setRoasterCountry("");
     setOriginCountry("");
     setRegion("");
     setFarm("");
@@ -146,6 +151,7 @@ export function CoffeesPage() {
     createMutation.mutate({
       name: name.trim(),
       roaster: roaster.trim() || null,
+      roaster_country: roasterCountry.trim() || null,
       origin_country: originCountry.trim() || null,
       region: region.trim() || null,
       farm_or_producer: farm.trim() || null,
@@ -461,8 +467,11 @@ export function CoffeesPage() {
             <Field label={t("coffees.fields.roaster")}>
               <Input value={roaster} onChange={(e) => setRoaster(e.target.value)} placeholder="Ex. Lomi, Kawa..." />
             </Field>
+            <Field label="Pays du torréfacteur / Roaster country" hint={t("app.optional")}>
+              <Input value={roasterCountry} onChange={(e) => setRoasterCountry(e.target.value)} placeholder="Ex. France" />
+            </Field>
             <Field label={t("coffees.fields.origin")}>
-              <Input value={originCountry} onChange={(e) => setOriginCountry(e.target.value)} placeholder="Ex. Éthiopie" />
+              <Input value={originCountry} onChange={(e) => setOriginCountry(e.target.value)} placeholder="Ex. Éthiopie (ou Brésil, Colombie)" />
             </Field>
             <Field label={t("coffees.fields.region")}>
               <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Ex. Yirgacheffe" />

@@ -28,6 +28,8 @@ export function NewExtractionPage() {
   const initialCoffeeId = searchParams.get("coffee") || "";
   const reproduceFromId = searchParams.get("from") || "";
   const startInTimerMode = searchParams.get("timer") === "1";
+  const academyExerciseId = searchParams.get("exercise") || "";
+  const initialMethodParam = (searchParams.get("method") as BrewMethod | null) || null;
 
   const [advancedMode, setAdvancedMode] = useState(false);
 
@@ -36,7 +38,7 @@ export function NewExtractionPage() {
   const [coffeeBagId, setCoffeeBagId] = useState("");
   const [machineId, setMachineId] = useState("");
   const [grinderId, setGrinderId] = useState("");
-  const [method, setMethod] = useState<BrewMethod>("espresso");
+  const [method, setMethod] = useState<BrewMethod>(initialMethodParam || "espresso");
   const [grindSetting, setGrindSetting] = useState("");
   const [doseG, setDoseG] = useState("");
   const [yieldG, setYieldG] = useState("");
@@ -47,6 +49,9 @@ export function NewExtractionPage() {
   const [pressureBar, setPressureBar] = useState("");
   const [basketType, setBasketType] = useState("");
   const [waterType, setWaterType] = useState("");
+  const [drinkType, setDrinkType] = useState("");
+  const [extraIngredientsCost, setExtraIngredientsCost] = useState("");
+  const [consumablesCost, setConsumablesCost] = useState("");
   const [puckPrep, setPuckPrep] = useState<PuckPrepQuality | "">("");
   const [accessoryIds, setAccessoryIds] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
@@ -185,8 +190,11 @@ export function NewExtractionPage() {
       void queryClient.invalidateQueries({ queryKey: ["extractions"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
+      void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
+      void queryClient.invalidateQueries({ queryKey: ["academy-overview"] });
       notify(t("extractions.saveExtraction"));
-      navigate("/");
+      navigate(academyExerciseId ? "/academy" : "/");
     },
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
@@ -209,6 +217,11 @@ export function NewExtractionPage() {
       pressure_bar: pressureBar !== "" ? parseFloat(pressureBar) : null,
       basket_type: basketType.trim() || null,
       water_type: waterType.trim() || null,
+      drink_type: drinkType || null,
+      extra_ingredients_cost:
+        extraIngredientsCost !== "" ? parseFloat(extraIngredientsCost) : null,
+      consumables_cost: consumablesCost !== "" ? parseFloat(consumablesCost) : null,
+      academy_exercise_id: academyExerciseId || null,
       puck_prep_quality: puckPrep || null,
       notes: notes.trim() || null,
       photo_id: photoId,
@@ -267,6 +280,19 @@ export function NewExtractionPage() {
           </button>
         </div>
       </header>
+
+      {academyExerciseId && (
+        <div
+          className="rounded-xl px-4 py-3 text-xs font-medium border"
+          style={{
+            backgroundColor: "var(--accent-sage-soft)",
+            borderColor: "var(--accent-sage)",
+            color: "var(--accent-sage)",
+          }}
+        >
+          Coffee Academy Lab — {academyExerciseId}
+        </div>
+      )}
 
       {prefillBanner && (
         <div
@@ -516,6 +542,43 @@ export function NewExtractionPage() {
                     }
                   )}
                 </div>
+              </div>
+
+              {/* Coffee Budget: drink type & extra ingredients / consumables */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Field label="Boisson / Drink" hint={t("app.optional")}>
+                  <Select value={drinkType} onChange={(e) => setDrinkType(e.target.value)}>
+                    <option value="">Auto</option>
+                    <option value="espresso">Espresso</option>
+                    <option value="double_espresso">Double espresso</option>
+                    <option value="cappuccino">Cappuccino</option>
+                    <option value="latte">Latte</option>
+                    <option value="flat_white">Flat white</option>
+                    <option value="americano">Americano</option>
+                    <option value="filter">Filter</option>
+                    <option value="cold_brew">Cold Brew</option>
+                  </Select>
+                </Field>
+                <Field label="Lait / Extra (€)" hint={t("app.optional")}>
+                  <Input
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    placeholder="0.20"
+                    value={extraIngredientsCost}
+                    onChange={(e) => setExtraIngredientsCost(e.target.value)}
+                  />
+                </Field>
+                <Field label="Consommables (€)" hint={t("app.optional")}>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.05"
+                    value={consumablesCost}
+                    onChange={(e) => setConsumablesCost(e.target.value)}
+                  />
+                </Field>
               </div>
 
               {accessories.length > 0 && (

@@ -132,6 +132,7 @@ def _serialize_coffee(
         id=coffee.id,
         name=coffee.name,
         roaster=coffee.roaster,
+        roaster_country=coffee.roaster_country,
         origin_country=coffee.origin_country,
         region=coffee.region,
         farm_or_producer=coffee.farm_or_producer,
@@ -279,7 +280,13 @@ def create_coffee(
             bag_data["remaining_weight_g"] = bag_data["initial_weight_g"]
         if bag_data.get("status") == "active" and bag_data.get("opened_date") is None:
             bag_data["opened_date"] = date.today()
-        db.add(CoffeeBag(user_id=user.id, coffee_id=coffee.id, **bag_data))
+        new_bag = CoffeeBag(user_id=user.id, coffee_id=coffee.id, **bag_data)
+        db.add(new_bag)
+        db.flush()
+        if new_bag.price and new_bag.price > 0:
+            from app.services.budget import sync_bag_expense
+
+            sync_bag_expense(db, user.id, coffee, new_bag)
 
     db.commit()
     coffee = db.scalar(
@@ -371,6 +378,12 @@ def create_coffee_bag(
 
     bag = CoffeeBag(user_id=user.id, coffee_id=coffee.id, **bag_data)
     db.add(bag)
+    db.flush()
+
+    if bag.price and bag.price > 0:
+        from app.services.budget import sync_bag_expense
+
+        sync_bag_expense(db, user.id, coffee, bag)
 
     # If user repurchases a previously finished coffee, automatically return it to active/in_stock
     if coffee.status in ("finished", "wishlist"):
@@ -410,6 +423,14 @@ def update_coffee_bag(
     for key, value in updates.items():
         setattr(bag, key, value)
     db.add(bag)
+    if bag.price and bag.price > 0:
+        coffee = db.scalar(
+            select(Coffee).where(Coffee.id == bag.coffee_id, Coffee.user_id == user.id)
+        )
+        if coffee is not None:
+            from app.services.budget import sync_bag_expense
+
+            sync_bag_expense(db, user.id, coffee, bag)
     db.commit()
     db.refresh(bag)
     return _serialize_bag(db, bag, user.id)

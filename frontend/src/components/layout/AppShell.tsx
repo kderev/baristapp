@@ -7,6 +7,7 @@ import {
   BookOpen,
   Coffee,
   Compass,
+  Globe,
   GraduationCap,
   Plus,
   Settings,
@@ -14,6 +15,7 @@ import {
   Sliders,
   Sparkles,
   Sun,
+  Wallet,
   Wrench,
 } from "lucide-react";
 import { useAuth } from "@/app/AuthProvider";
@@ -90,10 +92,12 @@ export function AppShell() {
       ],
     },
     {
-      label: isFr ? "Maîtrise" : "Mastery",
+      label: isFr ? "Exploration & Maîtrise" : "Explore & Mastery",
       items: [
+        { to: "/budget", label: "Coffee Budget", icon: Wallet },
+        { to: "/passport", label: "Coffee Passport", icon: Globe },
+        { to: "/academy", label: "Coffee Academy", icon: GraduationCap },
         { to: "/stats", label: isFr ? "Statistiques" : "Statistics", icon: BarChart3 },
-        { to: "/academy", label: "Barista Academy", icon: GraduationCap },
         { to: "/discovery", label: isFr ? "Découverte" : "Discovery", icon: Compass },
         { to: "/maintenance", label: isFr ? "Entretien" : "Maintenance", icon: ShieldCheck },
       ],

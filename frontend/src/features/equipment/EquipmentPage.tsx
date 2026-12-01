@@ -49,6 +49,7 @@ export function EquipmentPage() {
   const [mTemps, setMTemps] = useState("");
   const [mPreinfusion, setMPreinfusion] = useState(false);
   const [mDocsUrl, setMDocsUrl] = useState("");
+  const [mPrice, setMPrice] = useState("");
   const [mNotes, setMNotes] = useState("");
   const [mDefault, setMDefault] = useState(true);
 
@@ -61,6 +62,7 @@ export function EquipmentPage() {
   const [gAdjType, setGAdjType] = useState<AdjustmentType | "">("stepped");
   const [gUnit, setGUnit] = useState("clics");
   const [gZeroRef, setGZeroRef] = useState("");
+  const [gPrice, setGPrice] = useState("");
   const [gNotes, setGNotes] = useState("");
   const [gDefault, setGDefault] = useState(true);
 
@@ -68,6 +70,7 @@ export function EquipmentPage() {
   const [aName, setAName] = useState("");
   const [aCat, setACat] = useState<AccessoryCategory>("scale");
   const [aBrand, setABrand] = useState("");
+  const [aPrice, setAPrice] = useState("");
   const [aSpecs, setASpecs] = useState("");
 
   const { data: machines = [] } = useQuery({
@@ -94,6 +97,8 @@ export function EquipmentPage() {
     void queryClient.invalidateQueries({ queryKey: ["grinders"] });
     void queryClient.invalidateQueries({ queryKey: ["accessories"] });
     void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
+    void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
+    void queryClient.invalidateQueries({ queryKey: ["budget-expenses"] });
   };
 
   const createMachine = useMutation({
@@ -107,6 +112,7 @@ export function EquipmentPage() {
       setMBaskets("");
       setMTemps("");
       setMDocsUrl("");
+      setMPrice("");
       setMNotes("");
       notify(t("equipment.addMachine"));
     },
@@ -122,6 +128,7 @@ export function EquipmentPage() {
       setGModel("");
       setGBurrMm("");
       setGZeroRef("");
+      setGPrice("");
       setGNotes("");
       notify(t("equipment.addGrinder"));
     },
@@ -135,6 +142,7 @@ export function EquipmentPage() {
       setAccessoryModal(false);
       setAName("");
       setABrand("");
+      setAPrice("");
       setASpecs("");
       notify(t("equipment.addAccessory"));
     },
@@ -157,6 +165,7 @@ export function EquipmentPage() {
         .map((s) => s.trim())
         .filter(Boolean),
       has_preinfusion: mPreinfusion,
+      purchase_price: mPrice !== "" ? parseFloat(mPrice) : null,
       official_docs_url: mDocsUrl.trim() || null,
       technical_notes: mNotes.trim() || null,
       is_default: mDefault,
@@ -174,6 +183,7 @@ export function EquipmentPage() {
       adjustment_type: gAdjType || null,
       adjustment_unit: gUnit.trim() || null,
       zero_point_reference: gZeroRef.trim() || null,
+      purchase_price: gPrice !== "" ? parseFloat(gPrice) : null,
       notes: gNotes.trim() || null,
       is_default: gDefault,
     });
@@ -185,6 +195,7 @@ export function EquipmentPage() {
       name: aName.trim(),
       category: aCat,
       brand: aBrand.trim() || null,
+      purchase_price: aPrice !== "" ? parseFloat(aPrice) : null,
       specs: aSpecs.trim() || null,
     });
   };
@@ -514,9 +525,14 @@ export function EquipmentPage() {
           <Field label={t("equipment.fields.temperatures")}>
             <Input value={mTemps} onChange={(e) => setMTemps(e.target.value)} placeholder="Niveau 1, Niveau 2, Niveau 3" />
           </Field>
-          <Field label={t("equipment.fields.docsUrl")}>
-            <Input type="url" value={mDocsUrl} onChange={(e) => setMDocsUrl(e.target.value)} placeholder="https://..." />
-          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Field label={t("equipment.fields.docsUrl")}>
+              <Input type="url" value={mDocsUrl} onChange={(e) => setMDocsUrl(e.target.value)} placeholder="https://..." />
+            </Field>
+            <Field label={isFr ? "Prix d'achat (optionnel, €)" : "Purchase price (optional, €)"}>
+              <Input type="number" step="0.01" min="0" value={mPrice} onChange={(e) => setMPrice(e.target.value)} placeholder="499.00" />
+            </Field>
+          </div>
           <Field label={t("equipment.fields.notes")}>
             <Textarea value={mNotes} onChange={(e) => setMNotes(e.target.value)} />
           </Field>
@@ -579,6 +595,9 @@ export function EquipmentPage() {
               <Input value={gZeroRef} onChange={(e) => setGZeroRef(e.target.value)} placeholder="Ex. Burrs touch à -2" />
             </Field>
           </div>
+          <Field label={isFr ? "Prix d'achat (optionnel, €)" : "Purchase price (optional, €)"}>
+            <Input type="number" step="0.01" min="0" value={gPrice} onChange={(e) => setGPrice(e.target.value)} placeholder="95.00" />
+          </Field>
           <Field label={t("equipment.fields.notes")}>
             <Textarea value={gNotes} onChange={(e) => setGNotes(e.target.value)} />
           </Field>
@@ -613,6 +632,9 @@ export function EquipmentPage() {
               <Input value={aBrand} onChange={(e) => setABrand(e.target.value)} />
             </Field>
           </div>
+          <Field label={isFr ? "Prix d'achat (optionnel, €)" : "Purchase price (optional, €)"}>
+            <Input type="number" step="0.01" min="0" value={aPrice} onChange={(e) => setAPrice(e.target.value)} placeholder="35.00" />
+          </Field>
           <Field label={t("equipment.fields.specs")}>
             <Textarea value={aSpecs} onChange={(e) => setASpecs(e.target.value)} />
           </Field>

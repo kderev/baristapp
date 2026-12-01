@@ -71,6 +71,7 @@ class CoffeeBagResponse(BaseModel):
 class CoffeeCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     roaster: str | None = Field(default=None, max_length=160)
+    roaster_country: str | None = Field(default=None, max_length=120)
     origin_country: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=160)
     farm_or_producer: str | None = Field(default=None, max_length=160)
@@ -98,6 +99,7 @@ class CoffeeCreate(BaseModel):
 class CoffeeUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     roaster: str | None = Field(default=None, max_length=160)
+    roaster_country: str | None = Field(default=None, max_length=120)
     origin_country: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=160)
     farm_or_producer: str | None = Field(default=None, max_length=160)
@@ -126,6 +128,7 @@ class CoffeeResponse(BaseModel):
     id: str
     name: str
     roaster: str | None
+    roaster_country: str | None = None
     origin_country: str | None
     region: str | None
     farm_or_producer: str | None

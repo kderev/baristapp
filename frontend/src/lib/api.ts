@@ -281,13 +281,105 @@ export const api = {
   createMaintenanceLog: (payload: Record<string, unknown>) =>
     request<Record<string, unknown>>("/maintenance/logs", { method: "POST", body: JSON.stringify(payload) }),
 
-  // Phase 3: Barista Academy
-  getAcademyLessons: () => request<Record<string, unknown>>("/academy/lessons"),
+  // Coffee Academy v2
+  getAcademyLessons: () => request<Record<string, unknown>>("/academy/overview"),
+  getAcademyOverview: () => request<Record<string, unknown>>("/academy/overview"),
   submitAcademyQuiz: (slug: string, answers: number[]) =>
     request<Record<string, unknown>>(`/academy/lessons/${slug}/submit-quiz`, {
       method: "POST",
       body: JSON.stringify({ answers }),
     }),
+  getAcademyLevelExam: (level: number) =>
+    request<Record<string, unknown>>(`/academy/levels/${level}/exam`),
+  submitAcademyLevelExam: (level: number, answers: number[]) =>
+    request<Record<string, unknown>>(`/academy/levels/${level}/exam`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  startAcademyExercise: (exerciseId: string) =>
+    request<Record<string, unknown>>(`/academy/exercises/${exerciseId}/start`, {
+      method: "POST",
+    }),
+  completeAcademyExercise: (
+    sessionId: string,
+    payload: { user_reflection?: string | null; extraction_ids?: string[] }
+  ) =>
+    request<Record<string, unknown>>(`/academy/exercises/sessions/${sessionId}/complete`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateAcademySettings: (payload: { weekly_goal_lessons: number | null }) =>
+    request<Record<string, unknown>>("/academy/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  askAcademyCoach: (payload: {
+    mode:
+      | "ask_lesson"
+      | "alternative_explanation"
+      | "custom_exercise"
+      | "analyze_quiz_errors"
+      | "review_plan";
+    lesson_slug?: string | null;
+    question?: string | null;
+  }) =>
+    request<Record<string, unknown>>("/academy/coach", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Coffee Budget
+  getBudgetDashboard: (params: Record<string, string | boolean | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== "") qs.set(k, String(v));
+    });
+    return request<Record<string, unknown>>(`/budget/dashboard${qs.toString() ? `?${qs.toString()}` : ""}`);
+  },
+  listBudgetExpenses: (params: Record<string, string | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v) qs.set(k, v);
+    });
+    return request<Array<Record<string, unknown>>>(`/budget/expenses${qs.toString() ? `?${qs.toString()}` : ""}`);
+  },
+  createBudgetExpense: (payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/budget/expenses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateBudgetExpense: (id: string, payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/budget/expenses/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteBudgetExpense: (id: string) =>
+    request<void>(`/budget/expenses/${id}`, { method: "DELETE" }),
+  syncBudgetCatalog: () =>
+    request<{ synced_bags: number; synced_equipment: number }>("/budget/sync-catalog", {
+      method: "POST",
+    }),
+  getBudgetSettings: () => request<Record<string, unknown>>("/budget/settings"),
+  updateBudgetSettings: (payload: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/budget/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  getBudgetExpensesCsvUrl: () => "/api/v1/budget/export/expenses.csv",
+  getBudgetSummaryCsvUrl: (period = "year") =>
+    `/api/v1/budget/export/summary.csv?period=${encodeURIComponent(period)}`,
+
+  // Coffee Passport
+  getPassportOverview: () => request<Record<string, unknown>>("/passport/overview"),
+  getPassportCountry: (code: string) =>
+    request<Record<string, unknown>>(`/passport/countries/${encodeURIComponent(code)}`),
+  getPassportRecommendations: (useAi = false) =>
+    request<Record<string, unknown>>(`/passport/recommendations?use_ai=${useAi}`),
+  addPassportCountryWishlist: (code: string) =>
+    request<{ coffee_id: string; name: string; status: string }>(
+      `/passport/countries/${encodeURIComponent(code)}/wishlist`,
+      { method: "POST" }
+    ),
 
   // Phase 3: Discovery
   getDiscovery: (mode: "match" | "explore") =>
