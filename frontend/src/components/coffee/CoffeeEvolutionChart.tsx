@@ -87,11 +87,18 @@ export function CoffeeEvolutionChart({ extractions }: { extractions: Extraction[
               contentStyle={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-strong)",
+                color: "var(--text-primary)",
                 borderRadius: "12px",
                 fontSize: "12px",
               }}
+              labelStyle={{ color: "var(--text-secondary)" }}
+              itemStyle={{ color: "var(--text-primary)" }}
               formatter={(value: unknown, name: unknown, item: any) => {
-                if (name === "rating") return [`${value}/10 (mouture ${item?.payload?.grind ?? "—"})`, isFr ? "Note" : "Rating"];
+                if (name === "rating")
+                  return [
+                    `${value}/10 (${isFr ? "mouture" : "grind"} ${item?.payload?.grind ?? "—"})`,
+                    isFr ? "Note" : "Rating",
+                  ];
                 return [`${value} s`, isFr ? "Durée" : "Time"];
               }}
             />

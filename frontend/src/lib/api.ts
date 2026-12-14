@@ -33,9 +33,14 @@ export class ApiError extends Error {
 }
 
 let currentCsrfToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
 
 export function setCsrfToken(token: string | null): void {
   currentCsrfToken = token;
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
 }
 
 export function getUploadUrl(photoId: string | null | undefined): string | null {
@@ -80,6 +85,9 @@ async function request<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/auth/") && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
     let detail = `HTTP ${response.status}`;
     if (body && typeof body.detail === "string") {
       detail = body.detail;

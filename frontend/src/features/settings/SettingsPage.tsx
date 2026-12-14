@@ -691,10 +691,16 @@ export function SettingsPage() {
               <Sparkles className="w-3.5 h-3.5" />
               {isFr ? `Nouveautés v${CURRENT_RELEASE_VERSION}` : `What's new in v${CURRENT_RELEASE_VERSION}`}
             </Button>
-            <Link to="/integrations">
-              <Button variant="secondary" size="sm">
-                {locale === "en" ? "Data Export, Alerts & Integrations" : "Import/Export, Alertes & Intégrations"}
-              </Button>
+            <Link
+              to="/integrations"
+              className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--text-primary)",
+                borderColor: "var(--border-strong)",
+              }}
+            >
+              {locale === "en" ? "Data Export, Alerts & Integrations" : "Import/Export, Alertes & Intégrations"}
             </Link>
           </div>
         </div>

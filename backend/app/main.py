@@ -87,9 +87,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Content-Security-Policy",
             "default-src 'self'; "
             "img-src 'self' data: blob:; "
-            "style-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "script-src 'self'; "
-            "font-src 'self' data:; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
             "connect-src 'self'; "
             "object-src 'none'; "
             "base-uri 'self'; "
@@ -112,17 +112,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+        _no_cache_files = {"sw.js", "index.html", "manifest.webmanifest"}
+
         @app.get("/{full_path:path}", include_in_schema=False)
         def serve_spa(full_path: str) -> FileResponse:
             if full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="Not found.")
             candidate = (static_root / full_path).resolve()
             if full_path and candidate.is_relative_to(static_root) and candidate.is_file():
-                return FileResponse(candidate)
+                resp = FileResponse(candidate)
+                if candidate.name in _no_cache_files:
+                    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+                return resp
             index_file = static_root / "index.html"
             if not index_file.is_file():
                 raise HTTPException(status_code=404, detail="Frontend bundle not built.")
-            return FileResponse(index_file)
+            resp = FileResponse(index_file)
+            resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            return resp
 
     return app
 

@@ -8,6 +8,7 @@ import {
   computeBrewRatio,
   computeCupCost,
   formatBrewRatio,
+  formatCurrency,
 } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useOfflineSync } from "@/app/OfflineSyncProvider";
@@ -19,7 +20,8 @@ import { ExtractionTimer } from "@/components/timer/ExtractionTimer";
 import { EMPTY_TASTING, TastingForm } from "@/components/tasting/TastingForm";
 
 export function NewExtractionPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const { notify } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -161,10 +163,16 @@ export function NewExtractionPage() {
   const parsedDose = doseG !== "" ? parseFloat(doseG) : null;
   const parsedYield = yieldG !== "" ? parseFloat(yieldG) : null;
   const parsedDuration = durationS !== "" ? parseFloat(durationS) : null;
+  const parsedExtra = extraIngredientsCost !== "" ? parseFloat(extraIngredientsCost) : 0;
+  const parsedConsumables = consumablesCost !== "" ? parseFloat(consumablesCost) : 0;
 
   const liveRatio = computeBrewRatio(parsedDose, parsedYield);
   const liveFlow = computeAvgFlowRate(parsedYield, parsedDuration);
-  const liveCost = computeCupCost(parsedDose, selectedBag?.price, selectedBag?.initial_weight_g);
+  const liveBeanCost = computeCupCost(parsedDose, selectedBag?.price, selectedBag?.initial_weight_g);
+  const liveCost =
+    liveBeanCost != null || parsedExtra > 0 || parsedConsumables > 0
+      ? Math.round(((liveBeanCost ?? 0) + (Number.isFinite(parsedExtra) ? parsedExtra : 0) + (Number.isFinite(parsedConsumables) ? parsedConsumables : 0)) * 100) / 100
+      : null;
 
   const hasTastingData =
     tasting.overall_rating !== null ||
@@ -232,7 +240,11 @@ export function NewExtractionPage() {
 
     if (!online) {
       await queueExtraction(payload);
-      notify("Enregistré hors connexion (synchronisation automatique au retour du réseau).");
+      notify(
+        isFr
+          ? "Enregistré hors connexion (synchronisation automatique au retour du réseau)."
+          : "Saved offline (will sync automatically when back online)."
+      );
       navigate("/");
       return;
     }
@@ -340,8 +352,11 @@ export function NewExtractionPage() {
                   <option value="">—</option>
                   {selectedCoffee.bags.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.roast_date ? `Torréfié ${b.roast_date}` : t(`coffees.bagStatuses.${b.status}`)}
+                      {b.roast_date
+                        ? `${isFr ? "Torréfié" : "Roasted"} ${b.roast_date}`
+                        : t(`coffees.bagStatuses.${b.status}`)}
                       {b.remaining_weight_g != null ? ` · ${b.remaining_weight_g} g` : ""}
+                      {b.price != null ? ` · ${formatCurrency(b.price, b.currency, locale)}` : ""}
                     </option>
                   ))}
                 </Select>
@@ -449,8 +464,8 @@ export function NewExtractionPage() {
               <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.flow")}</div>
             </div>
             <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="font-telemetry text-lg font-semibold">
-                {liveCost != null ? `${liveCost.toFixed(2)} ${selectedBag?.currency ?? "EUR"}` : "—"}
+              <div className="font-telemetry text-lg font-semibold" style={{ color: liveCost != null ? "var(--accent-sage)" : undefined }}>
+                {liveCost != null ? formatCurrency(liveCost, selectedBag?.currency ?? "EUR", locale) : "—"}
               </div>
               <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.cost")}</div>
             </div>
@@ -482,6 +497,7 @@ export function NewExtractionPage() {
                     type="number"
                     step="0.5"
                     min="0"
+                    inputMode="decimal"
                     value={preinfusionS}
                     onChange={(e) => setPreinfusionS(e.target.value)}
                   />
@@ -492,9 +508,10 @@ export function NewExtractionPage() {
                     step="0.1"
                     min="0"
                     max="20"
+                    inputMode="decimal"
                     value={pressureBar}
                     onChange={(e) => setPressureBar(e.target.value)}
-                    placeholder="Si mesurée"
+                    placeholder={isFr ? "Si mesurée" : "If measured"}
                   />
                 </Field>
                 <Field label={t("extractions.fields.basket")}>
@@ -513,7 +530,7 @@ export function NewExtractionPage() {
 
               {/* Water profile tracking */}
               <div className="flex flex-col gap-2">
-                <Field label="Eau utilisée / Water" hint={t("app.optional")}>
+                <Field label={isFr ? "Eau utilisée" : "Water used"} hint={t("app.optional")}>
                   <Input
                     value={waterType}
                     onChange={(e) => setWaterType(e.target.value)}
@@ -546,7 +563,7 @@ export function NewExtractionPage() {
 
               {/* Coffee Budget: drink type & extra ingredients / consumables */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Field label="Boisson / Drink" hint={t("app.optional")}>
+                <Field label={isFr ? "Boisson" : "Drink"} hint={t("app.optional")}>
                   <Select value={drinkType} onChange={(e) => setDrinkType(e.target.value)}>
                     <option value="">Auto</option>
                     <option value="espresso">Espresso</option>
@@ -555,25 +572,27 @@ export function NewExtractionPage() {
                     <option value="latte">Latte</option>
                     <option value="flat_white">Flat white</option>
                     <option value="americano">Americano</option>
-                    <option value="filter">Filter</option>
+                    <option value="filter">{isFr ? "Filtre" : "Filter"}</option>
                     <option value="cold_brew">Cold Brew</option>
                   </Select>
                 </Field>
-                <Field label="Lait / Extra (€)" hint={t("app.optional")}>
+                <Field label={isFr ? "Lait / Extra" : "Milk / Extra"} hint={t("app.optional")}>
                   <Input
                     type="number"
-                    step="0.05"
+                    step="0.01"
                     min="0"
+                    inputMode="decimal"
                     placeholder="0.20"
                     value={extraIngredientsCost}
                     onChange={(e) => setExtraIngredientsCost(e.target.value)}
                   />
                 </Field>
-                <Field label="Consommables (€)" hint={t("app.optional")}>
+                <Field label={isFr ? "Consommables" : "Consumables"} hint={t("app.optional")}>
                   <Input
                     type="number"
                     step="0.01"
                     min="0"
+                    inputMode="decimal"
                     placeholder="0.05"
                     value={consumablesCost}
                     onChange={(e) => setConsumablesCost(e.target.value)}

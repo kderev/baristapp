@@ -329,6 +329,10 @@ export interface ActiveCoffeeSummary {
   remaining_weight_g: number | null;
   estimated_remaining_shots: number | null;
   extraction_count: number;
+  bag_price?: number | null;
+  bag_currency?: string | null;
+  price_per_kg?: number | null;
+  estimated_cup_cost?: number | null;
 }
 
 export type RecommendationConfidence = "low" | "medium" | "high";

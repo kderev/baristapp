@@ -18,7 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api, getUploadUrl } from "@/lib/api";
-import { formatBrewRatio } from "@/lib/calculations";
+import { formatBrewRatio, formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import type { Extraction } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/Primitives";
@@ -186,13 +186,13 @@ export function TodayPage() {
             {greeting}
           </h1>
         </div>
-        <div className="flex items-center gap-2.5">
-          <Button variant="secondary" onClick={() => navigate("/extract?timer=1")}>
-            <Timer className="w-4 h-4" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button variant="secondary" className="whitespace-nowrap" onClick={() => navigate("/extract?timer=1")}>
+            <Timer className="w-4 h-4 shrink-0" />
             {t("today.startTimer")}
           </Button>
-          <Button onClick={() => navigate("/extract")}>
-            <Plus className="w-4 h-4" />
+          <Button className="whitespace-nowrap" onClick={() => navigate("/extract")}>
+            <Plus className="w-4 h-4 shrink-0" />
             {t("today.newExtraction")}
           </Button>
         </div>
@@ -282,6 +282,39 @@ export function TodayPage() {
                   <p className="text-sm mt-1" style={{ color: "var(--text-on-espresso-muted)" }}>
                     {[data.active_coffee.roaster, data.active_coffee.origin_country].filter(Boolean).join(" · ")}
                   </p>
+                )}
+
+                {data.active_coffee.bag_price != null && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-telemetry">
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 bg-white/10 text-[#FAF5EE]">
+                      {formatCurrency(
+                        data.active_coffee.bag_price,
+                        data.active_coffee.bag_currency || "EUR",
+                        locale
+                      )}
+                      {data.active_coffee.initial_weight_g ? ` / ${data.active_coffee.initial_weight_g} g` : ""}
+                    </span>
+                    {data.active_coffee.price_per_kg != null && (
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 bg-white/8 text-[#DF9E64]">
+                        {formatCurrency(
+                          data.active_coffee.price_per_kg,
+                          data.active_coffee.bag_currency || "EUR",
+                          locale
+                        )}
+                        /kg
+                      </span>
+                    )}
+                    {data.active_coffee.estimated_cup_cost != null && (
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 bg-white/8 text-[#9EC7A7]">
+                        {formatCurrency(
+                          data.active_coffee.estimated_cup_cost,
+                          data.active_coffee.bag_currency || "EUR",
+                          locale
+                        )}
+                        /{isFr ? "tasse" : "cup"}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -401,11 +434,11 @@ export function TodayPage() {
         </div>
       )}
 
-      {/* Unified Horizontal Activity Ribbon (replaces 4 repetitive KPI boxes) */}
+      {/* Unified Horizontal Activity Ribbon */}
       {(data.has_extractions || data.has_coffees) && (
         <section className="flex flex-col gap-3">
           <h2 className="eyebrow">{t("today.progressTitle")}</h2>
-          <div className="surface-card rounded-2xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x overflow-hidden">
+          <div className="surface-card rounded-2xl grid grid-cols-2 sm:grid-cols-4 overflow-hidden">
             {[
               { label: t("today.totalShots"), value: String(data.progress.total_extractions) },
               { label: t("today.last7Days"), value: String(data.progress.extractions_last_7_days) },
@@ -414,8 +447,12 @@ export function TodayPage() {
                 label: t("today.avgRating"),
                 value: data.progress.avg_rating_overall != null ? `${data.progress.avg_rating_overall}/10` : "—",
               },
-            ].map((stat) => (
-              <div key={stat.label} className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+            ].map((stat, idx) => (
+              <div
+                key={stat.label}
+                className={`px-5 py-4 ${idx >= 2 ? "border-t sm:border-t-0" : ""} ${idx % 2 === 1 ? "border-l" : ""} ${idx > 0 ? "sm:border-l" : ""}`}
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
                 <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                   {stat.label}
                 </div>
@@ -442,19 +479,19 @@ export function TodayPage() {
                 </div>
                 <div>
                   <div className="font-telemetry text-2xl font-semibold">
-                    {data.budget_summary.month_spend.toFixed(2)} {data.budget_summary.currency}
+                    {formatCurrency(data.budget_summary.month_spend, data.budget_summary.currency, locale)}
                   </div>
                   <div className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                     {isFr ? "Dépenses du mois" : "Spent this month"}
                     {data.budget_summary.monthly_budget != null
-                      ? ` / ${data.budget_summary.monthly_budget.toFixed(0)} ${data.budget_summary.currency}`
+                      ? ` / ${formatCurrency(data.budget_summary.monthly_budget, data.budget_summary.currency, locale)}`
                       : ""}
                   </div>
                 </div>
                 <div className="text-[11px] font-telemetry pt-2 border-t flex items-center justify-between" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                   <span>
                     {data.budget_summary.avg_cup_cost != null
-                      ? `${isFr ? "Moy." : "Avg."} ${data.budget_summary.avg_cup_cost.toFixed(2)} ${data.budget_summary.currency}/${isFr ? "tasse" : "cup"}`
+                      ? `${isFr ? "Moy." : "Avg."} ${formatCurrency(data.budget_summary.avg_cup_cost, data.budget_summary.currency, locale)}/${isFr ? "tasse" : "cup"}`
                       : isFr
                         ? "Coût/tasse auto"
                         : "Auto cup cost"}

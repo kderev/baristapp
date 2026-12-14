@@ -69,6 +69,8 @@ export function QuickLogDrawer({
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
       void queryClient.invalidateQueries({ queryKey: ["extractions"] });
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
+      void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
       notify(isFr ? "Extraction express enregistrée !" : "Express shot logged!");
       onClose();
     },

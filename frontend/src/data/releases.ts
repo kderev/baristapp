@@ -29,9 +29,59 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.2.0";
+export const CURRENT_RELEASE_VERSION = "1.2.1";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.2.1",
+    date: "2026-12-14",
+    headline: {
+      fr: "Web app plus fluide & prix par café limpides",
+      en: "Smoother web app & clearer per-coffee pricing",
+    },
+    subtitle: {
+      fr: "Fiabilité renforcée sur mobile et PWA, navigation instantanée vers tous les modules et affichage détaillé du prix de chaque café.",
+      en: "Hardened mobile & PWA stability, 1-tap navigation to every module, and clear per-coffee pricing across the app.",
+    },
+    highlights: [
+      {
+        icon: "coffee",
+        tone: "warm",
+        title: {
+          fr: "Prix au paquet, au kilo et à la tasse sur chaque café",
+          en: "Bag price, price per kg & cup cost on every coffee",
+        },
+        description: {
+          fr: "Consultez en un coup d'œil le prix du paquet, l'équivalent au kilo (€/kg) et le coût par tasse dans Mes cafés, sur la fiche détaillée (avec édition/suppression de paquet), sur Aujourd'hui et dans un nouveau tableau « Prix & coût par café » dans Coffee Budget.",
+          en: "See bag price, price per kg, and cost per cup at a glance in My coffees, coffee detail sheets (with bag editing/deletion), Today, and a dedicated Price & Cost per Coffee ledger in Coffee Budget.",
+        },
+      },
+      {
+        icon: "zap",
+        tone: "espresso",
+        title: {
+          fr: "Expérience web app & PWA mobile stabilisée",
+          en: "Stabilized mobile web app & PWA experience",
+        },
+        description: {
+          fr: "Suppression du zoom involontaire iOS dans les formulaires, défilement plus fluide sans grain SVG lourd, menu mobile accessible depuis chaque écran, protection contre les écrans blancs et rafraîchissement automatique lors des mises à jour.",
+          en: "Eliminated unwanted iOS input auto-zoom, smoother scrolling without heavy SVG filters, 1-tap mobile menu on every screen, crash recovery screen, and seamless update handling.",
+        },
+      },
+      {
+        icon: "shield",
+        tone: "sage",
+        title: {
+          fr: "Correctifs généraux, graphiques & exports",
+          en: "General fixes, charts & exports",
+        },
+        description: {
+          fr: "Infobulles Recharts lisibles en mode sombre, saisie au centime près (0,01 €), recalcul automatique du coût des extractions lorsqu'un prix de paquet est corrigé, liens d'export CSV/JSON fiabilisés sur Safari/iOS et gestion propre des sessions expirées.",
+          en: "Dark-mode readable chart tooltips, cent-accurate price inputs, automatic cup cost recalculation when a bag price is updated, reliable Safari/iOS CSV/JSON downloads, and graceful session-expiry handling.",
+        },
+      },
+    ],
+  },
   {
     version: "1.2.0",
     date: "2026-12-01",

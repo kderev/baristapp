@@ -3,6 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Coffee as CoffeeIcon, Heart, LayoutGrid, List, Plus, ScanLine, Search, Star } from "lucide-react";
 import { api, getUploadUrl } from "@/lib/api";
+import {
+  computeCupCost,
+  computePricePerKg,
+  formatCurrency,
+  getCoffeePricingSummary,
+} from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { Coffee, CoffeeStatus, RoastLevel } from "@/lib/types";
@@ -21,7 +27,8 @@ import {
 import { ImageUpload } from "@/components/ui/ImageUpload";
 
 export function CoffeesPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const { notify } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -57,6 +64,7 @@ export function CoffeesPage() {
   // Optional initial bag
   const [bagWeight, setBagWeight] = useState("250");
   const [bagPrice, setBagPrice] = useState("");
+  const [bagCurrency, setBagCurrency] = useState("EUR");
   const [bagRoastDate, setBagRoastDate] = useState("");
 
   const handleBagScanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,7 +117,7 @@ export function CoffeesPage() {
       void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
       setModalOpen(false);
       resetForm();
-      notify(t("coffees.addCoffee"));
+      notify(isFr ? "Café ajouté" : "Coffee added");
     },
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
@@ -137,6 +145,7 @@ export function CoffeesPage() {
     setPhotoId(null);
     setBagWeight("250");
     setBagPrice("");
+    setBagCurrency("EUR");
     setBagRoastDate("");
   };
 
@@ -168,6 +177,7 @@ export function CoffeesPage() {
         ? {
             initial_weight_g: bagWeight ? parseFloat(bagWeight) : null,
             price: bagPrice ? parseFloat(bagPrice) : null,
+            currency: bagCurrency || "EUR",
             roast_date: bagRoastDate || null,
             status: status === "active" ? "active" : "unopened",
           }
@@ -299,6 +309,7 @@ export function CoffeesPage() {
         <div className={view === "grid" ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "flex flex-col gap-3"}>
           {coffees.map((coffee) => {
             const photoUrl = getUploadUrl(coffee.photo_id);
+            const pricing = getCoffeePricingSummary(coffee.bags);
             const roastColorMap: Record<string, string> = {
               light: "#D5A158",
               light_medium: "#C47D3E",
@@ -391,6 +402,37 @@ export function CoffeesPage() {
                     </div>
                   )}
 
+                  {/* Per-coffee pricing strip: bag price · €/kg · est. cost/cup */}
+                  {pricing && (
+                    <div
+                      className="rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-telemetry"
+                      style={{ backgroundColor: "var(--bg-subtle)" }}
+                    >
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
+                          {formatCurrency(pricing.bagPrice, pricing.currency, locale)}
+                        </span>
+                        {pricing.bagWeightG && (
+                          <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            / {pricing.bagWeightG} g
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2.5 text-[11px]">
+                        {pricing.pricePerKg != null && (
+                          <span className="font-medium" style={{ color: "var(--accent-warm)" }}>
+                            {formatCurrency(pricing.pricePerKg, pricing.currency, locale)}/kg
+                          </span>
+                        )}
+                        {pricing.estCupCost18g != null && (
+                          <span className="font-medium" style={{ color: "var(--accent-sage)" }}>
+                            ~{formatCurrency(pricing.estCupCost18g, pricing.currency, locale)}/{isFr ? "tasse" : "cup"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <div
                     className="flex items-center justify-between gap-2 text-xs pt-3 mt-auto border-t font-telemetry"
                     style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}
@@ -467,7 +509,7 @@ export function CoffeesPage() {
             <Field label={t("coffees.fields.roaster")}>
               <Input value={roaster} onChange={(e) => setRoaster(e.target.value)} placeholder="Ex. Lomi, Kawa..." />
             </Field>
-            <Field label="Pays du torréfacteur / Roaster country" hint={t("app.optional")}>
+            <Field label={isFr ? "Pays du torréfacteur" : "Roaster country"} hint={t("app.optional")}>
               <Input value={roasterCountry} onChange={(e) => setRoasterCountry(e.target.value)} placeholder="Ex. France" />
             </Field>
             <Field label={t("coffees.fields.origin")}>
@@ -527,17 +569,64 @@ export function CoffeesPage() {
             <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--accent-warm)" }}>
               {t("coffees.initialBagSection")}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label={t("coffees.bagFields.initialWeight")}>
-                <Input type="number" step="1" min="1" value={bagWeight} onChange={(e) => setBagWeight(e.target.value)} />
+                <Input
+                  type="number"
+                  step="1"
+                  min="1"
+                  inputMode="numeric"
+                  value={bagWeight}
+                  onChange={(e) => setBagWeight(e.target.value)}
+                />
               </Field>
               <Field label={t("coffees.bagFields.price")}>
-                <Input type="number" step="0.1" min="0" value={bagPrice} onChange={(e) => setBagPrice(e.target.value)} placeholder="15.50" />
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  value={bagPrice}
+                  onChange={(e) => setBagPrice(e.target.value)}
+                  placeholder="15.50"
+                />
+              </Field>
+              <Field label={t("coffees.bagFields.currency")}>
+                <Select value={bagCurrency} onChange={(e) => setBagCurrency(e.target.value)}>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="CHF">CHF</option>
+                  <option value="CAD">CAD ($)</option>
+                </Select>
               </Field>
               <Field label={t("coffees.bagFields.roastDate")}>
                 <Input type="date" value={bagRoastDate} onChange={(e) => setBagRoastDate(e.target.value)} />
               </Field>
             </div>
+            {(() => {
+              const p = bagPrice !== "" ? parseFloat(bagPrice) : null;
+              const w = bagWeight !== "" ? parseFloat(bagWeight) : null;
+              const perKg = computePricePerKg(p, w);
+              const perCup = computeCupCost(18, p, w);
+              if (perKg == null) return null;
+              return (
+                <div
+                  className="rounded-xl px-3.5 py-2 text-xs font-telemetry flex flex-wrap items-center justify-between gap-2"
+                  style={{ backgroundColor: "var(--accent-warm-soft)", color: "var(--accent-warm)" }}
+                >
+                  <span>
+                    {isFr ? "Équivalent" : "Equivalent"} :{" "}
+                    <strong>{formatCurrency(perKg, bagCurrency, locale)}/kg</strong>
+                  </span>
+                  {perCup != null && (
+                    <span>
+                      ~<strong>{formatCurrency(perCup, bagCurrency, locale)}</strong> / 18 g
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <Field label={t("coffees.fields.comments")}>

@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import { Badge, Button, Card, EmptyState, Input, Modal, Skeleton } from "@/components/ui/Primitives";
@@ -439,7 +440,7 @@ export function PassportPage() {
                             {o.flag} {o.country_name}
                           </span>
                           <span className="font-telemetry">
-                            ★ {o.avg_rating}/10 · {o.avg_cup_cost.toFixed(2)} €
+                            ★ {o.avg_rating}/10 · {formatCurrency(o.avg_cup_cost, "EUR", locale)}
                           </span>
                         </div>
                       ))}

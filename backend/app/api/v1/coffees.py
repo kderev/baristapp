@@ -423,14 +423,15 @@ def update_coffee_bag(
     for key, value in updates.items():
         setattr(bag, key, value)
     db.add(bag)
-    if bag.price and bag.price > 0:
-        coffee = db.scalar(
-            select(Coffee).where(Coffee.id == bag.coffee_id, Coffee.user_id == user.id)
-        )
-        if coffee is not None:
-            from app.services.budget import sync_bag_expense
+    coffee = db.scalar(
+        select(Coffee).where(Coffee.id == bag.coffee_id, Coffee.user_id == user.id)
+    )
+    if coffee is not None:
+        from app.services.budget import recompute_bag_extraction_costs, sync_bag_expense
 
-            sync_bag_expense(db, user.id, coffee, bag)
+        sync_bag_expense(db, user.id, coffee, bag)
+        if any(k in updates for k in ("price", "initial_weight_g", "currency")):
+            recompute_bag_extraction_costs(db, user.id, bag)
     db.commit()
     db.refresh(bag)
     return _serialize_bag(db, bag, user.id)

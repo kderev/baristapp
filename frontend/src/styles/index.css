@@ -86,6 +86,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -94,18 +96,8 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     overflow-x: clip;
+    overscroll-behavior-y: none;
     position: relative;
-  }
-
-  /* Subtle warm paper/linen tactile grain across canvas */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.028;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   #root {
@@ -119,6 +111,7 @@
   select,
   input,
   textarea {
+    touch-action: manipulation;
     transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
       border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
       color 160ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -208,16 +201,23 @@
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-enter {
-  animation: fadeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter,
+  .animate-pulse-soft {
+    animation: none !important;
+  }
 }
 
 @keyframes pulseSoft {

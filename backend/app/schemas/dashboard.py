@@ -23,6 +23,10 @@ class ActiveCoffeeSummary(BaseModel):
     remaining_weight_g: float | None
     estimated_remaining_shots: int | None
     extraction_count: int
+    bag_price: float | None = None
+    bag_currency: str | None = None
+    price_per_kg: float | None = None
+    estimated_cup_cost: float | None = None
 
 
 class ProgressSummary(BaseModel):

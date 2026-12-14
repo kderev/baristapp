@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Award, Plus, Sliders } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { BrewMethod } from "@/lib/types";
@@ -20,7 +21,8 @@ import {
 } from "@/components/ui/Primitives";
 
 export function DialInPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const { notify } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -181,7 +183,10 @@ export function DialInPage() {
                   <option value="">—</option>
                   {selectedCoffee.bags.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.roast_date ? `Torréfié ${b.roast_date}` : t(`coffees.bagStatuses.${b.status}`)}
+                      {b.roast_date
+                        ? `${isFr ? "Torréfié" : "Roasted"} ${b.roast_date}`
+                        : t(`coffees.bagStatuses.${b.status}`)}
+                      {b.price != null ? ` · ${formatCurrency(b.price, b.currency, locale)}` : ""}
                     </option>
                   ))}
                 </Select>

@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n";
 import { Button, Field, Input } from "@/components/ui/Primitives";
 
 export function AuthPage() {
-  const { status, applySession } = useAuth();
+  const { status, applySession, connectionError, sessionExpired, refreshAuth } = useAuth();
   const { locale, setLocale, t } = useI18n();
   const isFr = locale !== "en";
 
@@ -185,12 +185,49 @@ export function AuthPage() {
                   : t("auth.loginSubtitle")}
             </p>
 
+            {sessionExpired && (
+              <div
+                role="status"
+                className="mt-4 rounded-xl px-3.5 py-2.5 text-xs font-medium border"
+                style={{
+                  backgroundColor: "var(--accent-warm-soft)",
+                  borderColor: "var(--accent-warm)",
+                  color: "var(--accent-warm)",
+                }}
+              >
+                {isFr
+                  ? "Votre session a expiré. Reconnectez-vous pour reprendre."
+                  : "Your session has expired. Sign in again to continue."}
+              </div>
+            )}
+
+            {connectionError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl px-3.5 py-2.5 text-xs border flex items-center justify-between gap-3"
+                style={{
+                  backgroundColor: "var(--danger-soft)",
+                  borderColor: "var(--danger)",
+                  color: "var(--danger)",
+                }}
+              >
+                <span>
+                  {isFr
+                    ? "Serveur BaristApp injoignable. Vérifiez votre connexion."
+                    : "Unable to reach the BaristApp server. Check your connection."}
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => void refreshAuth()}>
+                  {isFr ? "Réessayer" : "Retry"}
+                </Button>
+              </div>
+            )}
+
             <form
               key={activeMode}
               method="post"
               autoComplete="on"
               onSubmit={handleSubmit}
-              className="mt-7 flex flex-col gap-4"
+              className="mt-6 flex flex-col gap-4"
             >
               {(activeMode === "bootstrap" || activeMode === "register") && (
                 <Field label={t("auth.displayName")} hint={t("app.optional")} htmlFor="auth-name">

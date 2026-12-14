@@ -3,6 +3,28 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.2.1] — 2026-12-14 (Stabilité Web App / PWA & Prix par café)
+
+### Ajouté & Amélioré
+- **Prix par café visibles partout** :
+  - Bandeau de prix sur chaque carte dans **Mes cafés** (prix du paquet, équivalent `€/kg` et coût estimé par tasse), avec sélecteur de devise et aperçu en direct lors de l'ajout.
+  - Synthèse financière sur la **fiche café** (prix du paquet, prix au kilo, coût réel moyen ou estimé à la tasse, total dépensé), cartes de paquets enrichies (prix/kg, valeur restante) avec **édition et suppression complètes d'un paquet**, et affichage du coût par extraction dans l'historique.
+  - Nouvelle section **« Prix & coût par café »** dans **Coffee Budget** (`/api/v1/budget/dashboard` -> `coffee_prices`) listant tous les cafés chiffrés (même sans note) avec accès direct vers leur fiche.
+  - Affichage du prix au kilo et coût estimé sur la carte du café actif dans **Aujourd'hui** et inclusion des extras/consommables dans le coût en direct sur **Nouvelle extraction**.
+  - Recalcul automatique du coût des extractions liées et nettoyage de la dépense synchronisée lors de la modification ou suppression du prix d'un paquet.
+- **Fiabilité Web App & PWA mobile** :
+  - `ErrorBoundary` React + rechargement automatique anti-chunk obsolète (`lazyWithRetry`) après mise à jour serveur (plus d'écran blanc).
+  - En-têtes `Cache-Control: no-cache` sur `index.html`, `sw.js` et `manifest.webmanifest`, cache Service Worker `baristapp-shell-v3` avec contrôle de `Content-Type` et vérification de mise à jour au retour au premier plan.
+  - Suppression du filtre SVG `feTurbulence` plein écran (cause de saccades iOS/WebKit), police `16px` sur mobile pour supprimer le zoom involontaire iOS sur les champs, `touch-action: manipulation`, `color-scheme` natif clair/sombre et autorisation Google Fonts dans la CSP.
+  - Nouvelle barre supérieure compacte et tiroir **Menu** sur mobile permettant d'accéder en 1 tap à tous les modules (Budget, Passport, Academy, Dial-In, Journal, Matériel…) depuis n'importe quel écran.
+  - Gestion globale des sessions expirées (`401`) et bandeau de reconnexion lorsque le serveur est temporairement injoignable.
+
+### Corrigé
+- Correction de `step="0.1"` -> `step="0.01"` sur les champs de prix (les centimes comme `15,95 €` ne sont plus bloqués par le navigateur).
+- Correction des infobulles Recharts en mode sombre (Coffee Budget, Statistiques, Évolution du dial-in), des bordures de grilles KPI 2 colonnes sur mobile, des libellés `/cup` restés en anglais en interface FR et de la grille 3 colonnes écrasée sur mobile dans la modale de dépense.
+- Remplacement des boutons imbriqués dans des balises `<a>` / `<Link>` (exports CSV/JSON dans Coffee Budget et Intégrations, liens Paramètres et Coach) par des liens valides et fiables sur Safari/iOS.
+- Affichage du prix d'achat sur les fiches Matériel et capture d'erreurs complète sur les actions asynchrones Matériel et Historique.
+
 ## [1.2.0] — 2026-12-01 (Coffee Budget, Coffee Passport & Coffee Academy)
 
 ### Ajouté

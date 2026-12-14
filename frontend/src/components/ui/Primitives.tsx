@@ -174,7 +174,7 @@ export function Field({ label, hint, htmlFor, children }: FieldProps) {
 }
 
 const inputBaseClass =
-  "w-full min-h-11 rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20";
+  "w-full min-h-11 rounded-xl px-3.5 py-2.5 text-base sm:text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20";
 
 const inputBaseStyle: React.CSSProperties = {
   backgroundColor: "var(--bg-surface)",
@@ -198,7 +198,7 @@ export function Textarea({
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={`w-full rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20 ${className}`}
+      className={`w-full rounded-xl px-3.5 py-2.5 text-base sm:text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20 ${className}`}
       style={{ ...inputBaseStyle, ...style }}
       rows={3}
       {...props}
@@ -215,6 +215,8 @@ export function Skeleton({ className = "" }: { className?: string }) {
   );
 }
 
+let activeModalLocks = 0;
+
 export function Modal({
   open,
   onClose,
@@ -228,14 +230,19 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    activeModalLocks += 1;
+    if (activeModalLocks === 1) {
+      document.body.style.overflow = "hidden";
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      activeModalLocks = Math.max(0, activeModalLocks - 1);
+      if (activeModalLocks === 0) {
+        document.body.style.overflow = "";
+      }
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, onClose]);
@@ -252,7 +259,7 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className="animate-enter w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-6 sm:p-7 safe-bottom border"
+        className="animate-enter w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl p-5 sm:p-7 safe-bottom border"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border-subtle)",

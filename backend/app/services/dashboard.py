@@ -226,6 +226,24 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         ):
             est_shots = int(active_bag.remaining_weight_g // float(avg_dose_raw))
 
+        bag_price: float | None = None
+        bag_currency: str | None = None
+        price_per_kg: float | None = None
+        est_cup_cost: float | None = None
+        if active_bag is not None and active_bag.price is not None and active_bag.price >= 0:
+            bag_price = round(float(active_bag.price), 2)
+            bag_currency = active_bag.currency or "EUR"
+            if active_bag.initial_weight_g and active_bag.initial_weight_g > 0:
+                price_per_kg = round(
+                    (float(active_bag.price) / float(active_bag.initial_weight_g)) * 1000.0, 2
+                )
+                if avg_dose_raw is not None and avg_dose_raw > 0:
+                    est_cup_cost = round(
+                        (float(avg_dose_raw) / float(active_bag.initial_weight_g))
+                        * float(active_bag.price),
+                        2,
+                    )
+
         active_coffee_summary = ActiveCoffeeSummary(
             coffee_id=active_coffee_obj.id,
             name=active_coffee_obj.name,
@@ -241,6 +259,10 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
             remaining_weight_g=active_bag.remaining_weight_g if active_bag else None,
             estimated_remaining_shots=est_shots,
             extraction_count=coffee_extraction_count,
+            bag_price=bag_price,
+            bag_currency=bag_currency,
+            price_per_kg=price_per_kg,
+            estimated_cup_cost=est_cup_cost,
         )
 
         best_for_active = db.scalar(

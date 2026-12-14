@@ -49,9 +49,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
+    document.documentElement.style.colorScheme = resolvedTheme;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", resolvedTheme === "dark" ? "#141210" : "#F7F3EC");
+      metaTheme.setAttribute("content", resolvedTheme === "dark" ? "#0F0D0B" : "#F4EFE7");
     }
   }, [resolvedTheme]);
 

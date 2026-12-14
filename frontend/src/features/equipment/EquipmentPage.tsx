@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArrowRightLeft, History, Plus, RotateCcw, Star, Trash2, Wrench } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type {
@@ -294,7 +295,12 @@ export function EquipmentPage() {
 
                 <div className="text-xs flex flex-wrap gap-2 font-telemetry" style={{ color: "var(--text-secondary)" }}>
                   {m.portafilter_diameter_mm && <span>Porte-filtre {m.portafilter_diameter_mm} mm</span>}
-                  {m.has_preinfusion && <span>· Préinfusion</span>}
+                  {m.has_preinfusion && <span>· {isFr ? "Préinfusion" : "Pre-infusion"}</span>}
+                  {m.purchase_price != null && (
+                    <span style={{ color: "var(--accent-warm)" }}>
+                      · {formatCurrency(m.purchase_price, m.purchase_currency || "EUR", locale)}
+                    </span>
+                  )}
                 </div>
                 {m.technical_notes && (
                   <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
@@ -308,8 +314,12 @@ export function EquipmentPage() {
                       size="sm"
                       variant="secondary"
                       onClick={async () => {
-                        await api.updateMachine(m.id, { is_default: true });
-                        invalidateAll();
+                        try {
+                          await api.updateMachine(m.id, { is_default: true });
+                          invalidateAll();
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                        }
                       }}
                     >
                       <Star className="w-3.5 h-3.5" />
@@ -320,8 +330,12 @@ export function EquipmentPage() {
                     size="sm"
                     variant="ghost"
                     onClick={async () => {
-                      await api.updateMachine(m.id, { is_archived: !m.is_archived });
-                      invalidateAll();
+                      try {
+                        await api.updateMachine(m.id, { is_archived: !m.is_archived });
+                        invalidateAll();
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                      }
                     }}
                   >
                     {m.is_archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
@@ -332,8 +346,12 @@ export function EquipmentPage() {
                     variant="ghost"
                     onClick={async () => {
                       if (!window.confirm(t("app.confirmDelete"))) return;
-                      await api.deleteMachine(m.id);
-                      invalidateAll();
+                      try {
+                        await api.deleteMachine(m.id);
+                        invalidateAll();
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                      }
                     }}
                     aria-label={t("app.delete")}
                   >
@@ -397,6 +415,11 @@ export function EquipmentPage() {
                     {g.burr_type && <span>{t(`equipment.burrTypes.${g.burr_type}`)}</span>}
                     {g.burr_diameter_mm && <span>{g.burr_diameter_mm} mm</span>}
                     {g.adjustment_unit && <span>· {g.adjustment_unit}</span>}
+                    {g.purchase_price != null && (
+                      <span style={{ color: "var(--accent-warm)" }}>
+                        · {formatCurrency(g.purchase_price, g.purchase_currency || "EUR", locale)}
+                      </span>
+                    )}
                   </div>
                   {g.zero_point_reference && (
                     <div className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -414,8 +437,12 @@ export function EquipmentPage() {
                         size="sm"
                         variant="ghost"
                         onClick={async () => {
-                          await api.updateGrinder(g.id, { is_default: true });
-                          invalidateAll();
+                          try {
+                            await api.updateGrinder(g.id, { is_default: true });
+                            invalidateAll();
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                          }
                         }}
                       >
                         <Star className="w-3.5 h-3.5" />
@@ -425,8 +452,12 @@ export function EquipmentPage() {
                       size="sm"
                       variant="ghost"
                       onClick={async () => {
-                        await api.updateGrinder(g.id, { is_archived: !g.is_archived });
-                        invalidateAll();
+                        try {
+                          await api.updateGrinder(g.id, { is_archived: !g.is_archived });
+                          invalidateAll();
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                        }
                       }}
                     >
                       {g.is_archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
@@ -436,8 +467,12 @@ export function EquipmentPage() {
                       variant="ghost"
                       onClick={async () => {
                         if (!window.confirm(t("app.confirmDelete"))) return;
-                        await api.deleteGrinder(g.id);
-                        invalidateAll();
+                        try {
+                          await api.deleteGrinder(g.id);
+                          invalidateAll();
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                        }
                       }}
                       aria-label={t("app.delete")}
                     >
@@ -472,9 +507,15 @@ export function EquipmentPage() {
                 <div>
                   <Badge>{t(`equipment.accessoryCategories.${a.category}`)}</Badge>
                   <div className="font-semibold mt-1">{a.name}</div>
-                  {(a.brand || a.specs) && (
-                    <div className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                      {[a.brand, a.specs].filter(Boolean).join(" · ")}
+                  {(a.brand || a.specs || a.purchase_price != null) && (
+                    <div className="text-xs mt-0.5 flex flex-wrap gap-1.5" style={{ color: "var(--text-secondary)" }}>
+                      <span>{[a.brand, a.specs].filter(Boolean).join(" · ")}</span>
+                      {a.purchase_price != null && (
+                        <span className="font-telemetry" style={{ color: "var(--accent-warm)" }}>
+                          {a.brand || a.specs ? "· " : ""}
+                          {formatCurrency(a.purchase_price, a.purchase_currency || "EUR", locale)}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -483,8 +524,12 @@ export function EquipmentPage() {
                   variant="ghost"
                   onClick={async () => {
                     if (!window.confirm(t("app.confirmDelete"))) return;
-                    await api.deleteAccessory(a.id);
-                    invalidateAll();
+                    try {
+                      await api.deleteAccessory(a.id);
+                      invalidateAll();
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                    }
                   }}
                   aria-label={t("app.delete")}
                 >

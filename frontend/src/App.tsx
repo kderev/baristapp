@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { ComponentType, Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider, useI18n } from "@/i18n";
@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/app/ThemeProvider";
 import { AuthProvider, useAuth } from "@/app/AuthProvider";
 import { OfflineSyncProvider } from "@/app/OfflineSyncProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/Primitives";
 import { AuthPage } from "@/features/auth/AuthPage";
@@ -26,15 +27,50 @@ import { MaintenancePage } from "@/features/maintenance/MaintenancePage";
 import { DiscoveryPage } from "@/features/discovery/DiscoveryPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 
+/**
+ * Reload once cleanly if a lazy-loaded Vite chunk fails to fetch after a server update.
+ */
+function lazyWithRetry<T extends ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  chunkKey: string
+) {
+  return lazy(async () => {
+    const storageKey = `baristapp_chunk_reload_${chunkKey}`;
+    try {
+      const mod = await factory();
+      try {
+        window.sessionStorage.removeItem(storageKey);
+      } catch {
+        // ignore
+      }
+      return mod;
+    } catch (err) {
+      try {
+        if (!window.sessionStorage.getItem(storageKey)) {
+          window.sessionStorage.setItem(storageKey, "1");
+          window.location.reload();
+          return new Promise<{ default: T }>(() => {});
+        }
+      } catch {
+        // ignore storage errors
+      }
+      throw err;
+    }
+  });
+}
+
 // Lazy-load Recharts-heavy StatsPage, BudgetPage, and PassportPage to keep initial mobile PWA bundle fast
-const StatsPage = lazy(() =>
-  import("@/features/stats/StatsPage").then((m) => ({ default: m.StatsPage }))
+const StatsPage = lazyWithRetry(
+  () => import("@/features/stats/StatsPage").then((m) => ({ default: m.StatsPage })),
+  "stats"
 );
-const BudgetPage = lazy(() =>
-  import("@/features/budget/BudgetPage").then((m) => ({ default: m.BudgetPage }))
+const BudgetPage = lazyWithRetry(
+  () => import("@/features/budget/BudgetPage").then((m) => ({ default: m.BudgetPage })),
+  "budget"
 );
-const PassportPage = lazy(() =>
-  import("@/features/passport/PassportPage").then((m) => ({ default: m.PassportPage }))
+const PassportPage = lazyWithRetry(
+  () => import("@/features/passport/PassportPage").then((m) => ({ default: m.PassportPage })),
+  "passport"
 );
 
 const queryClient = new QueryClient({
@@ -42,6 +78,7 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 15_000,
       retry: 1,
+      refetchOnWindowFocus: false,
     },
   },
 });
@@ -106,20 +143,22 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <I18nProvider>
-          <ToastProvider>
-            <AuthProvider>
-              <OfflineSyncProvider>
-                <BrowserRouter>
-                  <AppRoutes />
-                </BrowserRouter>
-              </OfflineSyncProvider>
-            </AuthProvider>
-          </ToastProvider>
-        </I18nProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <I18nProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <OfflineSyncProvider>
+                  <BrowserRouter>
+                    <AppRoutes />
+                  </BrowserRouter>
+                </OfflineSyncProvider>
+              </AuthProvider>
+            </ToastProvider>
+          </I18nProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

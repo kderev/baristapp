@@ -155,6 +155,32 @@ def test_budget_exact_cup_cost_direct_vs_full_and_autosync(auth_client, second_u
     assert dash["best_value_coffees"][0]["name"] == "Colombia Huila"
     assert len(dash["cafe_comparison"]["assumptions"]) >= 4
 
+    # 7b. Per-coffee pricing ledger (price_per_kg, real avg cup cost, total spent)
+    assert len(dash["coffee_prices"]) == 1
+    cp = dash["coffee_prices"][0]
+    assert cp["coffee_id"] == coffee_id
+    assert cp["latest_bag_price"] == 12.0
+    assert cp["price_per_kg"] == 48.0
+    assert cp["avg_cup_cost"] == 1.06
+    assert cp["est_cup_cost_18g"] == 0.86
+
+    # 7c. Today dashboard exposes active coffee pricing summary
+    today_dash = c.get("/api/v1/dashboard/today").json()
+    assert today_dash["active_coffee"]["bag_price"] == 12.0
+    assert today_dash["active_coffee"]["price_per_kg"] == 48.0
+    assert today_dash["active_coffee"]["estimated_cup_cost"] == 0.86
+
+    # 7d. Updating bag price recomputes linked extraction costs & synced budget expense
+    upd_bag = c.patch(
+        f"/api/v1/coffees/bags/{bag_id}",
+        json={"price": 15.0},
+        headers=h,
+    )
+    assert upd_bag.status_code == 200
+    updated_ext = c.get(f"/api/v1/extractions/{ext_data['id']}").json()
+    assert updated_ext["estimated_cost"] == 1.08  # (18 / 250) * 15
+    assert updated_ext["direct_cost"] == 1.28  # 1.08 + 0.20 milk
+
     # 8. CSV export neutralizes leading '=' formula injection
     csv_resp = c.get("/api/v1/budget/export/expenses.csv")
     assert csv_resp.status_code == 200

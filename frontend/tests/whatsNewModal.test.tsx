@@ -29,12 +29,13 @@ describe("WhatsNewModal", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(`v${CURRENT_RELEASE_VERSION}`)).toBeInTheDocument();
-    expect(screen.getByText("1 décembre 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Coffee Budget, Coffee Passport & Coffee Academy/)).toBeInTheDocument();
-    expect(screen.getByText(/Coffee Budget : coût par tasse, économies & rentabilité/)).toBeInTheDocument();
+    expect(screen.getByText("14 décembre 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Web app plus fluide & prix par café limpides/)).toBeInTheDocument();
+    expect(screen.getByText(/Prix au paquet, au kilo et à la tasse sur chaque café/)).toBeInTheDocument();
 
     // Expand previous releases accordion
     fireEvent.click(screen.getByRole("button", { name: /Versions précédentes/i }));
+    expect(screen.getByText("v1.2.0")).toBeInTheDocument();
     expect(screen.getByText("v1.1.1")).toBeInTheDocument();
     expect(screen.getByText("v1.1.0")).toBeInTheDocument();
     expect(screen.getByText("v1.0.0")).toBeInTheDocument();
@@ -56,8 +57,8 @@ describe("WhatsNewModal", () => {
       </I18nProvider>
     );
 
-    expect(screen.getByText("December 1, 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Coffee Budget: cost per cup, savings & gear break-even/)).toBeInTheDocument();
+    expect(screen.getByText("December 14, 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Bag price, price per kg & cup cost on every coffee/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continue/i })).toBeInTheDocument();
   });
 });

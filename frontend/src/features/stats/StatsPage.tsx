@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { Award, BarChart3, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { Badge, Card, EmptyState, Select, Skeleton } from "@/components/ui/Primitives";
 
@@ -122,8 +123,8 @@ export function StatsPage() {
           ) : (
             <div className="flex flex-col gap-5">
               {/* Unified Horizontal KPI Ledger Ribbon */}
-              <div className="surface-card rounded-2xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x overflow-hidden">
-                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="surface-card rounded-2xl grid grid-cols-2 sm:grid-cols-4 overflow-hidden">
+                <div className="px-4 sm:px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
                   <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Extractions" : "Extractions"}
                   </div>
@@ -132,7 +133,7 @@ export function StatsPage() {
                     {o.total_grams_brewed} g
                   </div>
                 </div>
-                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="px-4 sm:px-5 py-4 border-l" style={{ borderColor: "var(--border-subtle)" }}>
                   <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Note moyenne" : "Avg rating"}
                   </div>
@@ -145,18 +146,19 @@ export function StatsPage() {
                     </div>
                   )}
                 </div>
-                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="px-4 sm:px-5 py-4 border-t sm:border-t-0 sm:border-l" style={{ borderColor: "var(--border-subtle)" }}>
                   <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Coût moyen / tasse" : "Avg cost / cup"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
-                    {o.avg_cup_cost != null ? `${o.avg_cup_cost.toFixed(2)} €` : "—"}
+                    {o.avg_cup_cost != null ? formatCurrency(o.avg_cup_cost, "EUR", locale) : "—"}
                   </div>
                   <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
-                    {isFr ? "Mois" : "Month"}: {o.monthly_spend} €
+                    {isFr ? "Mois" : "Month"}:{" "}
+                    {o.monthly_spend != null ? formatCurrency(o.monthly_spend, "EUR", locale) : "—"}
                   </div>
                 </div>
-                <div className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="px-4 sm:px-5 py-4 border-t border-l sm:border-t-0" style={{ borderColor: "var(--border-subtle)" }}>
                   <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Ratio / Durée moy." : "Avg Ratio / Time"}
                   </div>
@@ -181,7 +183,18 @@ export function StatsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
                         <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
-                        <Tooltip />
+                        <Tooltip
+                          cursor={{ fill: "rgba(181, 97, 44, 0.14)" }}
+                          contentStyle={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-strong)",
+                            color: "var(--text-primary)",
+                            borderRadius: 12,
+                            fontSize: 12,
+                          }}
+                          labelStyle={{ color: "var(--text-secondary)" }}
+                          itemStyle={{ color: "var(--text-primary)" }}
+                        />
                         <Bar dataKey="extractions" fill="var(--accent-warm)" radius={[8, 8, 0, 0]} maxBarSize={64} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -270,7 +283,17 @@ export function StatsPage() {
                       fill="var(--accent-warm)"
                       fillOpacity={0.35}
                     />
-                    <Tooltip />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--bg-surface)",
+                        borderColor: "var(--border-strong)",
+                        color: "var(--text-primary)",
+                        borderRadius: 12,
+                        fontSize: 12,
+                      }}
+                      labelStyle={{ color: "var(--text-secondary)" }}
+                      itemStyle={{ color: "var(--text-primary)" }}
+                    />
                   </RadarChart>
                 </ResponsiveContainer>
               </div>

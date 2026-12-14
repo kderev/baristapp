@@ -49,6 +49,97 @@ export function computeCupCost(
   return Math.round(((doseG / bagInitialWeightG) * bagPrice) * 100) / 100;
 }
 
+export function computePricePerKg(
+  bagPrice: number | null | undefined,
+  bagInitialWeightG: number | null | undefined
+): number | null {
+  if (
+    bagPrice == null ||
+    bagInitialWeightG == null ||
+    !Number.isFinite(bagPrice) ||
+    !Number.isFinite(bagInitialWeightG) ||
+    bagPrice < 0 ||
+    bagInitialWeightG <= 0
+  ) {
+    return null;
+  }
+  return Math.round(((bagPrice / bagInitialWeightG) * 1000) * 100) / 100;
+}
+
+export function formatCurrency(
+  amount: number | null | undefined,
+  currency = "EUR",
+  locale = "fr"
+): string {
+  if (amount == null || !Number.isFinite(amount)) return "—";
+  try {
+    return new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", {
+      style: "currency",
+      currency: currency || "EUR",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency || "EUR"}`;
+  }
+}
+
+export interface CoffeeBagPriceLike {
+  price: number | null;
+  currency: string;
+  initial_weight_g: number | null;
+  remaining_weight_g: number | null;
+  status: string;
+  created_at?: string;
+}
+
+export interface CoffeePricingSummary {
+  bagPrice: number;
+  bagWeightG: number | null;
+  currency: string;
+  pricePerKg: number | null;
+  estCupCost18g: number | null;
+  totalSpent: number;
+  pricedBagCount: number;
+}
+
+export function getCoffeePricingSummary(
+  bags: CoffeeBagPriceLike[] | null | undefined
+): CoffeePricingSummary | null {
+  if (!bags || bags.length === 0) return null;
+  const priced = bags.filter((b) => b.price != null && Number.isFinite(b.price) && b.price >= 0);
+  if (priced.length === 0) return null;
+
+  const statusOrder: Record<string, number> = { active: 0, unopened: 1, finished: 2 };
+  const sorted = [...priced].sort((a, b) => {
+    const sa = statusOrder[a.status] ?? 3;
+    const sb = statusOrder[b.status] ?? 3;
+    if (sa !== sb) return sa - sb;
+    const ta = a.created_at ? Date.parse(a.created_at) : 0;
+    const tb = b.created_at ? Date.parse(b.created_at) : 0;
+    return tb - ta;
+  });
+
+  const ref = sorted[0];
+  const bagPrice = ref.price as number;
+  const bagWeightG = ref.initial_weight_g && ref.initial_weight_g > 0 ? ref.initial_weight_g : null;
+  const currency = ref.currency || "EUR";
+  const pricePerKg = computePricePerKg(bagPrice, bagWeightG);
+  const estCupCost18g = computeCupCost(18, bagPrice, bagWeightG);
+  const totalSpent =
+    Math.round(priced.reduce((sum, b) => sum + (b.price ?? 0), 0) * 100) / 100;
+
+  return {
+    bagPrice,
+    bagWeightG,
+    currency,
+    pricePerKg,
+    estCupCost18g,
+    totalSpent,
+    pricedBagCount: priced.length,
+  };
+}
+
 export interface TimerState {
   accumulatedMs: number;
   startedAtMs: number | null;

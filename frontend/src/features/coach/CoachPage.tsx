@@ -93,11 +93,17 @@ export function CoachPage() {
           <Badge tone={aiActive ? "olive" : "neutral"}>
             {aiActive ? `${aiConfig?.provider} · ${aiConfig?.model_name || "default"}` : t("coach.modeDeterministic")}
           </Badge>
-          <Link to="/settings">
-            <Button size="sm" variant="secondary">
-              <Settings className="w-3.5 h-3.5" />
-              {t("coach.configureAI")}
-            </Button>
+          <Link
+            to="/settings"
+            className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              color: "var(--text-primary)",
+              borderColor: "var(--border-strong)",
+            }}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            {t("coach.configureAI")}
           </Link>
         </div>
       </header>

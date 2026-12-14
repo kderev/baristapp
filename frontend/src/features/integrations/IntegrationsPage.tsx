@@ -87,7 +87,9 @@ export function IntegrationsPage() {
       const res = await api.importFullData({ ...parsed, confirm_merge: importConfirm });
       void queryClient.invalidateQueries();
       notify(
-        `Import OK: +${res.imported_coffees} cafés, +${res.imported_extractions} extractions (${res.skipped_extractions} doublons ignorés)`
+        isFr
+          ? `Import OK : +${res.imported_coffees} cafés, +${res.imported_extractions} extractions (${res.skipped_extractions} doublons ignorés)`
+          : `Import OK: +${res.imported_coffees} coffees, +${res.imported_extractions} extractions (${res.skipped_extractions} duplicates skipped)`
       );
     } catch (err) {
       notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
@@ -151,29 +153,41 @@ export function IntegrationsPage() {
           {isFr ? "Importation & Exportation des données" : "Import & Export Data"}
         </h2>
         <div className="flex flex-wrap gap-2">
-          <a href="/api/v1/data/export/extractions.csv" download>
-            <Button size="sm" variant="secondary">
-              <Download className="w-4 h-4" />
-              Extractions (CSV)
-            </Button>
+          <a
+            href="/api/v1/data/export/extractions.csv"
+            download
+            className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+            style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)", borderColor: "var(--border-strong)" }}
+          >
+            <Download className="w-4 h-4" />
+            Extractions (CSV)
           </a>
-          <a href="/api/v1/data/export/coffees.csv" download>
-            <Button size="sm" variant="secondary">
-              <Download className="w-4 h-4" />
-              {isFr ? "Cafés (CSV)" : "Coffees (CSV)"}
-            </Button>
+          <a
+            href="/api/v1/data/export/coffees.csv"
+            download
+            className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+            style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)", borderColor: "var(--border-strong)" }}
+          >
+            <Download className="w-4 h-4" />
+            {isFr ? "Cafés (CSV)" : "Coffees (CSV)"}
           </a>
-          <a href="/api/v1/data/export/recipes.json" download>
-            <Button size="sm" variant="secondary">
-              <Download className="w-4 h-4" />
-              {isFr ? "Recettes (JSON)" : "Recipes (JSON)"}
-            </Button>
+          <a
+            href="/api/v1/data/export/recipes.json"
+            download
+            className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+            style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)", borderColor: "var(--border-strong)" }}
+          >
+            <Download className="w-4 h-4" />
+            {isFr ? "Recettes (JSON)" : "Recipes (JSON)"}
           </a>
-          <a href="/api/v1/data/export/full.json" download>
-            <Button size="sm">
-              <Download className="w-4 h-4" />
-              {isFr ? "Export complet (JSON)" : "Full export (JSON)"}
-            </Button>
+          <a
+            href="/api/v1/data/export/full.json"
+            download
+            className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full hover:opacity-90"
+            style={{ backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }}
+          >
+            <Download className="w-4 h-4" />
+            {isFr ? "Export complet (JSON)" : "Full export (JSON)"}
           </a>
         </div>
 

@@ -155,7 +155,7 @@ def compute_extraction_costs(
 
 
 def sync_bag_expense(db: Session, user_id: str, coffee: Coffee, bag: CoffeeBag) -> BudgetExpense | None:
-    """Create or update the linked BudgetExpense when a CoffeeBag has a positive price."""
+    """Create, update, or remove the linked BudgetExpense when a CoffeeBag price changes."""
     existing = db.scalar(
         select(BudgetExpense).where(
             BudgetExpense.user_id == user_id,
@@ -163,7 +163,9 @@ def sync_bag_expense(db: Session, user_id: str, coffee: Coffee, bag: CoffeeBag) 
         )
     )
     if bag.price is None or bag.price <= 0:
-        return existing
+        if existing is not None:
+            db.delete(existing)
+        return None
 
     p_date = bag.purchase_date or bag.roast_date or bag.opened_date or date.today()
     qty = bag.initial_weight_g if bag.initial_weight_g and bag.initial_weight_g > 0 else 1.0
@@ -193,8 +195,54 @@ def sync_bag_expense(db: Session, user_id: str, coffee: Coffee, bag: CoffeeBag) 
         existing.unit = unit
         existing.purchase_date = p_date
         existing.vendor = coffee.roaster
+        existing.notes = bag.lot_notes
         db.add(existing)
     return existing
+
+
+def recompute_bag_extraction_costs(db: Session, user_id: str, bag: CoffeeBag) -> int:
+    """Recompute stored extraction costs for shots linked to a bag after its price or weight changes."""
+    shots = list(
+        db.scalars(
+            select(Extraction).where(
+                Extraction.user_id == user_id,
+                Extraction.coffee_bag_id == bag.id,
+            )
+        )
+    )
+    if not shots:
+        return 0
+
+    settings = get_or_create_budget_settings(db, user_id)
+    machine_ids = {s.machine_id for s in shots if s.machine_id}
+    grinder_ids = {s.grinder_id for s in shots if s.grinder_id}
+    machines = (
+        {m.id: m for m in db.scalars(select(Machine).where(Machine.id.in_(machine_ids)))}
+        if machine_ids
+        else {}
+    )
+    grinders = (
+        {g.id: g for g in db.scalars(select(Grinder).where(Grinder.id.in_(grinder_ids)))}
+        if grinder_ids
+        else {}
+    )
+
+    for shot in shots:
+        bean_c, direct_c, full_c, cur = compute_extraction_costs(
+            dose_g=shot.dose_g,
+            bag=bag,
+            machine=machines.get(shot.machine_id) if shot.machine_id else None,
+            grinder=grinders.get(shot.grinder_id) if shot.grinder_id else None,
+            extra_ingredients_cost=shot.extra_ingredients_cost,
+            consumables_cost=shot.consumables_cost,
+            settings=settings,
+        )
+        shot.estimated_cost = bean_c
+        shot.direct_cost = direct_c
+        shot.full_cost = full_c
+        shot.estimated_cost_currency = cur
+        db.add(shot)
+    return len(shots)
 
 
 def sync_equipment_expense(
@@ -807,6 +855,98 @@ def build_budget_dashboard(
             )
     best_value_origins.sort(key=lambda x: (-(x["value_score"] or 0), -x["avg_rating"]))
 
+    # Per-coffee pricing ledger (all coffees with at least one priced bag, even before ratings exist)
+    all_coffee_ext_stats: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"costs": [], "ratings": [], "cups": 0}
+    )
+    for ex in all_extractions:
+        if not ex.coffee_id:
+            continue
+        st = all_coffee_ext_stats[ex.coffee_id]
+        st["cups"] += 1
+        bag = bag_by_id.get(ex.coffee_bag_id) if ex.coffee_bag_id else None
+        machine = machine_by_id.get(ex.machine_id) if ex.machine_id else None
+        grinder = grinder_by_id.get(ex.grinder_id) if ex.grinder_id else None
+        _, direct_c, _, _ = compute_extraction_costs(
+            dose_g=ex.dose_g,
+            bag=bag,
+            machine=machine,
+            grinder=grinder,
+            extra_ingredients_cost=ex.extra_ingredients_cost,
+            consumables_cost=ex.consumables_cost,
+            settings=settings,
+        )
+        eff_direct = (
+            ex.direct_cost
+            if ex.direct_cost is not None
+            else (direct_c if direct_c is not None else ex.estimated_cost)
+        )
+        if eff_direct is not None:
+            st["costs"].append(_d(eff_direct))
+        if ex.tasting and ex.tasting.overall_rating is not None:
+            st["ratings"].append(float(ex.tasting.overall_rating))
+
+    coffee_prices: list[dict[str, Any]] = []
+    status_rank = {"active": 0, "in_stock": 1, "finished": 2, "wishlist": 3}
+    for c in coffees:
+        priced_bags = [b for b in c.bags if b.price is not None and b.price >= 0]
+        if not priced_bags:
+            continue
+        # Prefer active priced bag, then unopened, then newest priced bag
+        bag_rank = {"active": 0, "unopened": 1, "finished": 2}
+        sorted_bags = sorted(
+            priced_bags,
+            key=lambda b: (
+                bag_rank.get(b.status, 3),
+                -(b.created_at.timestamp() if b.created_at else 0.0),
+            ),
+        )
+        ref_bag = sorted_bags[0]
+        total_spent_dec = sum((_d(b.price) for b in priced_bags), Decimal("0"))
+        price_per_kg: float | None = None
+        est_cup_18g: float | None = None
+        if ref_bag.price is not None and ref_bag.initial_weight_g and ref_bag.initial_weight_g > 0:
+            price_per_kg = _money((_d(ref_bag.price) / _d(ref_bag.initial_weight_g)) * Decimal("1000"))
+            est_cup_18g = _money((_d(ref_bag.price) / _d(ref_bag.initial_weight_g)) * Decimal("18"))
+
+        ext_st = all_coffee_ext_stats.get(c.id)
+        real_avg_cup = (
+            _money(sum(ext_st["costs"], Decimal("0")) / _d(len(ext_st["costs"])))
+            if ext_st and ext_st["costs"]
+            else None
+        )
+        avg_rating_val = (
+            round(sum(ext_st["ratings"]) / len(ext_st["ratings"]), 1)
+            if ext_st and ext_st["ratings"]
+            else c.personal_rating
+        )
+        coffee_prices.append(
+            {
+                "coffee_id": c.id,
+                "name": c.name,
+                "roaster": c.roaster,
+                "origin": c.origin_country,
+                "status": c.status,
+                "latest_bag_price": _money(_d(ref_bag.price)),
+                "latest_bag_weight_g": ref_bag.initial_weight_g,
+                "currency": ref_bag.currency or currency,
+                "price_per_kg": price_per_kg,
+                "avg_cup_cost": real_avg_cup,
+                "est_cup_cost_18g": est_cup_18g,
+                "total_spent": _money(total_spent_dec),
+                "bags_count": len(priced_bags),
+                "cups": ext_st["cups"] if ext_st else 0,
+                "avg_rating": avg_rating_val,
+            }
+        )
+    coffee_prices.sort(
+        key=lambda item: (
+            status_rank.get(item["status"], 9),
+            item["price_per_kg"] if item["price_per_kg"] is not None else 999999.0,
+            item["name"].lower(),
+        )
+    )
+
     total_grams = round(
         sum(ex.dose_g for ex in period_extractions if ex.dose_g and ex.dose_g > 0), 1
     )
@@ -897,6 +1037,7 @@ def build_budget_dashboard(
         "equipment_roi": equipment_roi,
         "category_breakdown": category_breakdown,
         "spend_series": spend_series,
+        "coffee_prices": coffee_prices,
         "best_value_coffees": best_value_coffees[:8],
         "best_value_origins": best_value_origins[:8],
         "budget_history": [

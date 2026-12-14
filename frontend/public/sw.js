@@ -1,4 +1,4 @@
-const CACHE_NAME = "baristapp-shell-v2";
+const CACHE_NAME = "baristapp-shell-v3";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -41,9 +41,10 @@ self.addEventListener("fetch", (event) => {
   // Navigation requests: network-first (refreshing cached /index.html), fall back to app shell or offline page
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-cache" })
         .then((res) => {
-          if (res && res.status === 200 && res.type === "basic") {
+          const ct = res.headers.get("content-type") || "";
+          if (res && res.status === 200 && res.type === "basic" && ct.includes("text/html")) {
             const copy = res.clone();
             event.waitUntil(
               caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy))
@@ -61,13 +62,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: cache-first, refresh in background safely
+  // Never cache sw.js or manifest in the runtime cache
+  if (url.pathname === "/sw.js" || url.pathname === "/manifest.webmanifest") {
+    return;
+  }
+
+  // Static same-origin assets: cache-first for fingerprinted /assets/*, network-first otherwise
   if (url.origin === self.location.origin) {
+    const isHashedAsset = url.pathname.startsWith("/assets/");
     event.respondWith(
       caches.match(request).then((cached) => {
         const networkFetch = fetch(request)
           .then((res) => {
-            if (res && res.status === 200 && res.type === "basic") {
+            const ct = res.headers.get("content-type") || "";
+            const isUnexpectedHtml = isHashedAsset && ct.includes("text/html");
+            if (res && res.status === 200 && res.type === "basic" && !isUnexpectedHtml) {
               const copy = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
             }
@@ -76,7 +85,9 @@ self.addEventListener("fetch", (event) => {
           .catch(() => cached || new Response("Offline", { status: 503 }));
 
         if (cached) {
-          event.waitUntil(networkFetch);
+          if (!isHashedAsset) {
+            event.waitUntil(networkFetch);
+          }
           return cached;
         }
         return networkFetch;

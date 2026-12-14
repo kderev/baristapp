@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   Coffee,
@@ -27,6 +28,7 @@ import {
   YAxis,
 } from "recharts";
 import { api, getUploadUrl } from "@/lib/api";
+import { formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -78,20 +80,6 @@ const DEFAULT_DRINK_LABELS: Record<string, { fr: string; en: string }> = {
   filter: { fr: "Café filtre", en: "Filter coffee" },
   cold_brew: { fr: "Cold Brew", en: "Cold Brew" },
 };
-
-function formatCurrency(amount: number | null | undefined, currency = "EUR", locale = "fr"): string {
-  if (amount == null || Number.isNaN(amount)) return "—";
-  try {
-    return new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-}
 
 export function BudgetPage() {
   const { locale, t } = useI18n();
@@ -326,6 +314,7 @@ export function BudgetPage() {
     : [];
   const spendSeries: Array<Record<string, any>> = Array.isArray(d.spend_series) ? d.spend_series : [];
   const equipmentRoi: Array<Record<string, any>> = Array.isArray(d.equipment_roi) ? d.equipment_roi : [];
+  const coffeePrices: Array<Record<string, any>> = Array.isArray(d.coffee_prices) ? d.coffee_prices : [];
   const bestCoffees: Array<Record<string, any>> = Array.isArray(d.best_value_coffees)
     ? d.best_value_coffees
     : [];
@@ -465,7 +454,7 @@ export function BudgetPage() {
           {tab === "overview" && (
             <div className="flex flex-col gap-6">
               {/* Primary KPI Strip */}
-              <div className="surface-card rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x overflow-hidden">
+              <div className="surface-card rounded-2xl grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
                 {[
                   {
                     label: isFr ? "Dépenses du mois" : "This month",
@@ -499,12 +488,16 @@ export function BudgetPage() {
                     value: `${kpis.cups_prepared ?? 0}`,
                     sub: `${kpis.grams_consumed ?? 0} g ${isFr ? "consommés" : "brewed"}`,
                   },
-                ].map((item) => (
-                  <div key={item.label} className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
+                ].map((item, idx) => (
+                  <div
+                    key={item.label}
+                    className={`px-4 sm:px-5 py-4 ${idx >= 2 ? "border-t lg:border-t-0" : ""} ${idx % 2 === 1 ? "border-l" : ""} ${idx > 0 ? "lg:border-l" : ""}`}
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
                     <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                       {item.label}
                     </div>
-                    <div className="font-telemetry text-2xl font-semibold mt-1 tracking-tight">
+                    <div className="font-telemetry text-xl sm:text-2xl font-semibold mt-1 tracking-tight">
                       {item.value}
                     </div>
                     {item.sub && (
@@ -567,6 +560,102 @@ export function BudgetPage() {
                 </Card>
               )}
 
+              {/* Dedicated Price & Cost per Coffee Ledger */}
+              <Card className="flex flex-col gap-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Coffee className="w-4 h-4" style={{ color: "var(--accent-warm)" }} />
+                    <h2 className="font-editorial text-xl font-medium">
+                      {isFr ? "Prix & coût par café" : "Price & cost per coffee"}
+                    </h2>
+                  </div>
+                  <Badge tone="neutral" className="font-telemetry">
+                    {coffeePrices.length} {isFr ? "café(s) chiffré(s)" : "priced coffee(s)"}
+                  </Badge>
+                </div>
+
+                {coffeePrices.length === 0 ? (
+                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                    {isFr
+                      ? "Renseignez le prix et le poids de vos paquets dans Mes cafés pour comparer le prix au kilo et le coût par tasse de chaque café."
+                      : "Enter bag prices and weights in My coffees to compare price per kg and cup cost across your beans."}
+                  </p>
+                ) : (
+                  <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                    {coffeePrices.map((c) => {
+                      const cCur = (c.currency as string) || cur;
+                      const cupValue = c.avg_cup_cost ?? c.est_cup_cost_18g;
+                      const isEstCup = c.avg_cup_cost == null && c.est_cup_cost_18g != null;
+                      return (
+                        <Link
+                          key={c.coffee_id}
+                          to={`/coffees/${c.coffee_id}`}
+                          className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[var(--bg-subtle)]/45 -mx-2 px-2 rounded-xl transition-colors"
+                          style={{ borderColor: "var(--border-subtle)" }}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-sm truncate">{c.name}</span>
+                              {c.status === "active" && (
+                                <Badge tone="olive">{t("coffees.statuses.active")}</Badge>
+                              )}
+                            </div>
+                            <div className="text-xs mt-0.5 truncate" style={{ color: "var(--text-muted)" }}>
+                              {[
+                                c.roaster,
+                                c.origin,
+                                `${c.bags_count} ${isFr ? "lot(s)" : "bag(s)"}`,
+                                c.cups > 0 ? `${c.cups} ${isFr ? "tasse(s)" : "cup(s)"}` : null,
+                                c.avg_rating != null ? `★ ${c.avg_rating}/10` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 sm:flex sm:items-center gap-3 sm:gap-5 font-telemetry text-xs shrink-0">
+                            <div className="sm:text-right">
+                              <div className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
+                                {formatCurrency(c.latest_bag_price, cCur, locale)}
+                              </div>
+                              <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                                {c.latest_bag_weight_g ? `${c.latest_bag_weight_g} g` : isFr ? "paquet" : "bag"}
+                              </div>
+                            </div>
+                            <div className="sm:text-right">
+                              <div className="font-semibold text-sm" style={{ color: "var(--accent-warm)" }}>
+                                {c.price_per_kg != null
+                                  ? `${formatCurrency(c.price_per_kg, cCur, locale)}/kg`
+                                  : "—"}
+                              </div>
+                              <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                                {isFr ? "au kilo" : "per kg"}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-semibold text-sm" style={{ color: "var(--accent-sage)" }}>
+                                {cupValue != null
+                                  ? `${isEstCup ? "~" : ""}${formatCurrency(cupValue, cCur, locale)}`
+                                  : "—"}
+                              </div>
+                              <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                                {isEstCup
+                                  ? isFr
+                                    ? "est. 18 g"
+                                    : "est. 18 g"
+                                  : isFr
+                                    ? "/ tasse"
+                                    : "/ cup"}
+                              </div>
+                            </div>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </Card>
+
               {/* Charts Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <Card className="flex flex-col gap-3">
@@ -590,12 +679,20 @@ export function BudgetPage() {
                           <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
                           <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
                           <Tooltip
+                            cursor={{ fill: "rgba(181, 97, 44, 0.14)" }}
+                            formatter={(value: unknown) => [
+                              formatCurrency(Number(value), cur, locale),
+                              isFr ? "Dépenses" : "Spend",
+                            ]}
                             contentStyle={{
                               backgroundColor: "var(--bg-surface)",
-                              borderColor: "var(--border-subtle)",
+                              borderColor: "var(--border-strong)",
+                              color: "var(--text-primary)",
                               borderRadius: 12,
                               fontSize: 12,
                             }}
+                            labelStyle={{ color: "var(--text-secondary)" }}
+                            itemStyle={{ color: "var(--text-primary)" }}
                           />
                           <Bar dataKey="amount" fill="#B5612C" radius={[6, 6, 0, 0]} />
                         </BarChart>
@@ -613,16 +710,16 @@ export function BudgetPage() {
                       {isFr ? "Aucune dépense sur cette période." : "No expenses in this period."}
                     </p>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                      <div className="h-48 w-full">
+                    <div className="flex flex-col gap-4">
+                      <div className="h-44 w-full">
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie
                               data={categoryBreakdown}
                               dataKey="amount"
                               nameKey="category"
-                              innerRadius={42}
-                              outerRadius={74}
+                              innerRadius={40}
+                              outerRadius={70}
                               paddingAngle={2}
                             >
                               {categoryBreakdown.map((entry) => (
@@ -633,17 +730,26 @@ export function BudgetPage() {
                               ))}
                             </Pie>
                             <Tooltip
-                              formatter={(value: unknown) =>
-                                formatCurrency(Number(value), cur, locale)
-                              }
+                              formatter={(value: unknown, name: unknown) => [
+                                formatCurrency(Number(value), cur, locale),
+                                catLabel(String(name ?? "")),
+                              ]}
+                              contentStyle={{
+                                backgroundColor: "var(--bg-surface)",
+                                borderColor: "var(--border-strong)",
+                                color: "var(--text-primary)",
+                                borderRadius: 12,
+                                fontSize: 12,
+                              }}
+                              itemStyle={{ color: "var(--text-primary)" }}
                             />
                           </PieChart>
                         </ResponsiveContainer>
                       </div>
-                      <div className="flex flex-col gap-2">
+                      <div className="flex flex-col gap-2 min-w-0">
                         {categoryBreakdown.map((entry) => (
-                          <div key={entry.category} className="flex items-center justify-between gap-2 text-xs">
-                            <span className="inline-flex items-center gap-2 truncate">
+                          <div key={entry.category} className="flex items-center justify-between gap-3 text-xs">
+                            <span className="inline-flex items-center gap-2 min-w-0">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
                                 style={{ backgroundColor: CATEGORY_COLORS[entry.category] || "#8A7B6E" }}
@@ -689,7 +795,7 @@ export function BudgetPage() {
                           <div className="text-right font-telemetry shrink-0">
                             <div className="font-semibold">{c.avg_rating}/10</div>
                             <div style={{ color: "var(--accent-sage)" }}>
-                              {formatCurrency(c.avg_cup_cost, cur, locale)}/cup
+                              {formatCurrency(c.avg_cup_cost, cur, locale)}/{isFr ? "tasse" : "cup"}
                             </div>
                           </div>
                         </div>
@@ -724,7 +830,7 @@ export function BudgetPage() {
                           <div className="text-right font-telemetry">
                             <div className="font-semibold">{o.avg_rating}/10</div>
                             <div style={{ color: "var(--accent-sage)" }}>
-                              {formatCurrency(o.avg_cup_cost, cur, locale)}/cup
+                              {formatCurrency(o.avg_cup_cost, cur, locale)}/{isFr ? "tasse" : "cup"}
                             </div>
                           </div>
                         </div>
@@ -1169,17 +1275,31 @@ export function BudgetPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
-                  <a href={api.getBudgetExpensesCsvUrl()} download="baristapp-budget-expenses.csv">
-                    <Button variant="secondary" size="sm">
-                      <Download className="w-3.5 h-3.5" />
-                      {isFr ? "Dépenses CSV" : "Expenses CSV"}
-                    </Button>
+                  <a
+                    href={api.getBudgetExpensesCsvUrl()}
+                    download="baristapp-budget-expenses.csv"
+                    className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      color: "var(--text-primary)",
+                      borderColor: "var(--border-strong)",
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {isFr ? "Dépenses CSV" : "Expenses CSV"}
                   </a>
-                  <a href={api.getBudgetSummaryCsvUrl(period)} download="baristapp-budget-summary.csv">
-                    <Button variant="secondary" size="sm">
-                      <Download className="w-3.5 h-3.5" />
-                      {isFr ? "Statistiques CSV" : "Summary CSV"}
-                    </Button>
+                  <a
+                    href={api.getBudgetSummaryCsvUrl(period)}
+                    download="baristapp-budget-summary.csv"
+                    className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      color: "var(--text-primary)",
+                      borderColor: "var(--border-strong)",
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {isFr ? "Statistiques CSV" : "Summary CSV"}
                   </a>
                 </div>
               </Card>
@@ -1257,6 +1377,7 @@ export function BudgetPage() {
                 type="number"
                 step="0.01"
                 min="0"
+                inputMode="decimal"
                 required
                 value={expPrice}
                 onChange={(e) => setExpPrice(e.target.value)}
@@ -1264,16 +1385,18 @@ export function BudgetPage() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <Field label={isFr ? "Quantité" : "Quantity"}>
-              <Input type="number" step="0.1" min="0.01" value={expQty} onChange={(e) => setExpQty(e.target.value)} />
+              <Input type="number" step="0.1" min="0.01" inputMode="decimal" value={expQty} onChange={(e) => setExpQty(e.target.value)} />
             </Field>
             <Field label={isFr ? "Unité" : "Unit"}>
               <Input placeholder="g / L / pcs" value={expUnit} onChange={(e) => setExpUnit(e.target.value)} />
             </Field>
-            <Field label={isFr ? "Date d'achat" : "Purchase date"}>
-              <Input type="date" required value={expDate} onChange={(e) => setExpDate(e.target.value)} />
-            </Field>
+            <div className="col-span-2 sm:col-span-1">
+              <Field label={isFr ? "Date d'achat" : "Purchase date"}>
+                <Input type="date" required value={expDate} onChange={(e) => setExpDate(e.target.value)} />
+              </Field>
+            </div>
           </div>
 
           <Field label={isFr ? "Vendeur / Torréfacteur" : "Vendor / Roaster"}>

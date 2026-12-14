@@ -3,14 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Award, BookOpen, Copy, GitCompare, Heart, Play, Plus, Star, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatBrewRatio } from "@/lib/calculations";
+import { formatBrewRatio, formatCurrency } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { Extraction } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, Modal, Select, Skeleton } from "@/components/ui/Primitives";
 
 export function ExtractionsHistoryPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isFr = locale !== "en";
   const { notify } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -41,6 +42,7 @@ export function ExtractionsHistoryPage() {
     void queryClient.invalidateQueries({ queryKey: ["extractions"] });
     void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
     void queryClient.invalidateQueries({ queryKey: ["coffees"] });
+    void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
   };
 
   const duplicateMutation = useMutation({
@@ -49,12 +51,14 @@ export function ExtractionsHistoryPage() {
       invalidate();
       notify(t("extractions.duplicate"));
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const patchMutation = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       api.updateExtraction(id, payload),
     onSuccess: () => invalidate(),
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const deleteMutation = useMutation({
@@ -63,6 +67,7 @@ export function ExtractionsHistoryPage() {
       invalidate();
       notify(t("app.delete"));
     },
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const toggleSelect = (id: string) => {
@@ -96,7 +101,7 @@ export function ExtractionsHistoryPage() {
         <Select
           value={coffeeFilter}
           onChange={(e) => setCoffeeFilter(e.target.value)}
-          className="w-48"
+          className="w-full sm:w-48"
         >
           <option value="">{t("app.all")} ({t("nav.coffees")})</option>
           {coffees.map((c) => (
@@ -109,7 +114,7 @@ export function ExtractionsHistoryPage() {
         <Select
           value={methodFilter}
           onChange={(e) => setMethodFilter(e.target.value)}
-          className="w-40"
+          className="w-full sm:w-40"
         >
           <option value="">{t("app.all")} ({t("extractions.fields.method")})</option>
           {(["espresso", "ristretto", "lungo", "v60", "aeropress", "chemex", "french_press", "cold_brew"] as const).map((m) => (
@@ -161,6 +166,7 @@ export function ExtractionsHistoryPage() {
         <div className="flex flex-col gap-3">
           {extractions.map((shot) => {
             const isSelected = selectedIds.includes(shot.id);
+            const shotCost = shot.direct_cost ?? shot.estimated_cost;
             return (
               <Card key={shot.id} className="p-4 flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
@@ -178,6 +184,11 @@ export function ExtractionsHistoryPage() {
                           {shot.coffee_name_snapshot || t(`extractions.methods.${shot.method}`)}
                         </span>
                         <Badge>{t(`extractions.methods.${shot.method}`)}</Badge>
+                        {shotCost != null && (
+                          <Badge tone="olive" className="font-telemetry">
+                            {formatCurrency(shotCost, shot.estimated_cost_currency || "EUR", locale)}
+                          </Badge>
+                        )}
                         {shot.is_reference && (
                           <Badge tone="olive">
                             <Award className="w-3 h-3" />
@@ -186,7 +197,7 @@ export function ExtractionsHistoryPage() {
                         )}
                       </div>
                       <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-                        {new Date(shot.extracted_at).toLocaleString()}
+                        {new Date(shot.extracted_at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}
                         {shot.machine_name_snapshot ? ` · ${shot.machine_name_snapshot}` : ""}
                         {shot.grinder_name_snapshot ? ` · ${shot.grinder_name_snapshot}` : ""}
                       </div>
@@ -204,23 +215,23 @@ export function ExtractionsHistoryPage() {
                 {/* Telemetry row */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-telemetry text-xs">
                   <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                    <span style={{ color: "var(--text-muted)" }}>Dose: </span>
+                    <span style={{ color: "var(--text-muted)" }}>{isFr ? "Dose : " : "Dose: "}</span>
                     <strong>{shot.dose_g != null ? `${shot.dose_g}g` : "—"}</strong>
                   </div>
                   <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                    <span style={{ color: "var(--text-muted)" }}>Out: </span>
+                    <span style={{ color: "var(--text-muted)" }}>{isFr ? "Tasse : " : "Out: "}</span>
                     <strong>{shot.yield_g != null ? `${shot.yield_g}g` : "—"}</strong>
                   </div>
                   <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                    <span style={{ color: "var(--text-muted)" }}>Time: </span>
+                    <span style={{ color: "var(--text-muted)" }}>{isFr ? "Durée : " : "Time: "}</span>
                     <strong>{shot.duration_s != null ? `${shot.duration_s}s` : "—"}</strong>
                   </div>
                   <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "var(--bg-subtle)" }}>
                     <span style={{ color: "var(--text-muted)" }}>Ratio: </span>
                     <strong>{formatBrewRatio(shot.brew_ratio)}</strong>
                   </div>
-                  <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                    <span style={{ color: "var(--text-muted)" }}>Grind: </span>
+                  <div className="rounded-xl px-3 py-2 col-span-2 sm:col-span-1" style={{ backgroundColor: "var(--bg-subtle)" }}>
+                    <span style={{ color: "var(--text-muted)" }}>{isFr ? "Mouture : " : "Grind: "}</span>
                     <strong>
                       {shot.grind_setting ? `${shot.grind_setting} ${shot.grinder_unit_snapshot ?? ""}` : "—"}
                     </strong>
@@ -257,12 +268,16 @@ export function ExtractionsHistoryPage() {
                     size="sm"
                     variant="ghost"
                     onClick={async () => {
-                      await api.createRecipeFromExtraction(shot.id);
-                      void queryClient.invalidateQueries({ queryKey: ["recipes"] });
-                      notify("→ Recettes");
+                      try {
+                        await api.createRecipeFromExtraction(shot.id);
+                        void queryClient.invalidateQueries({ queryKey: ["recipes"] });
+                        notify(isFr ? "Ajouté aux recettes" : "Saved to recipes");
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                      }
                     }}
                   >
-                    + Recette
+                    {isFr ? "+ Recette" : "+ Recipe"}
                   </Button>
                   <Button
                     size="sm"
@@ -309,7 +324,7 @@ export function ExtractionsHistoryPage() {
                   <th key={s.id} className="py-2 px-2 font-semibold">
                     {s.coffee_name_snapshot || s.method}
                     <div className="font-normal text-[10px]" style={{ color: "var(--text-muted)" }}>
-                      {new Date(s.extracted_at).toLocaleDateString()}
+                      {new Date(s.extracted_at).toLocaleDateString(locale)}
                     </div>
                   </th>
                 ))}
