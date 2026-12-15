@@ -198,6 +198,9 @@ export function DialInPage() {
                 <option value="ristretto">{t("extractions.methods.ristretto")}</option>
                 <option value="lungo">{t("extractions.methods.lungo")}</option>
                 <option value="v60">{t("extractions.methods.v60")}</option>
+                {(["chemex", "french_press", "cold_brew", "moka"] as const).map((key) => (
+                  <option key={key} value={key}>{t(`extractions.methods.${key}`)}</option>
+                ))}
                 <option value="aeropress">{t("extractions.methods.aeropress")}</option>
               </Select>
             </Field>

@@ -32,6 +32,7 @@ export type BrewMethod =
   | "aeropress"
   | "chemex"
   | "french_press"
+  | "moka"
   | "cold_brew"
   | "other";
 
@@ -337,6 +338,9 @@ export interface ActiveCoffeeSummary {
 
 export type RecommendationConfidence = "low" | "medium" | "high";
 export type AdjustmentVariable =
+  | "grind_between"
+  | "steep_longer"
+  | "steep_shorter"
   | "grind_finer"
   | "grind_coarser"
   | "yield_longer"
@@ -357,6 +361,8 @@ export interface BaristaRecommendation {
   keep_constant: string[];
   expected_result: string;
   how_to_evaluate: string;
+  next_target?: string | null;
+  context_note?: string | null;
   missing_info: string[];
 }
 

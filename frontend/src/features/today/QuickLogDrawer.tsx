@@ -7,8 +7,16 @@ import { useOfflineSync } from "@/app/OfflineSyncProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { Extraction, DashboardToday } from "@/lib/types";
 import { Button, Input, Modal } from "@/components/ui/Primitives";
+import { RatingPicker, tapHaptic } from "@/components/tasting/RatingPicker";
 
-type ExpressTaste = "sour" | "balanced" | "bitter" | null;
+const sensoryOptions = {
+  sour: { acidity_quality: "unpleasant_sharp" },
+  balanced: { acidity_quality: "balanced", bitterness_quality: "balanced" },
+  bitter: { bitterness_quality: "excessive_harsh" },
+  watery: { mouthfeel: "watery" },
+  dry: { mouthfeel: "astringent_dry" },
+} as const;
+type ExpressTaste = keyof typeof sensoryOptions;
 
 function parsePositiveNumber(raw: string): number | null {
   if (!raw.trim()) return null;
@@ -25,8 +33,7 @@ export function QuickLogDrawer({
   onClose: () => void;
   dashboard: DashboardToday;
 }) {
-  const { locale } = useI18n();
-  const isFr = locale !== "en";
+  const { t } = useI18n();
   const { online, queueExtraction } = useOfflineSync();
   const { notify } = useToast();
   const queryClient = useQueryClient();
@@ -38,29 +45,20 @@ export function QuickLogDrawer({
   const [yieldG, setYieldG] = useState("");
   const [durationS, setDurationS] = useState("");
   const [grindSetting, setGrindSetting] = useState("");
-  const [rating, setRating] = useState<number>(8);
-  const [taste, setTaste] = useState<ExpressTaste>("balanced");
+  const [rating, setRating] = useState<number | null>(null);
+  const [taste, setTaste] = useState<ExpressTaste | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
     const justOpened = open && !wasOpenRef.current;
     wasOpenRef.current = open;
     if (!justOpened) return;
-    if (template) {
-      setDoseG(template.dose_g != null ? String(template.dose_g) : "");
-      setYieldG(template.yield_g != null ? String(template.yield_g) : "");
-      setDurationS(template.duration_s != null ? String(template.duration_s) : "");
-      setGrindSetting(template.grind_setting ?? "");
-      setRating(template.tasting?.overall_rating ?? 8);
-      setTaste("balanced");
-    } else {
-      setDoseG("");
-      setYieldG("");
-      setDurationS("");
-      setGrindSetting("");
-      setRating(8);
-      setTaste("balanced");
-    }
+    setDoseG(template?.dose_g != null ? String(template.dose_g) : "");
+    setYieldG(template?.yield_g != null ? String(template.yield_g) : "");
+    setDurationS(template?.duration_s != null ? String(template.duration_s) : "");
+    setGrindSetting(template?.grind_setting ?? "");
+    setRating(null);
+    setTaste(null);
   }, [open, template]);
 
   const saveMutation = useMutation({
@@ -71,10 +69,10 @@ export function QuickLogDrawer({
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
       void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
-      notify(isFr ? "Extraction express enregistrée !" : "Express shot logged!");
+      notify(t("quickLog.saved"));
       onClose();
     },
-    onError: (err) => notify(err instanceof Error ? err.message : "Error", "error"),
+    onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
   const adjustDuration = (delta: number) => {
@@ -84,28 +82,11 @@ export function QuickLogDrawer({
   };
 
   const handleSave = async () => {
-    const tastingPayload: Record<string, unknown> = {
+    const tastingPayload = rating === null && taste === null ? null : {
       overall_rating: rating,
+      ...(taste ? sensoryOptions[taste] : {}),
       aromas: [],
     };
-    if (taste === "sour") {
-      tastingPayload.acidity = 5;
-      tastingPayload.acidity_quality = "unpleasant_sharp";
-      tastingPayload.bitterness = 2;
-      tastingPayload.balance = 2;
-    } else if (taste === "bitter") {
-      tastingPayload.bitterness = 5;
-      tastingPayload.bitterness_quality = "excessive_harsh";
-      tastingPayload.acidity = 2;
-      tastingPayload.balance = 2;
-    } else if (taste === "balanced") {
-      tastingPayload.acidity = 3;
-      tastingPayload.acidity_quality = "balanced";
-      tastingPayload.bitterness = 3;
-      tastingPayload.bitterness_quality = "balanced";
-      tastingPayload.sweetness = 4;
-      tastingPayload.balance = 5;
-    }
 
     const resolvedCoffeeId = dashboard.active_coffee?.coffee_id ?? template?.coffee_id ?? null;
     const resolvedBagId = dashboard.active_coffee
@@ -130,7 +111,7 @@ export function QuickLogDrawer({
 
     if (!online) {
       await queueExtraction(payload);
-      notify(isFr ? "Enregistré hors connexion !" : "Saved offline!");
+      notify(t("quickLog.offline"));
       onClose();
       return;
     }
@@ -138,15 +119,13 @@ export function QuickLogDrawer({
     saveMutation.mutate(payload);
   };
 
-  const quickRatings = [6, 7, 7.5, 8, 8.5, 9, 9.5];
-
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={isFr ? "Tirage express" : "Express shot"}
+      title={t("quickLog.title")}
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4 pb-5 sm:pb-7 [overflow-wrap:anywhere]">
         {dashboard.active_coffee && (
           <div className="flex items-center justify-between gap-2 text-xs pb-3 border-b" style={{ borderColor: "var(--border-subtle)" }}>
             <span className="font-medium text-sm">{dashboard.active_coffee.name}</span>
@@ -159,45 +138,48 @@ export function QuickLogDrawer({
         {/* Dose / Yield / Grind quick row */}
         <div className="grid grid-cols-3 gap-2.5">
           <div>
-            <label className="eyebrow text-[10px] block mb-1">{isFr ? "Dose (g)" : "Dose (g)"}</label>
+            <label htmlFor="quick-doseG" className="eyebrow text-[10px] block mb-1">{t("extractions.fields.dose")}</label>
             <Input
               type="number"
               min="0"
               step="0.1"
               inputMode="decimal"
               className="font-telemetry text-base sm:text-sm"
+              id="quick-doseG"
               value={doseG}
               onChange={(e) => setDoseG(e.target.value)}
             />
           </div>
           <div>
-            <label className="eyebrow text-[10px] block mb-1">{isFr ? "Tasse (g)" : "Yield (g)"}</label>
+            <label htmlFor="quick-yieldG" className="eyebrow text-[10px] block mb-1">{t("quickLog.yield")}</label>
             <Input
               type="number"
               min="0"
               step="0.1"
               inputMode="decimal"
               className="font-telemetry text-base sm:text-sm"
+              id="quick-yieldG"
               value={yieldG}
               onChange={(e) => setYieldG(e.target.value)}
             />
           </div>
           <div>
-            <label className="eyebrow text-[10px] block mb-1">{isFr ? "Mouture" : "Grind"}</label>
+            <label htmlFor="quick-grindSetting" className="eyebrow text-[10px] block mb-1">{t("quickLog.grind")}</label>
             <Input
               className="font-telemetry text-base sm:text-sm"
+              id="quick-grindSetting"
               value={grindSetting}
               onChange={(e) => setGrindSetting(e.target.value)}
-              placeholder="Ex. 42"
+              placeholder={t("quickLog.settingExample")}
             />
           </div>
         </div>
 
         {/* Duration with -1s / +1s tactile steppers */}
         <div className="flex flex-col gap-1.5">
-          <span className="eyebrow text-[10px]">{isFr ? "Durée d'extraction (s)" : "Brew time (s)"}</span>
+          <label htmlFor="quick-durationS" className="eyebrow text-[10px]">{t("extractions.fields.duration")}</label>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => adjustDuration(-1)} aria-label="-1s">
+            <Button variant="secondary" size="sm" onClick={() => adjustDuration(-1)} aria-label={t("quickLog.minusSecond")}>
               <Minus className="w-4 h-4" />
             </Button>
             <Input
@@ -206,107 +188,54 @@ export function QuickLogDrawer({
               step="0.5"
               inputMode="decimal"
               className="font-telemetry text-center text-lg font-semibold"
+              id="quick-durationS"
               value={durationS}
               onChange={(e) => setDurationS(e.target.value)}
             />
-            <Button variant="secondary" size="sm" onClick={() => adjustDuration(1)} aria-label="+1s">
+            <Button variant="secondary" size="sm" onClick={() => adjustDuration(1)} aria-label={t("quickLog.plusSecond")}>
               <Plus className="w-4 h-4" />
             </Button>
           </div>
         </div>
 
-        {/* 3-button express taste diagnosis */}
-        <div className="flex flex-col gap-2">
-          <span className="eyebrow text-[10px]">{isFr ? "Ressenti rapide" : "Quick taste"}</span>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                ["sour", isFr ? "Trop acide" : "Too sour"],
-                ["balanced", isFr ? "Équilibré" : "Balanced"],
-                ["bitter", isFr ? "Trop amer" : "Too bitter"],
-              ] as const
-            ).map(([key, label]) => {
+        <fieldset className="min-w-0">
+          <legend className="eyebrow text-[10px] mb-2">{t("quickLog.taste")}</legend>
+          <div className="grid grid-cols-6 gap-1.5">
+            {(Object.keys(sensoryOptions) as ExpressTaste[]).map((key) => {
               const active = taste === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setTaste(key)}
-                  className="min-h-10 rounded-full text-xs font-medium border cursor-pointer"
-                  style={
-                    active
-                      ? {
-                          backgroundColor: key === "balanced" ? "var(--accent-sage)" : "var(--accent-warm)",
-                          color: "#FFFFFF",
-                          borderColor: "transparent",
-                        }
-                      : {
-                          backgroundColor: "var(--bg-canvas)",
-                          color: "var(--text-secondary)",
-                          borderColor: "var(--border-subtle)",
-                        }
-                  }
+                  aria-pressed={active}
+                  onClick={() => {
+                    tapHaptic();
+                    setTaste(active ? null : key);
+                  }}
+                  className="col-span-2 min-h-10 rounded-full text-xs font-medium border cursor-pointer active:scale-95 nth-[n+4]:col-span-3"
+                  style={{
+                    backgroundColor: active ? "var(--accent-primary)" : "var(--bg-canvas)",
+                    color: active ? "var(--accent-primary-fg)" : "var(--text-secondary)",
+                    borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
+                  }}
                 >
-                  {label}
+                  {t(`quickLog.${key}`)}
                 </button>
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
-        {/* Tactile rating pills */}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="eyebrow text-[10px]">{isFr ? "Note" : "Rating"}</span>
-            <span className="font-telemetry text-sm font-semibold" style={{ color: "var(--accent-warm)" }}>
-              {rating.toFixed(1)} / 10
-            </span>
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {quickRatings.map((r) => {
-              const active = rating === r;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRating(r)}
-                  className="min-h-10 rounded-xl text-xs font-telemetry font-medium border cursor-pointer"
-                  style={
-                    active
-                      ? {
-                          backgroundColor: "var(--accent-primary)",
-                          color: "var(--accent-primary-fg)",
-                          borderColor: "var(--accent-primary)",
-                        }
-                      : {
-                          backgroundColor: "var(--bg-canvas)",
-                          color: "var(--text-secondary)",
-                          borderColor: "var(--border-subtle)",
-                        }
-                  }
-                >
-                  {r}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <RatingPicker value={rating} onChange={setRating} />
 
         <Button
           size="lg"
-          variant="warm"
           disabled={saveMutation.isPending}
           onClick={() => void handleSave()}
           className="w-full"
         >
           <Zap className="w-4 h-4" />
-          {saveMutation.isPending
-            ? isFr
-              ? "Enregistrement..."
-              : "Saving..."
-            : isFr
-              ? "Enregistrer en 1 clic"
-              : "Save express shot"}
+          {saveMutation.isPending ? t("app.saving") : t("quickLog.save")}
         </Button>
       </div>
     </Modal>

@@ -1,4 +1,5 @@
-import { CheckCircle2, Compass, Info, Lock, Sliders } from "lucide-react";
+import { useId, useState } from "react";
+import { CheckCircle2, ChevronDown, Compass, Info, Lock, Sliders } from "lucide-react";
 import type { BaristaRecommendation } from "@/lib/types";
 import { useI18n } from "@/i18n";
 import { Badge, Card } from "@/components/ui/Primitives";
@@ -13,6 +14,10 @@ export function RecommendationCard({
   compact?: boolean;
 }) {
   const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const { action, next_target: target } = recommendation;
+  const targetIndex = target ? action.indexOf(target) : -1;
 
   const tone =
     recommendation.variable_to_change === "keep_recipe"
@@ -24,7 +29,7 @@ export function RecommendationCard({
   const accentColor = tone === "olive" ? "var(--accent-sage)" : "var(--accent-warm)";
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {recommendation.variable_to_change === "keep_recipe" ? (
@@ -56,8 +61,30 @@ export function RecommendationCard({
           color: "var(--text-primary)",
         }}
       >
-        {recommendation.action}
+        {target && (
+          <div className="eyebrow text-[10px] mb-1" style={{ color: "var(--text-secondary)" }}>
+            {t("recommendations.target")}
+          </div>
+        )}
+        {target && targetIndex >= 0 ? (
+          <>
+            {action.slice(0, targetIndex)}
+            <strong className="font-telemetry">{target}</strong>
+            {action.slice(targetIndex + target.length)}
+          </>
+        ) : (
+          <>
+            {target && <strong className="block font-telemetry">{target}</strong>}
+            {action}
+          </>
+        )}
       </blockquote>
+
+      {recommendation.context_note && (
+        <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          {recommendation.context_note}
+        </p>
+      )}
 
       {/* Structured explanation */}
       <div
@@ -71,9 +98,24 @@ export function RecommendationCard({
           <div className="eyebrow text-[10px] mb-1">{t("recommendations.why")}</div>
           <p style={{ color: "var(--text-secondary)" }}>{recommendation.why}</p>
         </div>
+      </div>
 
-        {!compact && (
-          <>
+      {compact && (
+        <button
+          type="button"
+          className="inline-flex min-h-10 items-center gap-1.5 self-start text-sm font-medium cursor-pointer hover:underline"
+          style={{ color: "var(--accent-primary)" }}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {t(expanded ? "recommendations.hideDetails" : "recommendations.showDetails")}
+          <ChevronDown aria-hidden className={expanded ? "size-4 rotate-180" : "size-4"} />
+        </button>
+      )}
+      <div id={detailsId} hidden={compact && !expanded}>
+        {(!compact || expanded) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs leading-relaxed">
             <div>
               <div className="eyebrow text-[10px] mb-1 flex items-center gap-1">
                 <Compass className="w-3 h-3" />
@@ -85,7 +127,7 @@ export function RecommendationCard({
               <div className="eyebrow text-[10px] mb-1">{t("recommendations.howToEvaluate")}</div>
               <p style={{ color: "var(--text-secondary)" }}>{recommendation.how_to_evaluate}</p>
             </div>
-          </>
+          </div>
         )}
       </div>
 

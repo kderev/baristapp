@@ -354,7 +354,7 @@ export function TodayPage() {
                     className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-10 text-xs font-semibold cursor-pointer active:scale-[0.97] hover:bg-white/15 border border-white/18 bg-white/8 text-[#FAF5EE]"
                   >
                     <Zap className="w-3.5 h-3.5 text-[#DF9E64]" />
-                    {isFr ? "Tirage express" : "Express shot"}
+                    {t("quickLog.title")}
                   </button>
                   <button
                     type="button"

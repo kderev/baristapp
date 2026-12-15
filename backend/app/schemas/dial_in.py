@@ -11,6 +11,9 @@ from app.schemas.extraction import BrewMethod, ExtractionCreate, ExtractionRespo
 
 RecommendationConfidence = Literal["low", "medium", "high"]
 AdjustmentVariable = Literal[
+    "grind_between",
+    "steep_longer",
+    "steep_shorter",
     "grind_finer",
     "grind_coarser",
     "yield_longer",
@@ -36,6 +39,8 @@ class BaristaRecommendation(BaseModel):
     keep_constant: list[str] = Field(default_factory=list)
     expected_result: str
     how_to_evaluate: str
+    next_target: str | None = None
+    context_note: str | None = None
     missing_info: list[str] = Field(default_factory=list)
 
 

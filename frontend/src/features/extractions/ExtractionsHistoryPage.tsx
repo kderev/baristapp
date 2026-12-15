@@ -117,7 +117,7 @@ export function ExtractionsHistoryPage() {
           className="w-full sm:w-40"
         >
           <option value="">{t("app.all")} ({t("extractions.fields.method")})</option>
-          {(["espresso", "ristretto", "lungo", "v60", "aeropress", "chemex", "french_press", "cold_brew"] as const).map((m) => (
+          {(["espresso", "ristretto", "lungo", "v60", "aeropress", "chemex", "french_press", "moka", "cold_brew"] as const).map((m) => (
             <option key={m} value={m}>
               {t(`extractions.methods.${m}`)}
             </option>

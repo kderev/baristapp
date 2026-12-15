@@ -29,9 +29,50 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.2.1";
+export const CURRENT_RELEASE_VERSION = "1.2.2";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.2.2",
+    date: "2026-12-15",
+    headline: {
+      fr: "Du premier ressenti à la prochaine tasse",
+      en: "From first impressions to your next cup",
+    },
+    subtitle: {
+      fr: "Notez votre café au demi-point près et voyez quel réglage essayer ensuite.",
+      en: "Rate your coffee to the nearest half point and see what to try next.",
+    },
+    highlights: [
+      {
+        icon: "zap",
+        tone: "warm",
+        title: { fr: "Le tirage express de 0 à 10", en: "Express ratings from 0 to 10" },
+        description: {
+          fr: "Touchez une note ou déplacez le curseur. Vous pouvez aussi signaler une tasse aqueuse ou une finale sèche, puis toucher à nouveau le ressenti pour l’effacer.",
+          en: "Tap a score or drag the slider. You can also flag a watery cup or dry finish, then tap the same choice again to clear it.",
+        },
+      },
+      {
+        icon: "trending",
+        tone: "sage",
+        title: { fr: "Un réglage à la fois", en: "One adjustment at a time" },
+        description: {
+          fr: "Comparez vos essais avec le même café et la même méthode. Le conseil tient compte du paquet, du matériel et de votre recette de référence quand ces données sont disponibles.",
+          en: "Compare attempts with the same coffee and method. Advice takes your bag, equipment and reference recipe into account when available.",
+        },
+      },
+      {
+        icon: "coffee",
+        tone: "espresso",
+        title: { fr: "Le conseil en détail sur Aujourd’hui", en: "Brewing details on Today" },
+        description: {
+          fr: "Repérez les valeurs à conserver, puis ouvrez le détail pour savoir quoi goûter dans la prochaine tasse.",
+          en: "See which settings to keep, then open the details to learn what to taste for in your next cup.",
+        },
+      },
+    ],
+  },
   {
     version: "1.2.1",
     date: "2026-12-14",

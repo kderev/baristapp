@@ -12,7 +12,7 @@ from app.models.coffee import Coffee
 from app.models.equipment import Grinder, Machine
 from app.models.extraction import Extraction, TastingEvaluation
 from app.models.user import User, UserProfile
-from app.services.barista_rules import generate_barista_recommendation
+from app.services.recommendations import recommend_for_extraction
 
 
 def build_user_coffee_context(
@@ -44,7 +44,7 @@ def build_user_coffee_context(
         select(Extraction)
         .options(selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas))
         .where(Extraction.user_id == user.id)
-        .order_by(Extraction.extracted_at.desc())
+        .order_by(Extraction.extracted_at.desc(), Extraction.created_at.desc(), Extraction.id.desc())
         .limit(8)
     )
     if coffee_id:
@@ -52,7 +52,7 @@ def build_user_coffee_context(
             select(Extraction)
             .options(selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas))
             .where(Extraction.user_id == user.id, Extraction.coffee_id == coffee_id)
-            .order_by(Extraction.extracted_at.desc())
+            .order_by(Extraction.extracted_at.desc(), Extraction.created_at.desc(), Extraction.id.desc())
             .limit(8)
         )
     extractions = list(db.scalars(ext_stmt))
@@ -155,7 +155,7 @@ def build_deterministic_coach_reply(
         select(Extraction)
         .options(selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas))
         .where(Extraction.user_id == user.id)
-        .order_by(Extraction.extracted_at.desc())
+        .order_by(Extraction.extracted_at.desc(), Extraction.created_at.desc(), Extraction.id.desc())
         .limit(1)
     )
     if coffee_id:
@@ -191,17 +191,7 @@ def build_deterministic_coach_reply(
         )
         return text, {"mode": "deterministic_empty"}
 
-    coffee = db.get(Coffee, last_ext.coffee_id) if last_ext.coffee_id else None
-    machine = db.get(Machine, last_ext.machine_id) if last_ext.machine_id else None
-    grinder = db.get(Grinder, last_ext.grinder_id) if last_ext.grinder_id else None
-    rec = generate_barista_recommendation(
-        last_ext,
-        coffee=coffee,
-        machine=machine,
-        grinder=grinder,
-        profile=profile,
-        locale=locale,
-    )
+    rec = recommend_for_extraction(db, user.id, last_ext, profile=profile, locale=locale)
 
     if is_fr:
         lines = [
@@ -229,5 +219,11 @@ def build_deterministic_coach_reply(
         ]
         if rec.missing_info:
             lines.append(f"- **Missing info**: {', '.join(rec.missing_info)}")
+
+    if rec.context_note:
+        lines.insert(3, f"- {rec.context_note}")
+    if rec.next_target and rec.next_target not in rec.action:
+        label = "Cible" if is_fr else "Target"
+        lines.append(f"- **{label}** {rec.next_target}")
 
     return "\n".join(lines), {"mode": "deterministic_rules", "recommendation": rec.model_dump()}

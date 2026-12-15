@@ -3,6 +3,13 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.2.2] — 2026-12-15 (Tirage express et conseils de préparation)
+
+- **Tirage express** — Note de 0 à 10 par demi-points, curseur et cinq ressentis facultatifs. Les scores sensoriels non renseignés restent vides.
+- **Prochaine tasse** — Le moteur déterministe compare les essais précédents et la recette de référence du même café préparé avec la même méthode. Il tient compte du paquet, de la torréfaction et du matériel pour proposer un seul ajustement, avec des cibles chiffrées et les valeurs à conserver.
+- **Méthodes** — Conseils distincts pour l’espresso, le filtre, l’immersion et la cafetière italienne. La méthode moka est disponible dans le journal et le dial-in.
+- **Aujourd’hui** — Le détail du conseil précise le résultat recherché et la façon de le vérifier à la dégustation.
+
 ## [1.2.1] — 2026-12-14 (Stabilité Web App / PWA & Prix par café)
 
 ### Ajouté & Amélioré

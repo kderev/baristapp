@@ -161,7 +161,7 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
             select(Extraction)
             .options(*_extraction_options())
             .where(Extraction.user_id == user_id)
-            .order_by(Extraction.extracted_at.desc())
+            .order_by(Extraction.extracted_at.desc(), Extraction.created_at.desc(), Extraction.id.desc())
             .limit(5)
         )
     )
@@ -285,7 +285,7 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
                 Extraction.coffee_id == active_coffee_obj.id,
                 Extraction.is_reference.is_(True),
             )
-            .order_by(Extraction.extracted_at.desc())
+            .order_by(Extraction.extracted_at.desc(), Extraction.created_at.desc(), Extraction.id.desc())
             .limit(1)
         )
 
@@ -312,57 +312,9 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
     # Deterministic barista recommendation ONLY when a real extraction exists (never invented!)
     today_recommendation = None
     if last_extraction is not None:
-        from app.services.barista_rules import generate_barista_recommendation
+        from app.services.recommendations import recommend_for_extraction
 
-        ext_coffee = (
-            db.scalar(
-                select(Coffee).where(
-                    Coffee.id == last_extraction.coffee_id, Coffee.user_id == user_id
-                )
-            )
-            if last_extraction.coffee_id
-            else None
-        )
-        ext_machine = (
-            db.scalar(
-                select(Machine).where(
-                    Machine.id == last_extraction.machine_id, Machine.user_id == user_id
-                )
-            )
-            if last_extraction.machine_id
-            else None
-        )
-        ext_grinder = (
-            db.scalar(
-                select(Grinder).where(
-                    Grinder.id == last_extraction.grinder_id, Grinder.user_id == user_id
-                )
-            )
-            if last_extraction.grinder_id
-            else None
-        )
-        same_count = 1
-        if last_extraction.coffee_id:
-            same_count = int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(Extraction)
-                    .where(
-                        Extraction.user_id == user_id,
-                        Extraction.coffee_id == last_extraction.coffee_id,
-                    )
-                )
-                or 1
-            )
-        today_recommendation = generate_barista_recommendation(
-            last_extraction,
-            coffee=ext_coffee,
-            machine=ext_machine,
-            grinder=ext_grinder,
-            profile=profile,
-            same_coffee_count=same_count,
-            locale=profile.locale if profile else "fr",
-        )
+        today_recommendation = recommend_for_extraction(db, user_id, last_extraction, profile=profile)
 
     from app.models.dial_in import DialInSession
     from app.schemas.dashboard import (

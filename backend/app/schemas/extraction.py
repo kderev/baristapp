@@ -16,6 +16,7 @@ BrewMethod = Literal[
     "aeropress",
     "chemex",
     "french_press",
+    "moka",
     "cold_brew",
     "other",
 ]

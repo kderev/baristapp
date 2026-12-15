@@ -10,11 +10,18 @@ Domain principles strictly enforced:
 
 from __future__ import annotations
 
-from app.models.coffee import Coffee
+from collections.abc import Sequence
+
+from app.models.coffee import Coffee, CoffeeBag
 from app.models.equipment import Grinder, Machine
 from app.models.extraction import Extraction
 from app.models.user import UserProfile
-from app.schemas.dial_in import BaristaRecommendation
+from app.schemas.dial_in import AdjustmentVariable, BaristaRecommendation
+from app.services.calculations import (
+    compute_avg_flow_rate,
+    compute_brew_ratio,
+    compute_days_since_roast,
+)
 
 
 def _fmt_ratio(ratio: float | None) -> str | None:
@@ -36,7 +43,9 @@ def _build_observed_summary(extraction: Extraction, coffee: Coffee | None, local
         params.append(f"{extraction.dose_g:g} g")
     if extraction.yield_g is not None and extraction.yield_g > 0:
         params.append(f"→ {extraction.yield_g:g} g")
-    ratio_txt = _fmt_ratio(extraction.brew_ratio)
+    ratio_txt = _fmt_ratio(
+        extraction.brew_ratio or compute_brew_ratio(extraction.dose_g, extraction.yield_g)
+    )
     if ratio_txt:
         params.append(f"({ratio_txt})")
     if extraction.duration_s is not None and extraction.duration_s > 0:
@@ -77,6 +86,15 @@ def _build_observed_summary(extraction: Extraction, coffee: Coffee | None, local
             sensory.append(
                 "sensation sèche/astringente" if locale == "fr" else "dry/astringent mouthfeel"
             )
+        for label, score in (
+            ("douceur" if locale == "fr" else "sweetness", tasting.sweetness),
+            ("corps" if locale == "fr" else "body", tasting.body),
+            ("intensité" if locale == "fr" else "intensity", tasting.intensity),
+            ("longueur" if locale == "fr" else "finish", tasting.finish_length),
+            ("équilibre" if locale == "fr" else "balance", tasting.balance),
+        ):
+            if score is not None and score <= 2:
+                sensory.append(f"{label} {score}/5")
         if sensory:
             parts.append(" · ".join(sensory))
 
@@ -89,22 +107,177 @@ def _build_observed_summary(extraction: Extraction, coffee: Coffee | None, local
     return " — ".join(parts)
 
 
-def _grinder_step_hint(grinder: Grinder | None, direction: str, locale: str) -> str:
-    unit = grinder.adjustment_unit if grinder and grinder.adjustment_unit else None
-    grinder_name = grinder.display_label if grinder else None
-    if locale == "en":
-        adj = "slightly finer" if direction == "finer" else "slightly coarser"
-        if grinder_name and unit:
-            return f"Adjust {grinder_name} {adj} (by 1–2 {unit} or a small increment)."
-        if grinder_name:
-            return f"Adjust {grinder_name} {adj} by one small increment."
-        return f"Test a {adj} grind setting."
-    adj_fr = "légèrement plus fine" if direction == "finer" else "légèrement plus grossière"
-    if grinder_name and unit:
-        return f"Tester une mouture {adj_fr} sur le {grinder_name} (1 à 2 {unit} ou un petit incrément)."
-    if grinder_name:
-        return f"Tester une mouture {adj_fr} sur le {grinder_name} (un petit incrément)."
-    return f"Tester une mouture {adj_fr}."
+ESPRESSO = {"espresso", "ristretto", "lungo"}
+POUR_OVER = {"v60", "chemex"}
+IMMERSION = {"french_press", "cold_brew", "aeropress"}
+
+
+def _rating(e: Extraction | None) -> float | None:
+    return e.tasting.overall_rating if e and e.tasting else None
+
+
+def _defect(e: Extraction) -> str | None:
+    t = e.tasting
+    if not t:
+        return None
+    infer = t.overall_rating is None or t.overall_rating < 8
+    sour = t.acidity_quality == "unpleasant_sharp" or (
+        infer and not t.acidity_quality and (t.acidity or 0) >= 4
+    )
+    harsh = (
+        t.bitterness_quality == "excessive_harsh"
+        or (infer and not t.bitterness_quality and (t.bitterness or 0) >= 4)
+        or t.mouthfeel == "astringent_dry"
+        or (t.astringency or 0) >= 4
+    )
+    if sour and harsh:
+        return "mixed"
+    return "sour" if sour else "harsh" if harsh else None
+
+
+def _flow(e: Extraction) -> float | None:
+    return e.avg_flow_rate_g_s or compute_avg_flow_rate(e.yield_g, e.duration_s)
+
+
+def _same_grinder(a: Extraction, b: Extraction) -> bool:
+    # Similar model names or missing IDs cannot establish a shared scale.
+    return bool(
+        a.grinder_id
+        and a.grinder_id == b.grinder_id
+        and a.grinder_unit_snapshot == b.grinder_unit_snapshot
+    )
+
+
+def _single_change(e: Extraction, prev: Extraction) -> str | None:
+    if (
+        e.machine_id != prev.machine_id
+        or e.grinder_id != prev.grinder_id
+        or e.temperature_label != prev.temperature_label
+        or e.preinfusion_s != prev.preinfusion_s
+        or e.coffee_bag_id != prev.coffee_bag_id
+        or e.dose_g != prev.dose_g
+    ):
+        return None
+    if e.grind_setting != prev.grind_setting:
+        if (
+            _same_grinder(e, prev)
+            and e.grind_setting
+            and prev.grind_setting
+            and e.yield_g == prev.yield_g
+        ):
+            return "grind"
+    elif e.yield_g and prev.yield_g and abs(e.yield_g - prev.yield_g) >= 1:
+        return "yield"
+    return None
+
+
+def _drift(e: Extraction, ref: Extraction | None, fr: bool) -> str | None:
+    if (
+        not ref
+        or e.grinder_id != ref.grinder_id
+        or (e.grinder_id and (not _same_grinder(e, ref) or e.grind_setting != ref.grind_setting))
+        or (
+            e.machine_id != ref.machine_id
+            or not e.dose_g
+            or not ref.dose_g
+            or abs(e.dose_g - ref.dose_g) > 0.5
+            or not e.yield_g
+            or not ref.yield_g
+            or abs(e.yield_g - ref.yield_g) > ref.yield_g * 0.08
+        )
+    ):
+        return None
+    changes = []
+    if e.timer_convention == ref.timer_convention and e.preinfusion_s == ref.preinfusion_s:
+        a, b = _flow(ref), _flow(e)
+        if a and b and abs(b - a) >= a * 0.2 and e.method in ESPRESSO | POUR_OVER:
+            changes.append(f"{a:g} → {b:g} g/s")
+        if (
+            ref.duration_s
+            and e.duration_s
+            and abs(e.duration_s - ref.duration_s) >= ref.duration_s * 0.2
+        ):
+            changes.append(f"{ref.duration_s:g} → {e.duration_s:g} s")
+    before, now = _rating(ref), _rating(e)
+    if before is not None and now is not None and abs(before - now) >= 1:
+        changes.append(f"{before:g} → {now:g}/10")
+    if not changes:
+        return None
+    title = "Recette de référence" if fr else "Reference recipe"
+    if not ref.is_reference:
+        title = "Meilleure tasse précédente" if fr else "Best previous cup"
+    if e.grind_setting and _same_grinder(e, ref):
+        title += (" · mouture " if fr else " · grind ") + e.grind_setting
+    else:
+        title += " · " + ("dose et poids proches" if fr else "similar dose and yield")
+    return title + " · " + " · ".join(changes)
+
+
+def _bag_note(
+    e: Extraction,
+    bag: CoffeeBag | None,
+    machine: Machine | None,
+    uneven_or_sour: bool,
+    flat_or_faster: bool,
+    fr: bool,
+) -> str | None:
+    if not bag or not e.extracted_at:
+        return None
+    day = e.extracted_at.date()
+    roasted = compute_days_since_roast(bag.roast_date, day)
+    opened = compute_days_since_roast(bag.opened_date, day)
+    espresso = e.method in ESPRESSO
+    if uneven_or_sour and roasted is not None and roasted < (5 if espresso else 3):
+        note = (
+            f"Torréfaction J+{roasted}. Le CO₂ peut gêner le mouillage. "
+            if fr
+            else f"Day {roasted} after roasting. CO₂ can hinder wetting. "
+        )
+        if espresso and machine and machine.has_preinfusion and not e.preinfusion_s:
+            return note + (
+                "Lors d’un essai séparé, testez la préinfusion seule."
+                if fr
+                else "Try pre-infusion on its own in a separate test."
+            )
+        return note + (
+            "Si le défaut persiste, regoûtez après deux jours de repos."
+            if fr
+            else "If this persists, taste again after two days of rest."
+        )
+    if flat_or_faster:
+        if opened is not None and opened >= 21:
+            age = f"Paquet ouvert depuis {opened} jours" if fr else f"Bag open for {opened} days"
+        elif roasted is not None and roasted >= 35:
+            age = f"Torréfaction J+{roasted}" if fr else f"Day {roasted} after roasting"
+        else:
+            return None
+        return age + (
+            ". Le grain a peut-être perdu une partie de ses arômes."
+            if fr
+            else ". The beans may have lost some aroma."
+        )
+    return None
+
+
+def _yield_target(
+    e: Extraction, longer: bool, small: bool, midpoint: float | None = None
+) -> str | None:
+    y = e.yield_g
+    if not y or y <= 0:
+        return None
+    if midpoint is not None:
+        target = f"{midpoint:g}"
+        center = midpoint
+    else:
+        amounts = (4, 6) if longer else (3, 5)
+        if e.method not in ESPRESSO or y < 25:
+            amounts = (y * 0.05, y * 0.10)
+        scale = (0.5 if small else 1) * (1 if longer else -1)
+        low, high = sorted(round(y + scale * n, 1) for n in amounts)
+        target = f"{low:g}–{high:g}"
+        center = (low + high) / 2
+    ratio = _fmt_ratio(compute_brew_ratio(e.dose_g, center))
+    return f"{y:g} → {target} g" + (f" (≈ {ratio})" if ratio else "")
 
 
 def generate_barista_recommendation(
@@ -116,523 +289,582 @@ def generate_barista_recommendation(
     profile: UserProfile | None = None,
     same_coffee_count: int = 1,
     locale: str = "fr",
+    bag: CoffeeBag | None = None,
+    previous_extractions: Sequence[Extraction] = (),
+    reference_extraction: Extraction | None = None,
 ) -> BaristaRecommendation:
-    """Analyze a real logged extraction and propose a single, transparent adjustment."""
-    lang = "en" if locale == "en" else "fr"
-    is_fr = lang == "fr"
-    observed = _build_observed_summary(extraction, coffee, lang)
-
-    missing: list[str] = []
-    if extraction.dose_g is None or extraction.dose_g <= 0:
-        missing.append("Dose (g)" if is_fr else "Dose (g)")
-    if extraction.yield_g is None or extraction.yield_g <= 0:
-        missing.append("Poids en tasse (g)" if is_fr else "Yield in cup (g)")
-    if extraction.duration_s is None or extraction.duration_s <= 0:
-        missing.append("Durée d'extraction (s)" if is_fr else "Brew duration (s)")
-    if not extraction.grind_setting:
-        missing.append("Réglage de mouture" if is_fr else "Grind setting")
-
-    tasting = extraction.tasting
-    has_tasting = tasting is not None and any(
-        [
-            tasting.overall_rating is not None,
-            tasting.acidity is not None,
-            tasting.acidity_quality is not None,
-            tasting.bitterness is not None,
-            tasting.bitterness_quality is not None,
-            tasting.mouthfeel is not None,
-            tasting.sweetness is not None,
-            tasting.astringency is not None,
-        ]
+    """Use only the supplied brewing context. Prior attempts are newest first."""
+    e = extraction
+    fr = locale != "en"
+    espresso = e.method in ESPRESSO
+    steep = e.method in IMMERSION
+    pour = e.method in POUR_OVER
+    moka = e.method == "moka"
+    observed = _build_observed_summary(e, coffee, "fr" if fr else "en")
+    flow = _flow(e)
+    if espresso and flow:
+        observed += f" · {flow:g} g/s"
+    ratio = e.brew_ratio or compute_brew_ratio(e.dose_g, e.yield_g)
+    unit = e.grinder_unit_snapshot or (grinder.adjustment_unit if grinder else None)
+    name = e.grinder_name_snapshot or (
+        " ".join(filter(None, (grinder.brand, grinder.model))) if grinder else None
     )
+    setting = " ".join(filter(None, (e.grind_setting, unit))) if e.grind_setting else ""
+    grind = " · ".join(filter(None, (name, setting)))
+    weight = "Poids en tasse" if fr else "Yield"
+    missing = []
+    if not e.dose_g or e.dose_g <= 0:
+        missing.append("Dose (g)")
+    if not e.yield_g or e.yield_g <= 0:
+        missing.append(f"{weight} (g)")
+    if not e.duration_s or e.duration_s <= 0:
+        missing.append("Durée (s)" if fr else "Brew time (s)")
+    if not e.grind_setting:
+        missing.append("Réglage de mouture" if fr else "Grind setting")
 
-    # 1. No tasting data yet: never guess solely from shot time or ratio!
-    if not has_tasting:
-        missing.append("Évaluation gustative" if is_fr else "Tasting evaluation")
-        return BaristaRecommendation(
-            confidence="low",
-            variable_to_change="log_tasting",
-            observed=observed,
-            why=(
-                "Les paramètres numériques seuls (temps ou ratio) ne suffisent pas à conclure si la tasse est équilibrée : le goût reste le critère décisif."
-                if is_fr
-                else "Numeric parameters alone (time or ratio) cannot determine if a cup is balanced: taste is always the decisive criterion."
-            ),
-            action=(
-                "Ajoutez une évaluation gustative (note /10, perception de l'acidité, de l'amertume et de la texture) sur cette extraction avant de modifier un réglage."
-                if is_fr
-                else "Add a quick tasting evaluation (rating /10, acidity, bitterness, and mouthfeel) before changing any variable."
-            ),
-            keep_constant=[
-                "Dose, poids en tasse et réglage de mouture"
-                if is_fr
-                else "Dose, yield, and grind setting"
-            ],
-            expected_result=(
-                "Disposer d'un repère sensoriel fiable pour savoir dans quelle direction ajuster la prochaine tasse."
-                if is_fr
-                else "Establish a clear sensory baseline to guide your next single-variable adjustment."
-            ),
-            how_to_evaluate=(
-                "Indiquez si l'acidité et l'amertume vous semblent agréables, équilibrées ou excessives."
-                if is_fr
-                else "Note whether acidity and bitterness feel pleasant, balanced, or distracting."
-            ),
-            missing_info=missing,
+    prev = previous_extractions[0] if previous_extractions else None
+    before, rating = _rating(prev), _rating(e)
+    defect = _defect(e)
+    sour, harsh = defect == "sour", defect == "harsh"
+    uneven = defect == "mixed" or (espresso and e.puck_prep_quality == "poor")
+    t = e.tasting
+    weak = bool(
+        t
+        and (
+            t.mouthfeel == "watery" or any(x is not None and x <= 2 for x in (t.body, t.intensity))
         )
+    )
+    flat = bool(
+        t and any(x is not None and x <= 2 for x in (t.sweetness, t.finish_length, t.balance))
+    )
+    low = rating is not None and rating < 7
+    loved = rating is not None and rating >= 8 and not defect
+    fast = espresso and flow is not None and flow >= 2.4
+    slow = espresso and flow is not None and 0 < flow <= 0.8
+    light = bool(coffee and coffee.roast_level in ("light", "light_medium"))
+    dark = bool(coffee and coffee.roast_level in ("dark", "medium_dark"))
+    adjustable = bool(machine and len(set(machine.temperature_options or [])) >= 2)
+    process = (coffee.process or "") if coffee else ""
+    gentle = any(word in process.lower() for word in ("natur", "anaerob", "anaérob", "honey"))
+    long_ratio = bool(ratio and ((espresso and ratio >= 2.4) or (pour and ratio >= 17.5)))
+    drift = _drift(e, reference_extraction, fr)
+    notes = [drift] if drift else []
+    improved = False
 
-    assert tasting is not None
-    confidence = (
-        "high"
-        if len(missing) <= 1 and same_coffee_count >= 2
-        else "medium"
-        if len(missing) <= 2
-        else "low"
-    )
-
-    sharp_acidity = tasting.acidity_quality == "unpleasant_sharp" or (
-        tasting.acidity is not None
-        and tasting.acidity >= 4
-        and tasting.acidity_quality != "pleasant_fruity"
-        and (tasting.overall_rating is None or tasting.overall_rating < 8.0)
-    )
-    harsh_bitterness = tasting.bitterness_quality == "excessive_harsh" or (
-        tasting.bitterness is not None
-        and tasting.bitterness >= 4
-        and tasting.bitterness_quality != "pleasant_cocoa"
-        and (tasting.overall_rating is None or tasting.overall_rating < 8.0)
-    )
-    astringent = tasting.mouthfeel == "astringent_dry" or (
-        tasting.astringency is not None and tasting.astringency >= 4
-    )
-    watery = tasting.mouthfeel == "watery" or (
-        tasting.body is not None and tasting.body <= 2 and not harsh_bitterness
-    )
-    high_satisfaction = (
-        tasting.overall_rating is not None
-        and tasting.overall_rating >= 8.0
-        and not sharp_acidity
-        and not harsh_bitterness
-        and not astringent
-    )
-
-    roast_is_light = bool(coffee and coffee.roast_level in ("light", "light_medium"))
-    is_filter = extraction.method in ("v60", "chemex", "aeropress", "french_press", "cold_brew")
-    ratio = extraction.brew_ratio
-    flow = extraction.avg_flow_rate_g_s
-
-    # 2. High user satisfaction: honor taste first — do NOT "fix" a great shot!
-    if high_satisfaction:
+    def result(
+        variable: AdjustmentVariable,
+        why: str,
+        action: str,
+        expected: str,
+        evaluate: str,
+        target: str | None = None,
+    ) -> BaristaRecommendation:
+        constants = []
+        if e.dose_g and e.dose_g > 0:
+            constants.append(f"Dose ({e.dose_g:g} g)")
+        if not variable.startswith("yield_") and e.yield_g and e.yield_g > 0:
+            constants.append(f"{weight} ({e.yield_g:g} g)")
+        if not variable.startswith("grind_") and grind:
+            constants.append(("Mouture" if fr else "Grind") + f" ({grind})")
+        if e.temperature_label and not variable.startswith("temperature_"):
+            constants.append(("Température" if fr else "Temperature") + f" ({e.temperature_label})")
+        if espresso and e.preinfusion_s is not None:
+            constants.append(
+                ("Préinfusion" if fr else "Pre-infusion") + f" ({e.preinfusion_s:g} s)"
+            )
+        if steep and e.duration_s and not variable.startswith("steep_"):
+            constants.append(("Infusion" if fr else "Steep") + f" ({e.duration_s:g} s)")
+        if not constants:
+            constants.append("Même café" if fr else "Same coffee")
+        confidence = (
+            "low"
+            if variable == "log_tasting" or len(missing) > 2
+            else ("high" if len(missing) <= 1 and (prev or same_coffee_count >= 2) else "medium")
+        )
         return BaristaRecommendation(
             confidence=confidence,
-            variable_to_change="keep_recipe",
+            variable_to_change=variable,
             observed=observed,
-            why=(
-                "Votre évaluation indique une tasse très réussie selon vos goûts, quels que soient les chiffres théoriques."
-                if is_fr
-                else "Your tasting evaluation shows a cup you genuinely enjoyed — taste always overrides theoretical targets."
-            ),
-            action=(
-                "Conservez cette recette stable et validez-la comme extraction de référence pour ce café afin de vérifier sa reproductibilité."
-                if is_fr
-                else "Keep this recipe steady and mark it as your reference extraction for this coffee to confirm repeatability."
-            ),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Poids en tasse" if is_fr else "Yield in cup",
-                "Réglage de mouture" if is_fr else "Grind setting",
-                (
-                    "Technique de versement / agitation"
-                    if is_filter
-                    else "Préparation de la galette"
-                )
-                if is_fr
-                else ("Pouring / agitation technique" if is_filter else "Puck preparation"),
-            ],
-            expected_result=(
-                "Retrouver la même clarté, douceur et équilibre sur les prochaines tasses (avec ajustements mineurs éventuels à mesure que le grain dégaze)."
-                if is_fr
-                else "Reproduce the same clarity, sweetness, and balance consistently as the beans age."
-            ),
-            how_to_evaluate=(
-                "Comparez votre prochaine tasse à celle-ci ; si l'écoulement accélère au fil des jours, resserrez très légèrement la mouture."
-                if is_fr
-                else "Compare your next shot against this reference; if flow speeds up over the week, tighten grind slightly."
-            ),
+            why=why,
+            action=action,
+            keep_constant=constants,
+            expected_result=expected,
+            how_to_evaluate=evaluate,
             missing_info=missing,
+            next_target=target,
+            context_note=" ".join(notes) or None,
         )
 
-    # 3. Uneven extraction: puck prep (espresso) OR pour/bed uniformity (filter)
-    if (not is_filter and extraction.puck_prep_quality == "poor") or (
-        sharp_acidity and (harsh_bitterness or astringent)
+    def ask_taste() -> BaristaRecommendation:
+        missing.append("Ressenti en bouche" if fr else "Taste and texture")
+        return result(
+            "log_tasting",
+            "La note et la durée ne disent pas quel goût corriger."
+            if fr
+            else "Rating and time alone cannot identify which flavor to correct.",
+            "Goûtez à nouveau en laissant tiédir. Notez si la tasse paraît acide, amère, sèche ou trop légère."
+            if fr
+            else "Taste again as the cup cools. Record whether it feels sour, bitter, dry or thin.",
+            "Un repère pour choisir le prochain réglage."
+            if fr
+            else "A cue for choosing the next adjustment.",
+            "Quel goût domine encore après la gorgée ?"
+            if fr
+            else "Which flavor lingers after a sip?",
+        )
+
+    if not t or (rating is None and not defect and not weak and not flat):
+        return ask_taste()
+    if loved:
+        if before is not None and not drift:
+            notes.append(
+                ("Essai précédent" if fr else "Previous cup") + f" · {before:g} → {rating:g}/10"
+            )
+        action = (
+            "Reproduisez cette recette à l’identique." if fr else "Repeat this recipe unchanged."
+        )
+        if not e.is_reference:
+            action += (
+                " Marquez-la comme référence si elle se confirme."
+                if fr
+                else " If it holds up, mark it as your reference."
+            )
+        return result(
+            "keep_recipe",
+            "Votre note indique une tasse à votre goût."
+            if fr
+            else "Your rating shows this cup suits you.",
+            action,
+            "Retrouver les saveurs qui vous ont plu."
+            if fr
+            else "Reproduce the flavors you enjoyed.",
+            "Comparez la douceur, la texture et la note à cette tasse."
+            if fr
+            else "Compare sweetness, texture and rating with this cup.",
+        )
+
+    faster = (
+        any(
+            other
+            and flow
+            and _flow(other)
+            and e.timer_convention == other.timer_convention
+            and e.preinfusion_s == other.preinfusion_s
+            and flow >= _flow(other) * 1.2
+            for other in (prev, reference_extraction)
+        )
+        if espresso or pour
+        else False
+    )
+    age = _bag_note(e, bag, machine, uneven or sour, weak or flat or faster or fast, fr)
+    if age:
+        notes.append(age)
+    elif drift and faster and espresso:
+        notes.append(
+            "Un dégazage plus avancé ou une répartition différente peuvent accélérer le débit."
+            if fr
+            else "Degassing or a change in distribution could explain the faster flow."
+        )
+
+    def technique() -> BaristaRecommendation:
+        if espresso:
+            action = (
+                "Répartissez la mouture uniformément dans le panier avant un tassage droit."
+                if fr
+                else "Distribute the grounds evenly in the basket before tamping level."
+            )
+        elif pour:
+            action = (
+                "Régularisez le versement pour mouiller tout le lit de café dès le départ."
+                if fr
+                else "Use a steady pour to wet the entire coffee bed from the start."
+            )
+        elif steep:
+            action = (
+                "Au début de l’immersion, remuez doucement une fois pour mouiller toute la mouture."
+                if fr
+                else "At the start of the steep, stir gently once to wet all the grounds."
+            )
+        elif moka:
+            action = (
+                "Répartissez le café dans le filtre de la moka sans le tasser."
+                if fr
+                else "Level the grounds in the moka basket without pressing them down."
+            )
+        else:
+            action = (
+                "Mouillez toute la mouture uniformément." if fr else "Wet all the grounds evenly."
+            )
+        return result(
+            "puck_prep",
+            "Un mouillage irrégulier peut donner des saveurs discordantes."
+            if fr
+            else "Uneven wetting can produce conflicting flavors.",
+            action,
+            "Une finale plus nette et plus douce." if fr else "A cleaner, sweeter finish.",
+            "Comparez l’acidité et la sécheresse en finale."
+            if fr
+            else "Compare acidity and dryness on the finish.",
+        )
+
+    if uneven:
+        return technique()
+
+    change = _single_change(e, prev) if prev else None
+    previous_defect = _defect(prev) if prev else None
+    if change and prev and {defect, previous_defect} == {"sour", "harsh"}:
+        why = (
+            "Le défaut s’est inversé entre acidité vive et amertume ou sécheresse. Le dernier ajustement a peut-être été trop loin."
+            if fr
+            else "The defect flipped between sourness and bitterness or dryness. The last adjustment may have overshot."
+        )
+        expected = (
+            "Une tasse plus douce entre ces deux extrêmes."
+            if fr
+            else "A sweeter cup between the two extremes."
+        )
+        check = (
+            "Comparez la finale aux deux essais précédents."
+            if fr
+            else "Compare the finish with both previous attempts."
+        )
+        if change == "grind":
+            target = f"{prev.grind_setting} ↔ {setting}"
+            if name:
+                target = f"{name} · {target}"
+            return result(
+                "grind_between",
+                why,
+                f"Revenez à mi-chemin entre les deux réglages si le moulin le permet ({target})."
+                if fr
+                else f"Move halfway back between the two settings if the grinder allows it ({target}).",
+                expected,
+                check,
+                target,
+            )
+        midpoint = (prev.yield_g + e.yield_g) / 2
+        notes.append(("Poids précédent" if fr else "Previous yield") + f" · {prev.yield_g:g} g")
+        return result(
+            "yield_longer" if midpoint > e.yield_g else "yield_shorter",
+            why,
+            f"Visez {midpoint:g} g en tasse, à mi-chemin entre les deux essais."
+            if fr
+            else f"Aim for {midpoint:g} g in the cup, halfway between the two attempts.",
+            expected,
+            check,
+            _yield_target(e, midpoint > e.yield_g, False, midpoint),
+        )
+
+    switch = False
+    if (
+        change
+        and prev
+        and defect
+        and previous_defect == defect
+        and before is not None
+        and rating is not None
     ):
-        if is_filter:
-            return BaristaRecommendation(
-                confidence=confidence,
-                variable_to_change="puck_prep",
-                observed=observed,
-                why=(
-                    "La présence simultanée d'acidité agressive et d'amertume/astringence en méthode douce évoque souvent une extraction inégale du lit de café (zones sous-extraites et fines sur-extraites)."
-                    if is_fr
-                    else "Simultaneous sharp acidity and harsh bitterness/astringency in filter brewing often indicates uneven extraction across the coffee bed."
-                ),
-                action=(
-                    "Stabilisez le versement (mouillage homogène pendant le bloom, débit doux et régulier pour garder un lit plat sans excès d'agitation) avant de changer la mouture."
-                    if is_fr
-                    else "Stabilize your pouring technique (even bloom saturation, steady gentle pour keeping a flat bed without excessive agitation) before changing grind setting."
-                ),
-                keep_constant=[
-                    "Dose" if is_fr else "Dose",
-                    "Volume d'eau total" if is_fr else "Total water weight",
-                    "Réglage de mouture" if is_fr else "Grind setting",
-                ],
-                expected_result=(
-                    "Une tasse plus nette et plus sucrée, avec moins d'astringence en finale."
-                    if is_fr
-                    else "A cleaner, sweeter cup with less dry astringency on the finish."
-                ),
-                how_to_evaluate=(
-                    "Goûtez si l'acidité et la finale gagnent en propreté à paramètres identiques."
-                    if is_fr
-                    else "Taste whether clarity and finish improve while keeping all numeric parameters unchanged."
-                ),
-                missing_info=missing,
+        improved = rating - before >= 0.5
+        switch = rating <= before
+        if change == "grind":
+            delta = ("Mouture" if fr else "Grind") + f" {prev.grind_setting} → {e.grind_setting}"
+        else:
+            delta = ("En tasse" if fr else "Yield") + f" {prev.yield_g:g} → {e.yield_g:g} g"
+        notes.append(f"{delta} · {before:g} → {rating:g}/10.")
+        if improved:
+            notes.append(
+                "La note progresse. Réduisez le pas du prochain essai."
+                if fr
+                else "Your rating improved. Take a smaller step."
             )
-        return BaristaRecommendation(
-            confidence=confidence,
-            variable_to_change="puck_prep",
-            observed=observed,
-            why=(
-                "Une préparation de galette irrégulière ou la présence simultanée d'acidité agressive et d'amertume/astringence suggère un possible écoulement inégal (channeling), où certaines zones sont peu extraites et d'autres trop extraites."
-                if is_fr
-                else "An uneven puck or simultaneous sharp acidity and harsh bitterness/astringency often points to channeling, where water extracts parts of the bed unevenly."
-            ),
-            action=(
-                "Améliorez l'homogénéité de la galette (distribution soignée / WDT et tassage bien droit) avant de changer la mouture ou le ratio."
-                if is_fr
-                else "Focus on even puck distribution (gentle WDT and level tamping) before changing grind setting or ratio."
-            ),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Poids en tasse" if is_fr else "Yield in cup",
-                "Réglage de mouture" if is_fr else "Grind setting",
-            ],
-            expected_result=(
-                "Un écoulement plus régulier et une diminution simultanée de l'acidité agressive et de la sécheresse en fin de bouche."
-                if is_fr
-                else "Steadier flow and a simultaneous reduction in both sharp sourness and dry astringency."
-            ),
-            how_to_evaluate=(
-                "Observez si le goût devient plus propre et plus doux sans changer les autres variables."
-                if is_fr
-                else "Taste whether the finish feels cleaner and sweeter while keeping all numeric variables unchanged."
-            ),
-            missing_info=missing,
-        )
+        elif switch:
+            notes.append(
+                "Pas de gain. Isolez un autre paramètre."
+                if fr
+                else "No improvement. Try another variable."
+            )
 
-    # 4. Unpleasant sharp acidity -> push extraction gently
-    if sharp_acidity:
-        should_extend_yield = (
-            (roast_is_light and ratio is not None and ratio < 15.0)
-            if is_filter
-            else (
-                (roast_is_light and ratio is not None and ratio < 2.2)
-                or (flow is not None and flow < 1.0)
+    def note_process() -> None:
+        if gentle:
+            notes.append(
+                f"{process} · "
+                + (
+                    "La solubilité peut varier. Commencez par un petit pas."
+                    if fr
+                    else "Solubility can vary. Start with a small step."
+                )
             )
-        )
-        if should_extend_yield:
-            if is_filter and extraction.yield_g and extraction.yield_g > 0:
-                step_g = max(15, round(extraction.yield_g * 0.08, -1))
-                target_yield_hint = f" (ex. +{step_g:g} g d'eau)" if is_fr else f" (e.g. +{step_g:g} g water)"
-            elif not is_filter and extraction.yield_g and extraction.yield_g > 0:
-                target_yield_hint = f" (ex. vers {round(extraction.yield_g + 4, 0):g}–{round(extraction.yield_g + 6, 0):g} g)"
+
+    def adjust_yield(longer: bool) -> BaristaRecommendation:
+        target = _yield_target(e, longer, improved or gentle)
+        if not target:
+            return ask_taste()
+        note_process()
+        if longer:
+            action = "Allongez légèrement la recette" if fr else "Extend the brew slightly"
+            why = (
+                "Un peu plus d’eau à dose égale peut révéler davantage de douceur."
+                if fr
+                else "Using more water with the same dose may bring out sweetness."
+            )
+            expected = "Une acidité plus ronde." if fr else "Rounder acidity."
+            check = (
+                "La douceur progresse-t-elle sans diluer la tasse ?"
+                if fr
+                else "Does sweetness improve without thinning the cup?"
+            )
+        else:
+            action = (
+                "Réduisez légèrement la quantité en tasse"
+                if fr
+                else "Reduce the amount in the cup slightly"
+            )
+            if harsh:
+                why = (
+                    "La fin de l’extraction peut accentuer les sensations âpres."
+                    if fr
+                    else "The last part of the brew can add harsh flavors."
+                )
+                expected = "Une finale moins sèche." if fr else "A less drying finish."
+                check = (
+                    "L’amertume recule-t-elle sans faire ressortir d’acidité vive ?"
+                    if fr
+                    else "Does bitterness recede without a sour edge?"
+                )
             else:
-                target_yield_hint = ""
-            return BaristaRecommendation(
-                confidence=confidence,
-                variable_to_change="yield_longer",
-                observed=observed,
-                why=(
-                    "L'acidité agressive sur une torréfaction claire ou un ratio court peut s'équilibrer en augmentant légèrement le poids en tasse pour développer davantage de douceur."
-                    if is_fr
-                    else "Sharp acidity on a lighter roast or shorter ratio often softens when extending the beverage yield slightly to develop sweetness."
-                ),
-                action=(
-                    f"Allongez légèrement le poids en tasse{target_yield_hint} tout en conservant exactement la même dose et la même mouture."
-                    if is_fr
-                    else f"Extend the yield in cup slightly{target_yield_hint} while keeping dose and grind setting unchanged."
-                ),
-                keep_constant=[
-                    "Dose" if is_fr else "Dose",
-                    "Réglage de mouture" if is_fr else "Grind setting",
-                    "Température" if is_fr else "Temperature",
-                ],
-                expected_result=(
-                    "Une acidité mieux intégrée, plus fruitée, et davantage de douceur."
-                    if is_fr
-                    else "More integrated, fruit-forward acidity and increased sweetness."
-                ),
-                how_to_evaluate=(
-                    "Vérifiez si l'acidité devient agréable plutôt que piquante sans introduire d'amertume sèche."
-                    if is_fr
-                    else "Check whether acidity turns pleasant rather than sharp without introducing dry bitterness."
-                ),
-                missing_info=missing,
+                why = (
+                    "Une boisson plus concentrée permet de tester l’effet de la dilution."
+                    if fr
+                    else "A more concentrated brew can help test whether dilution is the issue."
+                )
+                expected = (
+                    "Plus de corps et de longueur en bouche."
+                    if fr
+                    else "More body and a longer finish."
+                )
+                check = (
+                    "Comparez la texture et l’intensité à la dernière tasse."
+                    if fr
+                    else "Compare texture and intensity with your last cup."
+                )
+        if steep or pour:
+            action = (
+                "Ajustez l’eau d’infusion pour viser ce poids en tasse"
+                if fr
+                else "Adjust the brew water to aim for this weight in the cup"
             )
-
-        return BaristaRecommendation(
-            confidence=confidence,
-            variable_to_change="grind_finer",
-            observed=observed,
-            why=(
-                "L'acidité désagréable observée laisse penser qu'une extraction légèrement plus poussée pourrait apporter plus de douceur et arrondir la tasse."
-                if is_fr
-                else "The unpleasant sharp acidity suggests a slightly more developed extraction may bring out more sweetness and balance."
-            ),
-            action=_grinder_step_hint(grinder, "finer", lang),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Poids en tasse" if is_fr else "Yield in cup",
-                ("Technique de versement" if is_filter else "Préparation de la galette")
-                if is_fr
-                else ("Pouring technique" if is_filter else "Puck preparation"),
-            ],
-            expected_result=(
-                "Un écoulement un peu plus lent, une acidité moins agressive et une douceur plus présente."
-                if is_fr
-                else "Slightly slower flow, softer acidity, and more noticeable sweetness."
-            ),
-            how_to_evaluate=(
-                "Goûtez si l'acidité devient plus ronde ; si une amertume sèche apparaît, vous êtes allé un cran trop fin."
-                if is_fr
-                else "Taste whether acidity softens; if dry bitterness appears, you went slightly too fine."
-            ),
-            missing_info=missing,
+        return result(
+            "yield_longer" if longer else "yield_shorter",
+            why,
+            f"{action} ({target}).",
+            expected,
+            check,
+            target,
         )
 
-    # 5. Excessive bitterness or astringency -> dial back extraction
-    if harsh_bitterness or astringent:
-        long_ratio_threshold = 17.5 if is_filter else 2.4
-        if ratio is not None and ratio >= long_ratio_threshold:
-            if is_filter and extraction.yield_g and extraction.yield_g > 60:
-                delta_g = max(15, round(extraction.yield_g * 0.08, -1))
-                target_yield_hint = (
-                    f" (ex. vers {max(50, round(extraction.yield_g - delta_g, 0)):g} g)"
-                )
-            elif not is_filter and extraction.yield_g and extraction.yield_g > 15:
-                target_yield_hint = f" (ex. vers {max(10, round(extraction.yield_g - 5, 0)):g} g)"
-            else:
-                target_yield_hint = ""
-            return BaristaRecommendation(
-                confidence=confidence,
-                variable_to_change="yield_shorter",
-                observed=observed,
-                why=(
-                    "Avec un ratio relativement allongé, l'amertume excessive ou l'astringence provient souvent des composés extraits en fin d'écoulement."
-                    if is_fr
-                    else "With a relatively long ratio, harsh bitterness or astringency often comes from compounds extracted late in the brew."
-                ),
-                action=(
-                    (
-                        f"Réduisez légèrement le volume d'eau{target_yield_hint} sans toucher au moulin."
-                        if is_filter
-                        else f"Arrêtez l'extraction un peu plus tôt pour réduire le poids en tasse{target_yield_hint}, sans toucher au moulin."
-                    )
-                    if is_fr
-                    else (
-                        f"Reduce total brew water slightly{target_yield_hint} without changing your grind setting."
-                        if is_filter
-                        else f"Stop the shot slightly earlier for a shorter yield{target_yield_hint}, without changing your grind setting."
-                    )
-                ),
-                keep_constant=[
-                    "Dose" if is_fr else "Dose",
-                    "Réglage de mouture" if is_fr else "Grind setting",
-                ],
-                expected_result=(
-                    "Moins d'amertume âcre, une finale plus propre et un corps plus rond."
-                    if is_fr
-                    else "Less harsh bitterness, cleaner finish, and fuller body."
-                ),
-                how_to_evaluate=(
-                    "Observez la fin de bouche : elle doit rester douce plutôt que sèche."
-                    if is_fr
-                    else "Pay attention to the aftertaste: it should feel sweet rather than dry."
-                ),
-                missing_info=missing,
+    def adjust_grind(finer: bool) -> BaristaRecommendation:
+        large = ((fast and finer) or (slow and not finer)) and not improved and not gentle
+        note_process()
+        if unit and grinder and grinder.adjustment_type != "stepless":
+            # Keep custom units unchanged. Only inflect familiar click labels.
+            singular = {"clics": "clic", "clicks": "click"}.get(unit.lower(), unit)
+            step = f"2–3 {unit}" if large else f"1 {singular}"
+        elif large:
+            step = "2–3 petits pas" if fr else "2–3 small increments"
+        else:
+            step = "un micro-ajustement" if fr else "one micro-step"
+        direction = (
+            ("plus fin" if finer else "plus grossier") if fr else ("finer" if finer else "coarser")
+        )
+        target = f"{step} {direction}"
+        origin = f" ({grind})" if grind else ""
+        action = (
+            f"Partez du réglage actuel{origin} et essayez {target}."
+            if fr
+            else f"Grind {target} than your current setting{origin}."
+        )
+        if finer:
+            why = (
+                "Une mouture plus fine peut faire ressortir la douceur."
+                if fr
+                else "A finer grind may bring out more sweetness."
             )
-
-        return BaristaRecommendation(
-            confidence=confidence,
-            variable_to_change="grind_coarser",
-            observed=observed,
-            why=(
-                "L'amertume excessive ou la sensation astringente suggère de réduire légèrement l'extraction ou d'ouvrir un peu l'écoulement."
-                if is_fr
-                else "Excessive bitterness or astringency suggests easing extraction slightly or opening flow to avoid harshness."
-            ),
-            action=_grinder_step_hint(grinder, "coarser", lang),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Poids en tasse" if is_fr else "Yield in cup",
-                ("Technique de versement" if is_filter else "Préparation de la galette")
-                if is_fr
-                else ("Pouring technique" if is_filter else "Puck preparation"),
-            ],
-            expected_result=(
-                "Une tasse plus douce, moins âcre et une finale moins sèche."
-                if is_fr
-                else "A sweeter, cleaner cup with noticeably less harshness and dryness."
-            ),
-            how_to_evaluate=(
-                "Vérifiez si l'amertume recule sans rendre la tasse trop acide ou creuse."
-                if is_fr
-                else "Check whether bitterness recedes without making the cup sour or hollow."
-            ),
-            missing_info=missing,
+            expected = (
+                "Plus de douceur et de longueur." if fr else "More sweetness and a longer finish."
+            )
+            check = (
+                "La tasse gagne-t-elle en douceur sans sécheresse ?"
+                if fr
+                else "Is the cup sweeter without a dry finish?"
+            )
+        else:
+            why = (
+                "Une mouture plus grossière peut atténuer l’âpreté."
+                if fr
+                else "A coarser grind may soften harsh flavors."
+            )
+            expected = (
+                "Moins d’amertume et de sécheresse." if fr else "Less bitterness and dryness."
+            )
+            check = (
+                "La finale est-elle plus douce sans acidité agressive ?"
+                if fr
+                else "Is the finish sweeter without sharp acidity?"
+            )
+        if large and finer:
+            why = (
+                f"À {flow:g} g/s, l’eau passe vite. Ralentir l’écoulement peut développer la douceur."
+                if fr
+                else f"Flow is fast at {flow:g} g/s. Slowing it may bring out more sweetness."
+            )
+        elif large:
+            why = (
+                f"À {flow:g} g/s, l’écoulement est lent. Réduire la résistance peut atténuer l’âpreté."
+                if fr
+                else f"Flow is slow at {flow:g} g/s. Reducing resistance may soften the harsh finish."
+            )
+        return result(
+            "grind_finer" if finer else "grind_coarser", why, action, expected, check, target
         )
 
-    # 6. Watery mouthfeel / light body -> tighten ratio slightly for richer texture
-    if watery:
-        return BaristaRecommendation(
-            confidence=confidence,
-            variable_to_change="yield_shorter",
-            observed=observed,
-            why=(
-                "Une sensation aqueuse indique une boisson un peu trop diluée par rapport à la texture recherchée."
-                if is_fr
-                else "A watery mouthfeel indicates a cup that feels slightly too diluted for your preferred texture."
-            ),
-            action=(
-                (
-                    "Resserrez légèrement le ratio en réduisant le volume d'eau d'environ 5 à 10 %, tout en gardant dose et mouture stables."
-                    if is_filter
-                    else "Réduisez légèrement le poids en tasse de 3 à 5 g pour concentrer davantage la boisson, tout en gardant dose et mouture stables."
-                )
-                if is_fr
-                else (
-                    "Tighten your brew ratio by reducing total water by about 5–10% while keeping dose and grind setting fixed."
-                    if is_filter
-                    else "Reduce your yield in cup by 3–5 g to increase concentration while keeping dose and grind setting fixed."
-                )
-            ),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Réglage de mouture" if is_fr else "Grind setting",
-            ],
-            expected_result=(
-                "Plus de texture, un corps plus rond et une intensité aromatique accrue."
-                if is_fr
-                else "Richer texture, fuller body, and higher flavor intensity."
-            ),
-            how_to_evaluate=(
-                "Évaluez le corps et vérifiez que l'acidité reste agréable."
-                if is_fr
-                else "Evaluate mouthfeel and ensure acidity remains pleasant."
-            ),
-            missing_info=missing,
+    def temperature(up: bool) -> BaristaRecommendation:
+        target = (
+            ("Un palier plus chaud" if up else "Un palier plus froid")
+            if fr
+            else ("One step hotter" if up else "One step cooler")
+        )
+        if e.temperature_label:
+            target = f"{e.temperature_label} → {target}"
+        if up:
+            why = (
+                "Une torréfaction claire peut gagner en douceur avec une eau plus chaude."
+                if fr
+                else "A light roast may taste sweeter with hotter water."
+            )
+        else:
+            why = (
+                "Une eau moins chaude peut adoucir les notes amères de cette torréfaction foncée."
+                if fr
+                else "Cooler water can soften the bitter notes of this darker roast."
+            )
+        return result(
+            "temperature_up" if up else "temperature_down",
+            why,
+            f"Si ce palier est disponible, comparez les deux réglages ({target})."
+            if fr
+            else f"If available, compare the adjacent setting ({target}).",
+            "Une finale plus douce." if fr else "A sweeter finish.",
+            "Comparez la douceur et l’amertume à la même température de dégustation."
+            if fr
+            else "Compare sweetness and bitterness at the same drinking temperature.",
+            target,
         )
 
-    # 7. Balanced / moderate cup: suggest an equipment-safe micro-experiment aligned with user taste preferences
-    prefers_fruity = bool(
-        profile
+    if steep:
+        if weak and not defect:
+            return adjust_yield(False)
+        if not defect and not flat:
+            return ask_taste()
+        longer = not harsh
+        target = "+10 %" if longer else "−10 %"
+        if e.duration_s and e.duration_s > 0:
+            divisor, symbol = (60, "min") if e.method == "cold_brew" else (1, "s")
+            current = e.duration_s / divisor
+            target = f"{current:g} → {round(current * (1.1 if longer else 0.9), 1):g} {symbol}"
+        return result(
+            "steep_longer" if longer else "steep_shorter",
+            "En immersion, la durée de contact permet de moduler l’extraction."
+            if fr
+            else "In immersion brewing, contact time controls how much is extracted.",
+            f"Modifiez la durée d’infusion ({target}) en gardant la même agitation."
+            if fr
+            else f"Change steep time ({target}) with the same amount of stirring.",
+            ("Plus de douceur." if longer else "Moins d’âpreté.")
+            if fr
+            else ("More sweetness." if longer else "Less harshness."),
+            "Comparez la douceur et la finale après filtration."
+            if fr
+            else "Compare sweetness and finish after filtering.",
+            target,
+        )
+
+    if moka:
+        if harsh or (switch and change == "grind"):
+            return result(
+                "puck_prep",
+                "Une chauffe trop forte peut accentuer l’âpreté de la moka."
+                if fr
+                else "Too much heat can make moka coffee harsh.",
+                "Réduisez la chauffe pour obtenir un filet régulier dans la moka."
+                if fr
+                else "Reduce heat for a steady stream in the moka pot.",
+                "Moins d’amertume." if fr else "Less bitterness.",
+                "Goûtez la finale à chaud puis à tiède."
+                if fr
+                else "Compare the finish as it cools.",
+            )
+        if sour or flat or weak:
+            return technique()
+        return ask_taste()
+
+    if switch and change == "grind":
+        if (sour and long_ratio) or not e.yield_g:
+            return technique()
+        return adjust_yield(sour)
+    if switch and change == "yield":
+        return technique() if (sour and slow) or (harsh and fast) else adjust_grind(sour)
+    if improved and change == "yield" and prev:
+        # Continue a successful yield change only when it fits the lingering defect.
+        extended = e.yield_g > prev.yield_g
+        if (sour and extended and not long_ratio) or (harsh and not extended):
+            return adjust_yield(sour)
+        return technique() if (sour and slow) or (harsh and fast) else adjust_grind(sour)
+    if improved and change == "grind" and not ((slow and sour) or (fast and harsh)):
+        return adjust_grind(sour)
+
+    if harsh:
+        if long_ratio:
+            return adjust_yield(False)
+        if dark and adjustable:
+            return temperature(False)
+        if fast:
+            return technique()
+        return adjust_grind(False)
+    if sour:
+        if fast:
+            return adjust_grind(True)
+        if light and adjustable and (not ratio or ratio >= (2.2 if espresso else 15)):
+            return temperature(True)
+        if slow and long_ratio:
+            return technique()
+        if (slow or light) and e.yield_g and not long_ratio:
+            return adjust_yield(True)
+        return adjust_grind(True)
+    if fast and (flat or weak) and not long_ratio:
+        return adjust_grind(True)
+    if weak or (long_ratio and (flat or low)):
+        return adjust_yield(False)
+    if flat or low:
+        if fast and faster:
+            return adjust_grind(True)
+        if flat and light and adjustable:
+            return temperature(True)
+        if drift or slow or (t.balance is not None and t.balance <= 2):
+            return technique()
+        if flat and e.yield_g:
+            return adjust_yield(False)
+        return ask_taste()
+    if (
+        espresso
+        and profile
+        and ratio
+        and ratio < 2.2
         and any(
-            a in ("citrus", "red_fruits", "tropical_fruits", "floral")
-            for a in (profile.aroma_preferences or [])
+            item in ("citrus", "red_fruits", "tropical_fruits", "floral")
+            for item in (profile.aroma_preferences or [])
         )
-    )
-    has_temp_control = bool(
-        machine and machine.temperature_options and len(machine.temperature_options) >= 2
-    )
-
-    if prefers_fruity and not is_filter and ratio is not None and ratio < 2.2:
-        return BaristaRecommendation(
-            confidence=confidence,
-            variable_to_change="yield_longer",
-            observed=observed,
-            why=(
-                "Votre tasse est déjà correcte sans défaut majeur. Pour mettre davantage en valeur les notes fruitées et d'agrumes que vous appréciez, un ratio légèrement plus ouvert mérite d'être comparé."
-                if is_fr
-                else "Your cup is already solid with no major flaw. To highlight the citrus and fruity clarity you enjoy, testing a slightly longer ratio is a worthwhile comparison."
-            ),
-            action=(
-                "Testez un poids en tasse légèrement supérieur (+3 à +5 g) en conservant la dose et la mouture identiques."
-                if is_fr
-                else "Test a slightly higher yield (+3 to +5 g) while keeping dose and grind setting unchanged."
-            ),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Réglage de mouture" if is_fr else "Grind setting",
-            ],
-            expected_result=(
-                "Une séparation aromatique plus nette sur les notes fruitées/florales."
-                if is_fr
-                else "Clearer separation of fruity and floral aromatics."
-            ),
-            how_to_evaluate=(
-                "Comparez côte à côte avec votre essai précédent dans le journal pour choisir votre préférence."
-                if is_fr
-                else "Compare side-by-side with your previous shot in the journal and keep whichever tastes better."
-            ),
-            missing_info=missing,
-        )
-
-    if has_temp_control and roast_is_light:
-        return BaristaRecommendation(
-            confidence=confidence,
-            variable_to_change="temperature_up",
-            observed=observed,
-            why=(
-                "Votre machine propose plusieurs réglages de température et ce café est torréfié clair : un palier de température supérieur peut parfois accentuer la douceur."
-                if is_fr
-                else "Your machine offers temperature options and this coffee is lightly roasted: testing one step higher in temperature can sometimes boost sweetness."
-            ),
-            action=(
-                "Testez un palier de température légèrement plus élevé sur votre machine en gardant exactement les mêmes paramètres."
-                if is_fr
-                else "Test one temperature step higher on your machine while keeping all other parameters fixed."
-            ),
-            keep_constant=[
-                "Dose" if is_fr else "Dose",
-                "Poids en tasse" if is_fr else "Yield in cup",
-                "Réglage de mouture" if is_fr else "Grind setting",
-            ],
-            expected_result=(
-                "Davantage de douceur et d'intensité aromatique sans changer l'écoulement."
-                if is_fr
-                else "Enhanced sweetness and aromatics without altering flow."
-            ),
-            how_to_evaluate=(
-                "Notez si la tasse gagne en rondeur ou si une amertume indésirable apparaît."
-                if is_fr
-                else "Note whether the cup gains roundness or introduces unwanted bitterness."
-            ),
-            missing_info=missing,
-        )
-
-    return BaristaRecommendation(
-        confidence=confidence,
-        variable_to_change="grind_finer",
-        observed=observed,
-        why=(
-            "La tasse est équilibrée mais peut encore gagner en intensité ou en douceur : un micro-ajustement de mouture permet d'explorer son potentiel."
-            if is_fr
-            else "The cup is balanced with room to explore sweetness and intensity: a tiny grind adjustment helps map its sweet spot."
-        ),
-        action=_grinder_step_hint(grinder, "finer", lang),
-        keep_constant=[
-            "Dose" if is_fr else "Dose",
-            "Poids en tasse" if is_fr else "Yield in cup",
-        ],
-        expected_result=(
-            "Observer si la douceur et la longueur en bouche augmentent ; sinon, revenir au réglage précédent."
-            if is_fr
-            else "See whether sweetness and finish length improve; if not, revert to your previous setting."
-        ),
-        how_to_evaluate=(
-            "Comparez la note générale et l'équilibre avec l'extraction précédente."
-            if is_fr
-            else "Compare overall rating and balance directly against the previous shot."
-        ),
-        missing_info=missing,
-    )
+    ):
+        return adjust_yield(True)
+    if light and adjustable:
+        return temperature(True)
+    return ask_taste()

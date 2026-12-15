@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { RatingPicker, tapHaptic } from "./RatingPicker";
 import type {
   AcidityQuality,
   BitternessQuality,
@@ -26,16 +26,6 @@ export const EMPTY_TASTING: TastingEvaluation = {
   tasting_notes: null,
   aromas: [],
 };
-
-function tapHaptic() {
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      navigator.vibrate(8);
-    }
-  } catch {
-    // Ignore on unsupported platforms
-  }
-}
 
 function ScalePicker({
   label,
@@ -138,13 +128,6 @@ export function TastingForm({
     }
   };
 
-  const adjustRating = (delta: number) => {
-    tapHaptic();
-    const base = value.overall_rating ?? 7.5;
-    const next = Math.max(0, Math.min(10, Math.round((base + delta) * 2) / 2));
-    patch({ overall_rating: next });
-  };
-
   return (
     <div className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
@@ -217,77 +200,7 @@ export function TastingForm({
         </div>
       </div>
 
-      {/* Tactile Interactive Rating Picker /10 */}
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <label className="eyebrow text-[11px]" style={{ color: "var(--text-secondary)" }}>
-            {t("tasting.overallRating")}
-          </label>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => adjustRating(-0.5)}
-              aria-label="-0.5"
-              className="w-7 h-7 rounded-full grid place-items-center border cursor-pointer hover:bg-[var(--bg-subtle)]"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <span className="font-telemetry text-lg font-semibold min-w-20 text-center" style={{ color: "var(--accent-warm)" }}>
-              {value.overall_rating !== null ? `${value.overall_rating.toFixed(1)} / 10` : "— / 10"}
-            </span>
-            <button
-              type="button"
-              onClick={() => adjustRating(0.5)}
-              aria-label="+0.5"
-              className="w-7 h-7 rounded-full grid place-items-center border cursor-pointer hover:bg-[var(--bg-subtle)]"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
-            const active = value.overall_rating != null && Math.floor(value.overall_rating) === n;
-            const filled = value.overall_rating != null && n <= value.overall_rating;
-            return (
-              <button
-                key={n}
-                type="button"
-                onClick={() => {
-                  tapHaptic();
-                  patch({ overall_rating: n });
-                }}
-                className="min-h-9 rounded-xl text-xs font-telemetry font-semibold border cursor-pointer active:scale-95"
-                style={{
-                  backgroundColor: active
-                    ? "var(--accent-warm)"
-                    : filled
-                      ? "var(--accent-warm-soft)"
-                      : "var(--bg-canvas)",
-                  color: active ? "#FFFFFF" : filled ? "var(--accent-warm)" : "var(--text-muted)",
-                  borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
-                }}
-              >
-                {n}
-              </button>
-            );
-          })}
-        </div>
-
-        <input
-          type="range"
-          min={0}
-          max={10}
-          step={0.5}
-          aria-label={t("tasting.overallRating")}
-          value={value.overall_rating ?? 0}
-          onChange={(e) => patch({ overall_rating: parseFloat(e.target.value) })}
-          className="w-full accent-[var(--accent-warm)] h-1.5 cursor-pointer opacity-75"
-        />
-      </div>
+      <RatingPicker value={value.overall_rating} onChange={(overall_rating) => patch({ overall_rating })} />
 
       {/* Core Distinctions: Acidity, Bitterness, Sweetness, Balance */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

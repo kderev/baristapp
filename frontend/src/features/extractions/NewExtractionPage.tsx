@@ -365,7 +365,7 @@ export function NewExtractionPage() {
 
             <Field label={t("extractions.fields.method")}>
               <Select value={method} onChange={(e) => setMethod(e.target.value as BrewMethod)}>
-                {(["espresso", "ristretto", "lungo", "americano", "v60", "aeropress", "chemex", "french_press", "cold_brew", "other"] as BrewMethod[]).map((m) => (
+                {(["espresso", "ristretto", "lungo", "americano", "v60", "aeropress", "chemex", "french_press", "moka", "cold_brew", "other"] as BrewMethod[]).map((m) => (
                   <option key={m} value={m}>
                     {t(`extractions.methods.${m}`)}
                   </option>

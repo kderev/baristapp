@@ -63,8 +63,10 @@ export function DialInSessionPage() {
     }
     if (session.latest_recommendation) {
       const v = session.latest_recommendation.variable_to_change;
-      if (v === "grind_finer" || v === "grind_coarser") setVariableChanged("grind_setting");
+      if (v.startsWith("grind_")) setVariableChanged("grind_setting");
       else if (v === "yield_longer" || v === "yield_shorter") setVariableChanged("yield_g");
+      else if (v.startsWith("steep_")) setVariableChanged("duration_s");
+      else if (v.startsWith("temperature_")) setVariableChanged("temperature");
       else if (v === "puck_prep") setVariableChanged("puck_prep");
     }
   }, [session, showStepForm]);
@@ -260,7 +262,8 @@ export function DialInSessionPage() {
                       <option value="grind_setting">{t("extractions.fields.grindSetting")}</option>
                       <option value="yield_g">{t("extractions.fields.yield")}</option>
                       <option value="dose_g">{t("extractions.fields.dose")}</option>
-                      <option value="puck_prep">{t("extractions.fields.puckPrep")}</option>
+                      <option value="duration_s">{t("extractions.fields.duration")}</option>
+                      <option value="puck_prep">{t("recommendations.variables.puck_prep")}</option>
                       <option value="temperature">{t("extractions.fields.temperature")}</option>
                     </Select>
                   </Field>

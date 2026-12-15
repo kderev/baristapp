@@ -373,6 +373,7 @@ def import_personal_data(
         "aeropress",
         "chemex",
         "french_press",
+        "moka",
         "cold_brew",
         "other",
     }

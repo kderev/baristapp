@@ -506,9 +506,7 @@ def get_extraction_recommendation(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    from sqlalchemy import func
-
-    from app.services.barista_rules import generate_barista_recommendation
+    from app.services.recommendations import recommend_for_extraction
 
     extraction = db.scalar(
         select(Extraction)
@@ -518,51 +516,7 @@ def get_extraction_recommendation(
     if extraction is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Extraction not found.")
 
-    profile = db.get(UserProfile, user.id)
-    coffee = (
-        db.scalar(
-            select(Coffee).where(Coffee.id == extraction.coffee_id, Coffee.user_id == user.id)
-        )
-        if extraction.coffee_id
-        else None
-    )
-    machine = (
-        db.scalar(
-            select(Machine).where(Machine.id == extraction.machine_id, Machine.user_id == user.id)
-        )
-        if extraction.machine_id
-        else None
-    )
-    grinder = (
-        db.scalar(
-            select(Grinder).where(Grinder.id == extraction.grinder_id, Grinder.user_id == user.id)
-        )
-        if extraction.grinder_id
-        else None
-    )
-    same_coffee_count = 1
-    if extraction.coffee_id:
-        same_coffee_count = int(
-            db.scalar(
-                select(func.count())
-                .select_from(Extraction)
-                .where(
-                    Extraction.user_id == user.id,
-                    Extraction.coffee_id == extraction.coffee_id,
-                )
-            )
-            or 1
-        )
-
-    return generate_barista_recommendation(
-        extraction,
-        coffee=coffee,
-        machine=machine,
-        grinder=grinder,
-        profile=profile,
-        same_coffee_count=same_coffee_count,
-        locale=profile.locale if profile else "fr",
-    )
+    return recommend_for_extraction(db, user.id, extraction)
 
 
 @router.patch("/{extraction_id}", response_model=ExtractionResponse)

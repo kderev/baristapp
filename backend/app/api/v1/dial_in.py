@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
@@ -24,62 +24,10 @@ from app.schemas.dial_in import (
     DialInStepCreate,
     DialInStepResponse,
 )
-from app.services.barista_rules import generate_barista_recommendation
 from app.services.dashboard import serialize_extraction
+from app.services.recommendations import recommend_for_extractions
 
 router = APIRouter(prefix="/dial-in", tags=["dial-in"])
-
-
-def _compute_recommendation_for_extraction(
-    db: Session,
-    user: User,
-    extraction: Extraction,
-) -> BaristaRecommendation:
-    profile = db.get(UserProfile, user.id)
-    locale = profile.locale if profile else "fr"
-    coffee = (
-        db.scalar(
-            select(Coffee).where(Coffee.id == extraction.coffee_id, Coffee.user_id == user.id)
-        )
-        if extraction.coffee_id
-        else None
-    )
-    machine = (
-        db.scalar(
-            select(Machine).where(Machine.id == extraction.machine_id, Machine.user_id == user.id)
-        )
-        if extraction.machine_id
-        else None
-    )
-    grinder = (
-        db.scalar(
-            select(Grinder).where(Grinder.id == extraction.grinder_id, Grinder.user_id == user.id)
-        )
-        if extraction.grinder_id
-        else None
-    )
-    same_coffee_count = 1
-    if extraction.coffee_id:
-        same_coffee_count = int(
-            db.scalar(
-                select(func.count())
-                .select_from(Extraction)
-                .where(
-                    Extraction.user_id == user.id,
-                    Extraction.coffee_id == extraction.coffee_id,
-                )
-            )
-            or 1
-        )
-    return generate_barista_recommendation(
-        extraction,
-        coffee=coffee,
-        machine=machine,
-        grinder=grinder,
-        profile=profile,
-        same_coffee_count=same_coffee_count,
-        locale=locale,
-    )
 
 
 def _serialize_session(
@@ -91,13 +39,13 @@ def _serialize_session(
 ) -> DialInSessionResponse:
     if profile is None:
         profile = db.get(UserProfile, user.id)
-    locale = profile.locale if profile else "fr"
 
     extraction_ids = [s.extraction_id for s in session_obj.steps if s.extraction_id]
     ext_map: dict[str, Extraction] = {}
     if extraction_ids:
         rows = db.scalars(
             select(Extraction)
+            .execution_options(populate_existing=True)
             .options(
                 selectinload(Extraction.accessory_links),
                 selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas),
@@ -106,53 +54,8 @@ def _serialize_session(
         )
         ext_map = {r.id: r for r in rows}
 
-    # Batch-load related equipment, coffees, and extraction counts once for all steps
-    coffee_ids = {e.coffee_id for e in ext_map.values() if e.coffee_id}
-    machine_ids = {e.machine_id for e in ext_map.values() if e.machine_id}
-    grinder_ids = {e.grinder_id for e in ext_map.values() if e.grinder_id}
-
-    coffees_by_id = (
-        {
-            c.id: c
-            for c in db.scalars(
-                select(Coffee).where(Coffee.user_id == user.id, Coffee.id.in_(coffee_ids))
-            )
-        }
-        if coffee_ids
-        else {}
-    )
-    machines_by_id = (
-        {
-            m.id: m
-            for m in db.scalars(
-                select(Machine).where(Machine.user_id == user.id, Machine.id.in_(machine_ids))
-            )
-        }
-        if machine_ids
-        else {}
-    )
-    grinders_by_id = (
-        {
-            g.id: g
-            for g in db.scalars(
-                select(Grinder).where(Grinder.user_id == user.id, Grinder.id.in_(grinder_ids))
-            )
-        }
-        if grinder_ids
-        else {}
-    )
-    coffee_counts = (
-        {
-            cid: int(cnt)
-            for cid, cnt in db.execute(
-                select(Extraction.coffee_id, func.count())
-                .where(Extraction.user_id == user.id, Extraction.coffee_id.in_(coffee_ids))
-                .group_by(Extraction.coffee_id)
-            ).all()
-            if cid is not None
-        }
-        if coffee_ids
-        else {}
+    recommendations = recommend_for_extractions(
+        db, user.id, [ext_map[key] for key in extraction_ids if key in ext_map], profile=profile
     )
 
     serialized_steps: list[DialInStepResponse] = []
@@ -162,15 +65,7 @@ def _serialize_session(
         ext = ext_map.get(step.extraction_id) if step.extraction_id else None
         rec: BaristaRecommendation | None = None
         if ext is not None:
-            rec = generate_barista_recommendation(
-                ext,
-                coffee=coffees_by_id.get(ext.coffee_id) if ext.coffee_id else None,
-                machine=machines_by_id.get(ext.machine_id) if ext.machine_id else None,
-                grinder=grinders_by_id.get(ext.grinder_id) if ext.grinder_id else None,
-                profile=profile,
-                same_coffee_count=coffee_counts.get(ext.coffee_id, 1) if ext.coffee_id else 1,
-                locale=locale,
-            )
+            rec = recommendations[ext.id]
             latest_rec = rec
         elif step.recommendation_snapshot:
             rec = BaristaRecommendation.model_validate(step.recommendation_snapshot)
@@ -296,7 +191,7 @@ def create_dial_in_session(
     loaded = db.scalar(
         select(DialInSession)
         .options(selectinload(DialInSession.steps))
-        .where(DialInSession.id == session_obj.id)
+        .where(DialInSession.id == session_obj.id, DialInSession.user_id == user.id)
     )
     return _serialize_session(db, user, loaded)  # type: ignore[arg-type]
 
@@ -345,6 +240,11 @@ def add_dial_in_step(
     )
     ext_payload = payload.extraction.model_copy(
         update={
+            "method": (
+                payload.extraction.method
+                if "method" in payload.extraction.model_fields_set
+                else session_obj.method
+            ),
             "coffee_id": effective_coffee_id,
             "coffee_bag_id": inherited_bag_id,
             "machine_id": payload.extraction.machine_id or session_obj.machine_id,
@@ -353,16 +253,6 @@ def add_dial_in_step(
     )
     created_ext = create_extraction(ext_payload, user=user, db=db)
 
-    ext_row = db.scalar(
-        select(Extraction)
-        .options(
-            selectinload(Extraction.accessory_links),
-            selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas),
-        )
-        .where(Extraction.id == created_ext.id)
-    )
-    rec = _compute_recommendation_for_extraction(db, user, ext_row)  # type: ignore[arg-type]
-
     next_number = (max((s.step_number for s in session_obj.steps), default=0)) + 1
     step = DialInStep(
         session_id=session_obj.id,
@@ -370,21 +260,16 @@ def add_dial_in_step(
         extraction_id=created_ext.id,
         variable_changed=payload.variable_changed,
         change_notes=payload.change_notes,
-        recommendation_snapshot=rec.model_dump(),
     )
     if session_obj.status == "paused":
         session_obj.status = "active"
     session_obj.steps.append(step)
-    db.add(session_obj)
+    db.flush()
+    result = _serialize_session(db, user, session_obj)
+    if result.latest_recommendation:
+        step.recommendation_snapshot = result.latest_recommendation.model_dump()
     db.commit()
-
-    refreshed = db.scalar(
-        select(DialInSession)
-        .options(selectinload(DialInSession.steps))
-        .execution_options(populate_existing=True)
-        .where(DialInSession.id == session_obj.id)
-    )
-    return _serialize_session(db, user, refreshed)  # type: ignore[arg-type]
+    return result
 
 
 @router.patch("/{session_id}", response_model=DialInSessionResponse)
@@ -428,7 +313,7 @@ def update_dial_in_session(
     refreshed = db.scalar(
         select(DialInSession)
         .options(selectinload(DialInSession.steps))
-        .where(DialInSession.id == session_obj.id)
+        .where(DialInSession.id == session_obj.id, DialInSession.user_id == user.id)
     )
     return _serialize_session(db, user, refreshed)  # type: ignore[arg-type]
 
