@@ -65,7 +65,7 @@ def _check_ip_allowed(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Target IP address is not permitted.",
         )
-    if not allow_local_network and (effective_ip.is_private or effective_ip.is_loopback):
+    if not allow_local_network and (not effective_ip.is_global):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Private or loopback IP addresses are not permitted for this provider.",
@@ -95,17 +95,21 @@ def validate_outbound_url(
 
     - Rejects non-HTTP(S) schemes (file://, ftp://, gopher://, etc.) and embedded credentials.
     - Strips trailing FQDN dots and rejects link-local / cloud metadata / non-canonical IP encodings.
-    - Resolves hostnames via DNS and validates every resolved IP when DNS is reachable.
+    - Resolves hostnames via DNS and validates every resolved IP and rejects unresolved hosts.
     - Allows RFC1918 LAN / loopback addresses ONLY when explicitly permitted (e.g. Ollama LAN, Home Assistant, ntfy).
     """
     cleaned = url.strip().rstrip("/")
-    parsed = urlparse(cleaned)
+    try:
+        parsed = urlparse(cleaned)
+        port = parsed.port
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid target URL.") from exc
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="URL must be a valid http:// or https:// address.",
         )
-    if parsed.username or parsed.password:
+    if parsed.username is not None or parsed.password is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Embedded credentials in outbound URLs are not permitted.",
@@ -131,9 +135,11 @@ def validate_outbound_url(
             )
         if resolve_dns:
             try:
-                infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
-            except socket.gaierror:
-                infos = []
+                infos = socket.getaddrinfo(host, port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+            except (socket.gaierror, UnicodeError) as exc:
+                raise HTTPException(400, "Cannot resolve target host.") from exc
+            if not infos:
+                raise HTTPException(400, "Cannot resolve target host.")
             for _family, _type, _proto, _canonname, sockaddr in infos:
                 addr_str = sockaddr[0]
                 resolved_ip = ipaddress.ip_address(addr_str)

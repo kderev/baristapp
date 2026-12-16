@@ -149,7 +149,7 @@ export function BudgetPage() {
 
   useEffect(() => {
     if (!settingsData) return;
-    const s = settingsData as Record<string, any>;
+    const s = settingsData;
     setCurrency(s.currency || "EUR");
     setMonthlyBudget(s.monthly_budget != null ? String(s.monthly_budget) : "");
     setAnnualBudget(s.annual_budget != null ? String(s.annual_budget) : "");
@@ -362,6 +362,14 @@ export function BudgetPage() {
           </Button>
         </div>
       </header>
+      {!!dashboard?.excluded_currencies?.length && (
+        <p role="status" className="rounded-xl p-3 text-sm" style={{ backgroundColor: "var(--accent-warm-soft)" }}>
+          {isFr
+            ? "Les totaux en " + dashboard.currency + " excluent les montants en "
+            : "Totals in " + dashboard.currency + " exclude amounts in "}
+          {dashboard.excluded_currencies.join(", ")}.
+        </p>
+      )}
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>

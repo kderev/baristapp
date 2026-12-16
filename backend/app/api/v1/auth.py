@@ -6,11 +6,11 @@ import threading
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import AuthContext, get_auth_context, get_optional_auth_context
+from app.api.deps import AuthContext, _ensure_utc, get_auth_context, get_optional_auth_context
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.security import (
@@ -27,9 +27,11 @@ from app.core.uploads import delete_upload_file
 from app.models.upload import UploadedFile
 from app.models.user import User, UserProfile, UserSession, WebAuthnCredential
 from app.schemas.auth import (
+    ActiveSession,
     AuthSessionResponse,
     AuthStatusResponse,
     BootstrapRequest,
+    ChangePasswordRequest,
     DeleteAccountRequest,
     LoginRequest,
     RegisterRequest,
@@ -45,9 +47,11 @@ def _client_key(request: Request, action: str) -> str:
     return f"{action}:{host}"
 
 
-def _enforce_rate_limit(request: Request, action: str, settings: Settings) -> None:
+def _enforce_rate_limit(
+    request: Request, action: str, settings: Settings, *, key: str | None = None
+) -> None:
     allowed, retry_after = auth_rate_limiter.check(
-        _client_key(request, action),
+        key or _client_key(request, action),
         max_attempts=settings.auth_rate_limit_max,
         window_seconds=settings.auth_rate_limit_window_s,
     )
@@ -80,6 +84,11 @@ def _create_session_cookie(
         expires_at=expires_at,
         created_at=now,
         last_seen_at=now,
+    )
+    db.execute(
+        delete(UserSession)
+        .where(UserSession.expires_at <= now)
+        .execution_options(synchronize_session=False)
     )
     db.add(session_row)
     db.commit()
@@ -262,6 +271,7 @@ def login(
     _enforce_rate_limit(request, "login", settings)
 
     normalized_email = payload.email.strip().lower()
+    _enforce_rate_limit(request, "login", settings, key=f"login-email:{normalized_email}")
     user = db.scalar(
         select(User).options(selectinload(User.profile)).where(User.email == normalized_email)
     )
@@ -272,7 +282,7 @@ def login(
             detail="Invalid email or password.",
         )
 
-    if not user.is_active or not verify_password(user.password_hash, payload.password):
+    if not verify_password(user.password_hash, payload.password) or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -341,3 +351,70 @@ def delete_own_account(
 
     _clear_session_cookie(response, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT, headers=response.headers)
+
+
+def _other_sessions(ctx: AuthContext):
+    return delete(UserSession).where(
+        UserSession.user_id == ctx.user.id, UserSession.id != ctx.session.id
+    )
+
+
+@router.post("/change-password", status_code=204)
+def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    _enforce_rate_limit(request, "change-password", settings)
+    if not verify_password(ctx.user.password_hash, payload.current_password):
+        raise HTTPException(403, "Invalid current password.")
+    ctx.user.password_hash = hash_password(payload.new_password)
+    db.execute(_other_sessions(ctx))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/sessions")
+def list_sessions(
+    ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)
+) -> list[ActiveSession]:
+    rows = db.scalars(
+        select(UserSession)
+        .where(UserSession.user_id == ctx.user.id, UserSession.expires_at > datetime.now(UTC))
+        .order_by(UserSession.last_seen_at.desc())
+    )
+    return [
+        ActiveSession(
+            id=row.id,
+            current=row.id == ctx.session.id,
+            user_agent=row.user_agent,
+            created_at=_ensure_utc(row.created_at),
+            last_seen_at=_ensure_utc(row.last_seen_at),
+            expires_at=_ensure_utc(row.expires_at),
+        )
+        for row in rows
+    ]
+
+
+@router.delete("/sessions/others", status_code=204)
+def revoke_other_sessions(
+    ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)
+) -> Response:
+    db.execute(_other_sessions(ctx))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def revoke_session(
+    session_id: str, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)
+) -> Response:
+    if session_id == ctx.session.id:
+        raise HTTPException(400, "Use logout for the current session.")
+    result = db.execute(_other_sessions(ctx).where(UserSession.id == session_id))
+    if not result.rowcount:
+        raise HTTPException(404, "Session not found.")
+    db.commit()
+    return Response(status_code=204)

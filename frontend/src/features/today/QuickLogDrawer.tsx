@@ -110,7 +110,12 @@ export function QuickLogDrawer({
     };
 
     if (!online) {
-      await queueExtraction(payload);
+      try {
+        await queueExtraction({ ...payload, extracted_at: new Date().toISOString() });
+      } catch {
+        notify(t("app.offlineStorageError"), "error");
+        return;
+      }
       notify(t("quickLog.offline"));
       onClose();
       return;

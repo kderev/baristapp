@@ -4,8 +4,8 @@ import { BookMarked, Download, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Badge, Button, Card, Field, Input, Modal, Select, Textarea } from "@/components/ui/Primitives";
-import type { TimerConvention } from "@/lib/types";
+import { Badge, Button, Card, ConfirmModal, type Confirmation, Field, Input, Modal, Select, Textarea } from "@/components/ui/Primitives";
+import type { Recipe, TimerConvention } from "@/lib/types";
 import { ExtractionTimer } from "@/components/timer/ExtractionTimer";
 
 export function RecipesPage() {
@@ -14,8 +14,18 @@ export function RecipesPage() {
   const { notify } = useToast();
   const queryClient = useQueryClient();
 
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const categories = [
+    ["espresso", "Espresso"], ["ristretto", "Ristretto"], ["lungo", "Lungo"],
+    ["americano", "Americano"], ["flat_white", "Flat White"], ["cappuccino", "Cappuccino"],
+    ["latte", "Latte"], ["iced_latte", isFr ? "Latte glacé" : "Iced latte"],
+    ["espresso_tonic", "Espresso Tonic"], ["v60", "V60"], ["aeropress", "AeroPress"],
+    ["cold_brew", "Cold Brew"], ["moka", isFr ? "Cafetière italienne" : "Moka pot"],
+    ["chemex", "Chemex"], ["french_press", isFr ? "Cafetière à piston" : "French press"],
+    ["filter_other", isFr ? "Autre filtre" : "Other filter"],
+  ];
   const [category, setCategory] = useState("");
-  const [guidedRecipe, setGuidedRecipe] = useState<Record<string, any> | null>(null);
+  const [guidedRecipe, setGuidedRecipe] = useState<Recipe | null>(null);
   const [guidedStepIdx, setGuidedStepIdx] = useState(0);
   const [guidedTimerConvention, setGuidedTimerConvention] = useState<TimerConvention>("pump_start");
   const [createOpen, setCreateOpen] = useState(false);
@@ -24,8 +34,8 @@ export function RecipesPage() {
   const [cat, setCat] = useState("espresso");
   const [difficulty, setDifficulty] = useState("beginner");
   const [desc, setDesc] = useState("");
-  const [ingredientsText, setIngredientsText] = useState("Café: 18 g\nEau: 36 g");
-  const [stepsText, setStepsText] = useState("Moudre et préparer la galette\nExtraire jusqu'au poids cible");
+  const [ingredientsText, setIngredientsText] = useState(isFr ? "Café: 18 g\nEau: 36 g" : "Coffee: 18 g\nWater: 36 g");
+  const [stepsText, setStepsText] = useState(isFr ? "Moudre et préparer la galette\nExtraire jusqu'au poids cible" : "Grind and prepare the puck\nBrew to the target weight");
   const [tips, setTips] = useState("");
 
   const { data: recipes = [] } = useQuery({
@@ -51,7 +61,7 @@ export function RecipesPage() {
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
   });
 
-  const handleExportJson = (recipe: Record<string, any>) => {
+  const handleExportJson = (recipe: Recipe) => {
     const blob = new Blob([JSON.stringify(recipe, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -93,6 +103,7 @@ export function RecipesPage() {
 
   return (
     <div className="flex flex-col gap-5">
+      <ConfirmModal request={confirmation} onClose={() => setConfirmation(null)} />
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-editorial text-3xl font-semibold">
@@ -111,16 +122,7 @@ export function RecipesPage() {
       </header>
 
       <div className="flex flex-wrap gap-2">
-        {[
-          ["", t("app.all")],
-          ["espresso", "Espresso"],
-          ["flat_white", "Flat White"],
-          ["cappuccino", "Cappuccino"],
-          ["v60", "V60"],
-          ["aeropress", "AeroPress"],
-          ["cold_brew", "Cold Brew"],
-          ["espresso_tonic", "Espresso Tonic"],
-        ].map(([val, label]) => (
+        {[["", t("app.all")], ...categories].map(([val, label]) => (
           <button
             key={val || "all"}
             type="button"
@@ -138,7 +140,7 @@ export function RecipesPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {recipes.map((r: any) => (
+        {recipes.map((r) => (
           <Card key={r.id} className="flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -199,7 +201,7 @@ export function RecipesPage() {
                   size="sm"
                   variant="ghost"
                   className="ml-auto"
-                  onClick={() => deleteMutation.mutate(r.id)}
+                  onClick={() => setConfirmation({ message: r.title, confirm: () => deleteMutation.mutate(r.id) })}
                   aria-label={t("app.delete")}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -280,12 +282,7 @@ export function RecipesPage() {
           <div className="grid grid-cols-2 gap-3">
             <Field label={isFr ? "Catégorie" : "Category"}>
               <Select value={cat} onChange={(e) => setCat(e.target.value)}>
-                <option value="espresso">Espresso</option>
-                <option value="flat_white">Flat White</option>
-                <option value="cappuccino">Cappuccino</option>
-                <option value="v60">V60</option>
-                <option value="aeropress">AeroPress</option>
-                <option value="cold_brew">Cold Brew</option>
+                {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>
             <Field label={isFr ? "Difficulté" : "Difficulty"}>

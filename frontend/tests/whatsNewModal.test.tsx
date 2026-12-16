@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nProvider } from "../src/i18n";
 import { WhatsNewModal } from "../src/components/whatsnew/WhatsNewModal";
-import { CURRENT_RELEASE_VERSION } from "../src/data/releases";
+import { CURRENT_RELEASE_VERSION, RELEASES } from "../src/data/releases";
 
 afterEach(() => {
   window.localStorage.removeItem("baristapp_locale");
@@ -29,9 +29,11 @@ describe("WhatsNewModal", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(`v${CURRENT_RELEASE_VERSION}`)).toBeInTheDocument();
-    expect(screen.getByText("15 décembre 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Du premier ressenti à la prochaine tasse/)).toBeInTheDocument();
-    expect(screen.getByText(/Le tirage express de 0 à 10/)).toBeInTheDocument();
+    const latest = RELEASES[0];
+    const date = new Date(latest.date + "T12:00:00");
+    expect(screen.getByText(date.toLocaleDateString("fr-FR", { dateStyle: "long" }))).toBeInTheDocument();
+    expect(screen.getByText(latest.headline.fr)).toBeInTheDocument();
+    expect(screen.getByText(latest.highlights[0].title.fr)).toBeInTheDocument();
 
     // Expand previous releases accordion
     fireEvent.click(screen.getByRole("button", { name: /Versions précédentes/i }));
@@ -58,8 +60,8 @@ describe("WhatsNewModal", () => {
       </I18nProvider>
     );
 
-    expect(screen.getByText("December 15, 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Express ratings from 0 to 10/)).toBeInTheDocument();
+    expect(screen.getByText(new Date(RELEASES[0].date + "T12:00:00").toLocaleDateString("en-US", { dateStyle: "long" }))).toBeInTheDocument();
+    expect(screen.getByText(RELEASES[0].highlights[0].title.en)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continue/i })).toBeInTheDocument();
   });
 });

@@ -95,6 +95,7 @@ class TastingEvaluationResponse(BaseModel):
 
 
 class ExtractionCreate(BaseModel):
+    client_id: str | None = Field(default=None, min_length=1, max_length=128)
     extracted_at: datetime | None = None
     coffee_id: str | None = Field(default=None, max_length=36)
     coffee_bag_id: str | None = Field(default=None, max_length=36)

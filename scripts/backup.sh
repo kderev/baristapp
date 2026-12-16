@@ -5,7 +5,7 @@ umask 077
 # Safe online SQLite WAL + uploads backup script for BaristApp
 DATA_DIR="${1:-./data}"
 BACKUP_DIR="${2:-./backups}"
-TIMESTAMP="$(date -u +%Y%m%d_%H%M%SZ)"
+TIMESTAMP="$(date -u +%Y%m%d_%H%M%S)"
 STAGING_DIR="$(mktemp -d)"
 TMP_ARCHIVE=""
 
@@ -44,7 +44,7 @@ if [ -d "$DATA_DIR/uploads" ]; then
 fi
 
 ARCHIVE="$BACKUP_DIR/baristapp_backup_${TIMESTAMP}.tar.gz"
-TMP_ARCHIVE="$(mktemp "$BACKUP_DIR/.baristapp_backup_${TIMESTAMP}.XXXXXX.tar.gz")"
+TMP_ARCHIVE="$(mktemp "$BACKUP_DIR/.baristapp_backup_${TIMESTAMP}.XXXXXX")"
 tar -czf "$TMP_ARCHIVE" -C "$STAGING_DIR" "${TAR_ITEMS[@]}"
 chmod 600 "$TMP_ARCHIVE"
 mv "$TMP_ARCHIVE" "$ARCHIVE"

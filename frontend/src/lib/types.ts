@@ -531,3 +531,374 @@ export interface BagScanResult {
   notes: string | null;
   photo_id: string | null;
 }
+
+export interface ActiveSession {
+  id: string;
+  user_agent: string | null;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  current: boolean;
+}
+
+export interface BudgetExpenseResponse {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  currency: string;
+  quantity: number;
+  unit: string | null;
+  purchase_date: string;
+  vendor: string | null;
+  notes: string | null;
+  receipt_photo_id: string | null;
+  coffee_bag_id: string | null;
+  machine_id: string | null;
+  grinder_id: string | null;
+  accessory_id: string | null;
+  amortization_shots: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BudgetSettingsResponse {
+  currency: string;
+  monthly_budget: number | null;
+  annual_budget: number | null;
+  savings_goal: number | null;
+  savings_goal_label: string | null;
+  include_amortization_default: boolean;
+  default_machine_amortization_shots: number;
+  default_grinder_amortization_shots: number;
+  default_milk_cost: number;
+  default_consumable_cost: number;
+  cafe_prices: Record<string, number>;
+  updated_at: string;
+}
+
+export interface MaintenanceScheduleStatus {
+  id: string;
+  task_type: string;
+  title: string;
+  equipment_kind: string;
+  equipment_id: string | null;
+  equipment_name_snapshot: string | null;
+  interval_days: number | null;
+  interval_extractions: number | null;
+  last_performed_at: string | null;
+  notes: string | null;
+  days_since_last: number | null;
+  extractions_since_last: number;
+  is_due: boolean;
+  due_reason: string | null;
+}
+
+export interface MaintenanceLogResponse {
+  id: string;
+  schedule_id: string | null;
+  task_type: string;
+  title: string;
+  equipment_kind: string;
+  equipment_id: string | null;
+  equipment_name_snapshot: string | null;
+  performed_at: string;
+  next_due_date: string | null;
+  notes: string | null;
+}
+
+export interface IntegrationPreferences {
+  low_stock_enabled: boolean;
+  low_stock_threshold_g: number;
+  maintenance_enabled: boolean;
+  dial_in_enabled: boolean;
+  monthly_recap_enabled: boolean;
+  ntfy_url: string | null;
+  ntfy_topic: string | null;
+  webhook_url: string | null;
+  has_webhook_secret: boolean;
+  has_ha_token: boolean;
+  ha_token_hint: string | null;
+}
+
+export interface IntegrationTest {
+  ok: boolean;
+  status_code: number;
+}
+
+export interface AppNotification {
+  category: string;
+  severity: string;
+  title: string;
+  detail: string;
+  link: string;
+}
+
+export interface Recipe {
+  id: string;
+  title: string;
+  category: string;
+  difficulty: string;
+  description: string | null;
+  ingredients: { name: string; amount: string }[];
+  steps: { title: string; instruction: string; duration_s: number | null }[];
+  tips: string | null;
+  alternatives: string | null;
+  equipment_needed: string[];
+  is_builtin: boolean;
+  is_favorite: boolean;
+  source_extraction_id: string | null;
+}
+
+export interface StatsOverview {
+  period: string;
+  total_extractions: number;
+  total_coffees_tasted: number;
+  total_grams_brewed: number;
+  avg_daily_extractions_active_days: number;
+  monthly_spend: number;
+  yearly_spend: number;
+  avg_cup_cost: number | null;
+  avg_rating: number | null;
+  rating_consistency_stddev: number | null;
+  avg_ratio: number | null;
+  avg_duration_s: number | null;
+  monthly_series: { month: string; extractions: number; grams: number; avg_rating: number | null }[];
+  rating_trend: { date: string; rating: number; coffee: string; ratio: number | null; duration_s: number | null }[];
+  top_coffees: { name: string; avg_rating: number; sample_size: number }[];
+  top_roasters: { name: string; count: number }[];
+  top_origins: { name: string; count: number }[];
+  aroma_distribution: { category: string; count: number }[];
+  method_distribution: { method: string; count: number }[];
+}
+
+export interface BudgetDashboard {
+  currency: string;
+  excluded_currencies: string[];
+  period: string;
+  start_date: string | null;
+  end_date: string | null;
+  include_amortization: boolean;
+  kpis: {
+    month_spend: number;
+    year_spend: number;
+    total_spend: number;
+    period_spend: number;
+    avg_cup_cost: number | null;
+    avg_direct_cup_cost: number | null;
+    avg_full_cup_cost: number | null;
+    cups_prepared: number;
+    total_cups_all_time: number;
+    grams_consumed: number;
+    monthly_budget: number | null;
+    monthly_remaining: number | null;
+    annual_budget: number | null;
+    annual_remaining: number | null;
+    projected_month_end_spend: number;
+  };
+  cafe_comparison: {
+    comparable_cups_period: number;
+    cafe_equivalent_period: number;
+    savings_direct_period: number;
+    savings_full_period: number;
+    all_time_savings: number;
+    cafe_prices: Record<string, number>;
+    assumptions: string[];
+  };
+}
+
+export interface AcademyOverview {
+  total_lessons: number;
+  completed_lessons: number;
+  completion_pct: number;
+  rank: { rank: number; total_xp: number; title: string; progress_pct: number };
+  weekly_goal: { target_lessons: number | null; completed_this_week: number; note: string };
+  next_recommended_lesson: { slug: string; title: string; level: number; reason: string } | null;
+  lessons: { slug: string; title: string; level: number; completed: boolean; duration_min: number }[];
+  due_reviews: { slug: string; title: string; weak_concepts: string[] }[];
+}
+
+export interface AcademyReply {
+  mode: string;
+  used_ai: boolean;
+  provider: string | null;
+  equipment_referenced: string[];
+  reply: string;
+}
+
+export interface PassportOverview {
+  discovered_count: number;
+  total_countries: number;
+  global_progress_pct: number;
+  latest_discovery: { code: string; country_name: string; flag: string; discovered_at: string } | null;
+  unlocked_achievements_count: number;
+  stamps: { code: string; country_name: string; first_tasted_at: string; extraction_count: number; flag: string }[];
+}
+
+export interface PassportRecommendations {
+  discovered_count: number;
+  based_on_rated_extractions: number;
+  ai_used: boolean;
+  ai_provider: string | null;
+  disclaimer: string;
+  recommendations: { code: string; country_name: string; flag: string; why: string; source: string }[];
+}
+
+interface PreferenceScore {
+  label: string;
+  avg_rating: number;
+  sample_size: number;
+}
+
+export interface TasteProfile {
+  sample_size: number;
+  sufficient_data: boolean;
+  declared_aroma_preferences: string[];
+  declared_roast_preferences: string[];
+  radar: { axis: string; score: number; has_data: boolean; sample_size: number }[];
+  preferred_origins: PreferenceScore[];
+  preferred_processes: PreferenceScore[];
+  preferred_roasts: PreferenceScore[];
+  preferred_varietals: PreferenceScore[];
+  preferred_aromas: { category: string; weight: number }[];
+  sweet_spot_ratio: number | null;
+  sweet_spot_ratio_n: number;
+  least_liked: { coffee: string; rating: number; date: string }[];
+}
+
+export interface AnnualWrapped {
+  year: number;
+  has_data: boolean;
+  total_extractions: number;
+  active_brew_days?: number;
+  total_grams_brewed?: number;
+  unique_coffees?: number;
+  top_coffee?: string | null;
+  top_origin?: string | null;
+  top_roaster?: string | null;
+  top_aroma?: string | null;
+  busiest_month?: string | null;
+  highest_rated_shot?: {
+    coffee: string;
+    rating: number;
+    dose_g: number | null;
+    yield_g: number | null;
+    duration_s: number | null;
+  } | null;
+}
+
+export interface AcademyGrade {
+  score: number;
+  total: number;
+  score_pct: number;
+  passed: boolean;
+  xp_earned: number;
+  total_xp: number;
+  feedback: {
+    question_index: number;
+    question_type: string;
+    correct: boolean;
+    correct_index: number;
+    explanation: string;
+  }[];
+}
+
+export interface AcademyQuizResult extends AcademyGrade {
+  slug: string;
+  completed: boolean;
+  next_review_at: string | null;
+  weak_concepts: string[];
+}
+
+export interface AcademyExam {
+  level: number;
+  title: string;
+  pass_threshold_pct: number;
+  xp_reward: number;
+  questions: { type: string; concept: string | null; question: string; options: string[] }[];
+}
+
+export interface AcademyExamResult extends AcademyGrade {
+  level: number;
+  pass_threshold_pct: number;
+  certificate_code: string | null;
+  certificate_title: string | null;
+  certificate_disclaimer: string;
+}
+
+export interface AcademyExercise {
+  id: string;
+  exercise_id: string;
+  lesson_slug: string;
+  status: string;
+  target_extractions: number;
+  started_at: string;
+}
+
+export interface AcademyExerciseResult {
+  session_id: string;
+  exercise_id: string;
+  status: string;
+  xp_earned: number;
+  total_xp: number;
+  analysis: { count: number; summary: string; highlights: string[]; avg_rating?: number | null };
+}
+
+export interface AcademySettings {
+  weekly_goal_lessons: number | null;
+  total_xp: number;
+}
+
+export interface PassportCountry {
+  code: string;
+  name: string;
+  flag: string;
+  continent: string;
+  continent_label: string;
+  lat: number;
+  lon: number;
+  stamp_motif: string;
+  culture: string;
+  history: string;
+  regions: string[];
+  varietals: string[];
+  altitude: string;
+  processes: string[];
+  aromatic_tendencies: string;
+  terroir: string;
+  harvest: string;
+  sources: string[];
+  tasted: boolean;
+  extraction_count: number;
+  avg_rating: number | null;
+  first_tasted_at: string | null;
+  tasted_coffees: {
+    id: string;
+    name: string;
+    roaster: string | null;
+    region: string | null;
+    varietal: string | null;
+    process: string | null;
+    extractions: number;
+    avg_rating: number | null;
+  }[];
+}
+
+export interface Discovery {
+  mode: "match" | "explore";
+  based_on_rated_extractions: number;
+  disclaimer: string;
+  recommendations: {
+    id: string;
+    recommendation_kind: "generic_origin_profile";
+    title: string;
+    origin_country: string;
+    region: string;
+    varietal: string;
+    process: string;
+    roast_level: string;
+    aroma_families: string[];
+    typical_notes: string[];
+    why: string;
+  }[];
+}

@@ -56,3 +56,17 @@ class AuthSessionResponse(BaseModel):
 class DeleteAccountRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     confirm_text: str = Field(min_length=1, max_length=32)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class ActiveSession(BaseModel):
+    id: str
+    user_agent: str | None
+    created_at: datetime
+    last_seen_at: datetime
+    expires_at: datetime
+    current: bool

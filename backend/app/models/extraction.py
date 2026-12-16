@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, utcnow
@@ -12,6 +12,9 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, utcnow
 
 class Extraction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "extractions"
+    __table_args__ = (Index("uq_extractions_user_client", "user_id", "client_id", unique=True),)
+
+    client_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
     user_id: Mapped[str] = mapped_column(
         String(36),

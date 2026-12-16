@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -55,6 +55,10 @@ def get_optional_auth_context(
 
     if not session_row.user or not session_row.user.is_active:
         return None
+
+    if _ensure_utc(session_row.last_seen_at) < now - timedelta(minutes=5):
+        session_row.last_seen_at = now
+        db.commit()
 
     return AuthContext(user=session_row.user, session=session_row)
 

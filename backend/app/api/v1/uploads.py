@@ -4,17 +4,54 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.uploads import delete_upload_file, process_and_save_image, resolve_upload_path
+from app.models.budget import BudgetExpense
+from app.models.coffee import Coffee
+from app.models.equipment import Grinder, Machine
+from app.models.extraction import Extraction
 from app.models.upload import UploadedFile
 from app.models.user import User
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
+
+
+PHOTO_REFERENCES = (
+    (Coffee, Coffee.photo_id),
+    (Machine, Machine.photo_id),
+    (Grinder, Grinder.photo_id),
+    (Extraction, Extraction.photo_id),
+    (BudgetExpense, BudgetExpense.receipt_photo_id),
+)
+
+
+def commit_with_photo_cleanup(
+    db: Session, user_id: str, file_id: str | None, settings: Settings
+) -> None:
+    """Flush the parent deletion, then remove only unreferenced uploads after a successful commit."""
+    path = None
+    if file_id:
+        db.flush()
+        if not any(
+            db.scalar(select(model.id).where(model.user_id == user_id, column == file_id).limit(1))
+            for model, column in PHOTO_REFERENCES
+        ):
+            record = db.scalar(
+                select(UploadedFile).where(
+                    UploadedFile.user_id == user_id, UploadedFile.id == file_id
+                )
+            )
+            if record:
+                path = record.relative_path
+                db.delete(record)
+    db.commit()
+    if path:
+        delete_upload_file(settings, path)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -81,17 +118,9 @@ def delete_uploaded_image(
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
 
-    from sqlalchemy import update
-
-    from app.models.coffee import Coffee
-    from app.models.equipment import Grinder, Machine
-    from app.models.extraction import Extraction
-
-    for model in (Coffee, Machine, Grinder, Extraction):
+    for model, column in PHOTO_REFERENCES:
         db.execute(
-            update(model)
-            .where(model.user_id == user.id, model.photo_id == file_id)
-            .values(photo_id=None)
+            update(model).where(model.user_id == user.id, column == file_id).values({column: None})
         )
 
     rel_path = record.relative_path

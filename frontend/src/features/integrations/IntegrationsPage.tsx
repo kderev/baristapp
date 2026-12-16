@@ -5,7 +5,7 @@ import { Bell, Bluetooth, Download, Home, Key, Upload } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Badge, Button, Card, Field, Input } from "@/components/ui/Primitives";
+import { Badge, Button, Card, ConfirmModal, type Confirmation, Field, Input } from "@/components/ui/Primitives";
 
 export function IntegrationsPage() {
   const { locale, t } = useI18n();
@@ -30,6 +30,9 @@ export function IntegrationsPage() {
   const [dialInEnabled, setDialInEnabled] = useState(true);
   const [ntfyUrl, setNtfyUrl] = useState("");
   const [ntfyTopic, setNtfyTopic] = useState("");
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [secret, setSecret] = useState("");
+  const [clearSecret, setClearSecret] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [generatedHaToken, setGeneratedHaToken] = useState<string | null>(null);
   const [importConfirm, setImportConfirm] = useState(false);
@@ -51,9 +54,21 @@ export function IntegrationsPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["integration-prefs"] });
       void queryClient.invalidateQueries({ queryKey: ["in-app-notifications"] });
+      setSecret("");
+      setClearSecret(false);
       notify(t("settings.savedToast"));
     },
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
+  });
+
+  const revokeToken = useMutation({
+    mutationFn: api.revokeHaToken,
+    onSuccess: () => {
+      setGeneratedHaToken(null);
+      void queryClient.invalidateQueries({ queryKey: ["integration-prefs"] });
+      notify(isFr ? "Jeton révoqué" : "Token revoked");
+    },
+    onError: () => notify(t("app.errorGeneric"), "error"),
   });
 
   const haTokenMutation = useMutation({
@@ -75,6 +90,8 @@ export function IntegrationsPage() {
       ntfy_url: ntfyUrl.trim() || null,
       ntfy_topic: ntfyTopic.trim() || null,
       webhook_url: webhookUrl.trim() || null,
+      webhook_secret: clearSecret ? undefined : secret.trim() || undefined,
+      clear_webhook_secret: clearSecret,
     });
   };
 
@@ -255,9 +272,20 @@ export function IntegrationsPage() {
             <Field label="Topic ntfy">
               <Input value={ntfyTopic} onChange={(e) => setNtfyTopic(e.target.value)} placeholder="baristapp-alerts" />
             </Field>
-            <Field label="Webhook URL (Home Assistant / autre)" hint={t("app.optional")}>
+            <Field label={isFr ? "URL du webhook" : "Webhook URL"} hint={t("app.optional")}>
               <Input value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="http://homeassistant.local:8123/api/webhook/..." />
             </Field>
+            <Field label={isFr ? "Secret de signature du webhook" : "Webhook signing secret"}>
+              <Input type="password" autoComplete="new-password" maxLength={256} disabled={clearSecret}
+                value={secret} onChange={(e) => setSecret(e.target.value)}
+                placeholder={prefs?.has_webhook_secret ? "••••••••" : t("app.optional")} />
+            </Field>
+            {prefs?.has_webhook_secret && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />
+                {isFr ? "Supprimer le secret" : "Remove secret"}
+              </label>
+            )}
           </div>
 
           <div className="flex flex-wrap justify-end gap-2">
@@ -266,7 +294,8 @@ export function IntegrationsPage() {
               variant="secondary"
               onClick={async () => {
                 try {
-                  await api.testNtfy();
+                  const res = await api.testNtfy();
+                  if (!res.ok) throw new Error((isFr ? "Échec du test" : "Test failed") + " (HTTP " + res.status_code + ")");
                   notify("ntfy OK");
                 } catch (err) {
                   notify(err instanceof Error ? err.message : "Error", "error");
@@ -280,7 +309,8 @@ export function IntegrationsPage() {
               variant="secondary"
               onClick={async () => {
                 try {
-                  await api.testWebhook();
+                  const res = await api.testWebhook();
+                  if (!res.ok) throw new Error((isFr ? "Échec du test" : "Test failed") + " (HTTP " + res.status_code + ")");
                   notify("Webhook OK");
                 } catch (err) {
                   notify(err instanceof Error ? err.message : "Error", "error");
@@ -311,6 +341,17 @@ export function IntegrationsPage() {
             ? "Endpoint en lecture seule pour afficher votre café du moment, stock restant, tasses du jour et rappels d'entretien dans Home Assistant. BaristApp n'automatise jamais l'allumage électrique d'une machine à café."
             : "Read-only sensor endpoint to display current coffee, remaining stock, shots today, and due maintenance in Home Assistant. BaristApp never automates espresso machine power switching."}
         </p>
+        <ConfirmModal request={confirmation} onClose={() => setConfirmation(null)} />
+        {(prefs?.has_ha_token || generatedHaToken) && (
+          <Button size="sm" className="self-start" variant="secondary" disabled={revokeToken.isPending}
+            onClick={() => setConfirmation({
+              action: isFr ? "Révoquer le jeton" : "Revoke token",
+              message: isFr ? "Home Assistant perdra son accès à BaristApp." : "Home Assistant will lose access to BaristApp.",
+              confirm: () => revokeToken.mutate(),
+            })}>
+            {isFr ? "Révoquer le jeton" : "Revoke token"} {prefs?.ha_token_hint}
+          </Button>
+        )}
         {generatedHaToken && (
           <pre
             className="text-[11px] font-telemetry p-3 rounded-xl overflow-x-auto border"

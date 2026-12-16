@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -27,10 +27,47 @@ def _ensure_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
+def _schedule_counts(db: Session, user_id: str, rows: list[MaintenanceSchedule]) -> dict[str, int]:
+    if not rows:
+        return {}
+    schedule = MaintenanceSchedule
+    match = or_(
+        schedule.equipment_id.is_(None),
+        schedule.equipment_id == "",
+        schedule.equipment_kind.not_in(("machine", "grinder")),
+        and_(schedule.equipment_kind == "machine", schedule.equipment_id == Extraction.machine_id),
+        and_(schedule.equipment_kind == "grinder", schedule.equipment_id == Extraction.grinder_id),
+    )
+    return dict(
+        db.execute(
+            select(schedule.id, func.count(Extraction.id))
+            .outerjoin(
+                Extraction,
+                and_(
+                    Extraction.user_id == user_id,
+                    match,
+                    Extraction.extracted_at
+                    >= func.coalesce(schedule.last_performed_at, schedule.created_at),
+                ),
+            )
+            .where(schedule.user_id == user_id, schedule.id.in_([s.id for s in rows]))
+            .group_by(schedule.id)
+        ).all()
+    )
+
+
+def evaluate_schedules(
+    db: Session, user_id: str, rows: list[MaintenanceSchedule]
+) -> list[MaintenanceScheduleStatus]:
+    counts = _schedule_counts(db, user_id, rows)
+    return [evaluate_schedule_status(db, user_id, s, counts[s.id]) for s in rows]
+
+
 def evaluate_schedule_status(
     db: Session,
     user_id: str,
     sched: MaintenanceSchedule,
+    shots_since: int | None = None,
 ) -> MaintenanceScheduleStatus:
     now = datetime.now(UTC)
     ref_time = (
@@ -40,16 +77,8 @@ def evaluate_schedule_status(
     )
     days_since = max(0, (now - ref_time).days) if sched.last_performed_at else None
 
-    ext_stmt = (
-        select(func.count())
-        .select_from(Extraction)
-        .where(Extraction.user_id == user_id, Extraction.extracted_at >= ref_time)
-    )
-    if sched.equipment_kind == "machine" and sched.equipment_id:
-        ext_stmt = ext_stmt.where(Extraction.machine_id == sched.equipment_id)
-    elif sched.equipment_kind == "grinder" and sched.equipment_id:
-        ext_stmt = ext_stmt.where(Extraction.grinder_id == sched.equipment_id)
-    shots_since = int(db.scalar(ext_stmt) or 0)
+    if shots_since is None:
+        shots_since = _schedule_counts(db, user_id, [sched])[sched.id]
 
     is_due = False
     due_reason: str | None = None
@@ -96,7 +125,7 @@ def list_schedules(
             .order_by(MaintenanceSchedule.created_at.desc())
         )
     )
-    statuses = [evaluate_schedule_status(db, user.id, s) for s in rows]
+    statuses = evaluate_schedules(db, user.id, rows)
     return sorted(statuses, key=lambda x: (not x.is_due, x.title.lower()))
 
 

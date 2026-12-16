@@ -1,23 +1,48 @@
 import type {
   AIProviderConfig,
   AITestConnectionResult,
+  AcademyExam,
+  AcademyExamResult,
+  AcademyExercise,
+  AcademyExerciseResult,
+  AcademyOverview,
+  AcademyQuizResult,
+  AcademyReply,
+  AcademySettings,
   Accessory,
+  ActiveSession,
+  AnnualWrapped,
+  AppNotification,
   AuthSession,
   AuthStatus,
   BagScanResult,
   BaristaRecommendation,
+  BudgetDashboard,
+  BudgetExpenseResponse,
+  BudgetSettingsResponse,
   CoachConversationDetail,
   CoachConversationSummary,
   Coffee,
   CoffeeBag,
   DashboardToday,
   DialInSession,
+  Discovery,
   Extraction,
   ExtractionPrefill,
   Grinder,
   GrinderHistoryEntry,
+  IntegrationPreferences,
+  IntegrationTest,
   Machine,
+  MaintenanceLogResponse,
+  MaintenanceScheduleStatus,
+  PassportCountry,
+  PassportOverview,
+  PassportRecommendations,
   Profile,
+  Recipe,
+  StatsOverview,
+  TasteProfile,
   TastingEvaluation,
 } from "./types";
 
@@ -114,6 +139,10 @@ export const api = {
     request<AuthSession>("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
   login: (payload: { email: string; password: string }) =>
     request<AuthSession>("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  listSessions: () => request<ActiveSession[]>("/auth/sessions"),
+  revokeSession: (id: string) => request<void>("/auth/sessions/" + encodeURIComponent(id), { method: "DELETE" }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/change-password", { method: "POST", body: JSON.stringify({ current_password, new_password }) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   deleteAccount: (payload: { password: string; confirm_text: string }) =>
     request<void>("/auth/account", { method: "DELETE", body: JSON.stringify(payload) }),
@@ -265,59 +294,59 @@ export const api = {
     Object.entries(params).forEach(([k, v]) => {
       if (v) qs.set(k, v);
     });
-    return request<Record<string, unknown>>(`/stats/overview${qs.toString() ? `?${qs.toString()}` : ""}`);
+    return request<StatsOverview>(`/stats/overview${qs.toString() ? `?${qs.toString()}` : ""}`);
   },
-  getTasteProfile: () => request<Record<string, unknown>>("/stats/taste-profile"),
-  getAnnualWrapped: (year: number) => request<Record<string, unknown>>(`/stats/wrapped?year=${year}`),
+  getTasteProfile: () => request<TasteProfile>("/stats/taste-profile"),
+  getAnnualWrapped: (year: number) => request<AnnualWrapped>(`/stats/wrapped?year=${year}`),
 
   // Phase 3: Recipes
   listRecipes: (category?: string) =>
-    request<Array<Record<string, unknown>>>(`/recipes${category ? `?category=${encodeURIComponent(category)}` : ""}`),
+    request<Recipe[]>(`/recipes${category ? `?category=${encodeURIComponent(category)}` : ""}`),
   createRecipe: (payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>("/recipes", { method: "POST", body: JSON.stringify(payload) }),
+    request<Recipe>("/recipes", { method: "POST", body: JSON.stringify(payload) }),
   createRecipeFromExtraction: (extractionId: string) =>
-    request<Record<string, unknown>>(`/recipes/from-extraction/${extractionId}`, { method: "POST" }),
+    request<Recipe>(`/recipes/from-extraction/${extractionId}`, { method: "POST" }),
   deleteRecipe: (id: string) => request<void>(`/recipes/${id}`, { method: "DELETE" }),
 
   // Phase 3: Maintenance
-  listMaintenanceSchedules: () => request<Array<Record<string, unknown>>>("/maintenance/schedules"),
+  listMaintenanceSchedules: () => request<MaintenanceScheduleStatus[]>("/maintenance/schedules"),
   createMaintenanceSchedule: (payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>("/maintenance/schedules", { method: "POST", body: JSON.stringify(payload) }),
+    request<MaintenanceScheduleStatus>("/maintenance/schedules", { method: "POST", body: JSON.stringify(payload) }),
   deleteMaintenanceSchedule: (id: string) =>
     request<void>(`/maintenance/schedules/${id}`, { method: "DELETE" }),
-  listMaintenanceLogs: () => request<Array<Record<string, unknown>>>("/maintenance/logs"),
+  listMaintenanceLogs: () => request<MaintenanceLogResponse[]>("/maintenance/logs"),
   createMaintenanceLog: (payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>("/maintenance/logs", { method: "POST", body: JSON.stringify(payload) }),
+    request<MaintenanceLogResponse>("/maintenance/logs", { method: "POST", body: JSON.stringify(payload) }),
 
   // Coffee Academy v2
-  getAcademyLessons: () => request<Record<string, unknown>>("/academy/overview"),
-  getAcademyOverview: () => request<Record<string, unknown>>("/academy/overview"),
+  getAcademyLessons: () => request<AcademyOverview>("/academy/overview"),
+  getAcademyOverview: () => request<AcademyOverview>("/academy/overview"),
   submitAcademyQuiz: (slug: string, answers: number[]) =>
-    request<Record<string, unknown>>(`/academy/lessons/${slug}/submit-quiz`, {
+    request<AcademyQuizResult>(`/academy/lessons/${slug}/submit-quiz`, {
       method: "POST",
       body: JSON.stringify({ answers }),
     }),
   getAcademyLevelExam: (level: number) =>
-    request<Record<string, unknown>>(`/academy/levels/${level}/exam`),
+    request<AcademyExam>(`/academy/levels/${level}/exam`),
   submitAcademyLevelExam: (level: number, answers: number[]) =>
-    request<Record<string, unknown>>(`/academy/levels/${level}/exam`, {
+    request<AcademyExamResult>(`/academy/levels/${level}/exam`, {
       method: "POST",
       body: JSON.stringify({ answers }),
     }),
   startAcademyExercise: (exerciseId: string) =>
-    request<Record<string, unknown>>(`/academy/exercises/${exerciseId}/start`, {
+    request<AcademyExercise>(`/academy/exercises/${exerciseId}/start`, {
       method: "POST",
     }),
   completeAcademyExercise: (
     sessionId: string,
     payload: { user_reflection?: string | null; extraction_ids?: string[] }
   ) =>
-    request<Record<string, unknown>>(`/academy/exercises/sessions/${sessionId}/complete`, {
+    request<AcademyExerciseResult>(`/academy/exercises/sessions/${sessionId}/complete`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   updateAcademySettings: (payload: { weekly_goal_lessons: number | null }) =>
-    request<Record<string, unknown>>("/academy/settings", {
+    request<AcademySettings>("/academy/settings", {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
@@ -331,7 +360,7 @@ export const api = {
     lesson_slug?: string | null;
     question?: string | null;
   }) =>
-    request<Record<string, unknown>>("/academy/coach", {
+    request<AcademyReply>("/academy/coach", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -342,22 +371,22 @@ export const api = {
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== "") qs.set(k, String(v));
     });
-    return request<Record<string, unknown>>(`/budget/dashboard${qs.toString() ? `?${qs.toString()}` : ""}`);
+    return request<BudgetDashboard>(`/budget/dashboard${qs.toString() ? `?${qs.toString()}` : ""}`);
   },
   listBudgetExpenses: (params: Record<string, string | undefined> = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
       if (v) qs.set(k, v);
     });
-    return request<Array<Record<string, unknown>>>(`/budget/expenses${qs.toString() ? `?${qs.toString()}` : ""}`);
+    return request<BudgetExpenseResponse[]>(`/budget/expenses${qs.toString() ? `?${qs.toString()}` : ""}`);
   },
   createBudgetExpense: (payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>("/budget/expenses", {
+    request<BudgetExpenseResponse>("/budget/expenses", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   updateBudgetExpense: (id: string, payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>(`/budget/expenses/${id}`, {
+    request<BudgetExpenseResponse>(`/budget/expenses/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
@@ -367,9 +396,9 @@ export const api = {
     request<{ synced_bags: number; synced_equipment: number }>("/budget/sync-catalog", {
       method: "POST",
     }),
-  getBudgetSettings: () => request<Record<string, unknown>>("/budget/settings"),
+  getBudgetSettings: () => request<BudgetSettingsResponse>("/budget/settings"),
   updateBudgetSettings: (payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>("/budget/settings", {
+    request<BudgetSettingsResponse>("/budget/settings", {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
@@ -378,11 +407,11 @@ export const api = {
     `/api/v1/budget/export/summary.csv?period=${encodeURIComponent(period)}`,
 
   // Coffee Passport
-  getPassportOverview: () => request<Record<string, unknown>>("/passport/overview"),
+  getPassportOverview: () => request<PassportOverview>("/passport/overview"),
   getPassportCountry: (code: string) =>
-    request<Record<string, unknown>>(`/passport/countries/${encodeURIComponent(code)}`),
+    request<PassportCountry>(`/passport/countries/${encodeURIComponent(code)}`),
   getPassportRecommendations: (useAi = false) =>
-    request<Record<string, unknown>>(`/passport/recommendations?use_ai=${useAi}`),
+    request<PassportRecommendations>(`/passport/recommendations?use_ai=${useAi}`),
   addPassportCountryWishlist: (code: string) =>
     request<{ coffee_id: string; name: string; status: string }>(
       `/passport/countries/${encodeURIComponent(code)}/wishlist`,
@@ -391,22 +420,23 @@ export const api = {
 
   // Phase 3: Discovery
   getDiscovery: (mode: "match" | "explore") =>
-    request<Record<string, unknown>>(`/discovery?mode=${mode}`),
+    request<Discovery>(`/discovery?mode=${mode}`),
   saveDiscoveryWishlist: (profileId: string) =>
     request<{ coffee_id: string; name: string; status: string }>(`/discovery/wishlist/${profileId}`, {
       method: "POST",
     }),
 
   // Phase 4: Notifications, Data Portability & Integrations
-  listNotifications: () => request<Array<Record<string, unknown>>>("/integrations/notifications"),
-  getIntegrationPreferences: () => request<Record<string, unknown>>("/integrations/preferences"),
+  listNotifications: () => request<AppNotification[]>("/integrations/notifications"),
+  getIntegrationPreferences: () => request<IntegrationPreferences>("/integrations/preferences"),
   updateIntegrationPreferences: (payload: Record<string, unknown>) =>
-    request<Record<string, unknown>>("/integrations/preferences", {
+    request<IntegrationPreferences>("/integrations/preferences", {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
-  testNtfy: () => request<Record<string, unknown>>("/integrations/test-ntfy", { method: "POST" }),
-  testWebhook: () => request<Record<string, unknown>>("/integrations/test-webhook", { method: "POST" }),
+  testNtfy: () => request<IntegrationTest>("/integrations/test-ntfy", { method: "POST" }),
+  testWebhook: () => request<IntegrationTest>("/integrations/test-webhook", { method: "POST" }),
+  revokeHaToken: () => request<void>("/integrations/home-assistant/token", { method: "DELETE" }),
   generateHaToken: () =>
     request<{ token: string; hint: string; note: string }>("/integrations/home-assistant/token", {
       method: "POST",

@@ -9,6 +9,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
+from app.api.v1.uploads import commit_with_photo_cleanup
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.coffee import Coffee, CoffeeBag
 from app.models.extraction import Extraction, TastingEvaluation
@@ -343,6 +345,7 @@ def delete_coffee(
     coffee_id: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     coffee = db.scalar(select(Coffee).where(Coffee.id == coffee_id, Coffee.user_id == user.id))
     if coffee is None:
@@ -350,7 +353,7 @@ def delete_coffee(
 
     # Foreign key SET NULL on extractions preserves historical shots & coffee_name_snapshot
     db.delete(coffee)
-    db.commit()
+    commit_with_photo_cleanup(db, user.id, coffee.photo_id, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

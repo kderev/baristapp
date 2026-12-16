@@ -6,17 +6,15 @@ connected hands-on extraction missions, and equipment-aware AI/deterministic ped
 from __future__ import annotations
 
 import hashlib
-import json
 from datetime import UTC, datetime, timedelta
 from statistics import mean
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
-from app.core.crypto import decrypt_secret
 from app.models.ai import AIProviderConfig
 from app.models.equipment import Grinder, Machine
 from app.models.extraction import Extraction
@@ -36,7 +34,7 @@ from app.services.academy_content import (
     LESSONS_BY_SLUG,
     get_recommended_lesson_slugs_for_user,
 )
-from app.services.ai_providers import call_ai_chat
+from app.services.ai_usage import optional_chat
 from app.services.passport import build_passport_overview
 from app.services.passport_atlas import ATLAS_BY_CODE
 
@@ -493,6 +491,28 @@ def complete_exercise_session(
     }
 
 
+def build_academy_summary(db: Session, user_id: str, *, locale: str) -> dict[str, Any]:
+    """Only load data used by Today, without creating settings or persisting XP."""
+    now = datetime.now(UTC)
+    rows = list(db.scalars(select(AcademyProgress).where(AcademyProgress.user_id == user_id)))
+    completed = {p.lesson_slug for p in rows if p.completed and p.lesson_slug in LESSONS_BY_SLUG}
+    due = [p.lesson_slug for p in rows if p.lesson_slug in LESSONS_BY_SLUG and
+           (p.weak_concepts or (p.next_review_at and _ensure_utc(p.next_review_at) <= now))]
+    xp = sum(p.xp_earned for p in rows)
+    for model in (AcademyLevelExam, AcademyExerciseSession):
+        xp += db.scalar(select(func.sum(model.xp_earned)).where(model.user_id == user_id)) or 0
+    ordered = [r["slug"] for r in get_recommended_lesson_slugs_for_user(db, user_id)]
+    ordered.extend(item["slug"] for item in ACADEMY_LESSONS)
+    lesson = next((LESSONS_BY_SLUG[slug] for slug in ordered if slug not in completed), None)
+    return {
+        "completed_lessons": len(completed), "total_lessons": len(ACADEMY_LESSONS),
+        "rank": compute_rank_info(xp, locale), "due_reviews": due,
+        "next_recommended_lesson": {
+            "slug": lesson["slug"], "title": lesson[locale]["title"], "level": lesson["level"]
+        } if lesson else None,
+    }
+
+
 def build_academy_overview(
     db: Session,
     user_id: str,
@@ -902,7 +922,7 @@ def ask_academy_coach(
     if settings is not None:
         cfg = db.scalar(select(AIProviderConfig).where(AIProviderConfig.user_id == user.id))
         if cfg and cfg.enabled and cfg.provider != "none":
-            api_key = decrypt_secret(cfg.encrypted_api_key, settings.resolve_secret_key())
+
             sys_prompt = (
                 "You are BaristApp Coffee Academy's pedagogical tutor. "
                 + ("Réponds en français clair, structuré et pédagogique." if is_fr else "Reply in clear, structured pedagogical English.")
@@ -930,27 +950,18 @@ def ask_academy_coach(
                 ],
                 "user_question": question or "",
             }
-            try:
-                res = call_ai_chat(
-                    provider=cfg.provider,
-                    model=cfg.model_name,
-                    api_key=api_key,
-                    api_base_url=cfg.api_base_url,
-                    system_prompt=sys_prompt,
-                    messages=[{"role": "user", "content": json.dumps(ctx, ensure_ascii=False)}],
-                    temperature=0.4,
-                    max_tokens=600,
-                    timeout_s=25.0,
-                )
+            res = optional_chat(
+                db, cfg, settings, sys_prompt, ctx, public_keys={"mode", "lesson", "user_question"},
+                temperature=0.4, max_tokens=600, timeout_s=25.0,
+            )
+            if res is not None:
                 return {
                     "mode": mode,
                     "used_ai": True,
                     "provider": f"{res.provider} ({res.model})",
-                    "equipment_referenced": [*machine_names, *grinder_names],
-                    "reply": res.text.strip(),
+                    "equipment_referenced": [*machine_names, *grinder_names] if cfg.share_profile_context else [],
+                    "reply": res.content.strip(),
                 }
-            except Exception:
-                pass  # Transparent deterministic fallback below
 
     # Deterministic, genuinely useful AI-free pedagogical tutor!
     gear_context_fr = []

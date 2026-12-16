@@ -30,17 +30,12 @@ from app.services.recommendations import recommend_for_extractions
 router = APIRouter(prefix="/dial-in", tags=["dial-in"])
 
 
-def _serialize_session(
-    db: Session,
-    user: User,
-    session_obj: DialInSession,
-    *,
-    profile: UserProfile | None = None,
-) -> DialInSessionResponse:
-    if profile is None:
-        profile = db.get(UserProfile, user.id)
-
-    extraction_ids = [s.extraction_id for s in session_obj.steps if s.extraction_id]
+def _load_steps(
+    db: Session, user: User, sessions: list[DialInSession], profile: UserProfile | None
+):
+    steps = [step for session in sessions for step in session.steps if step.extraction_id]
+    extraction_ids = [step.extraction_id for step in steps]
+    session_ids = {step.extraction_id: step.session_id for step in steps}
     ext_map: dict[str, Extraction] = {}
     if extraction_ids:
         rows = db.scalars(
@@ -55,8 +50,30 @@ def _serialize_session(
         ext_map = {r.id: r for r in rows}
 
     recommendations = recommend_for_extractions(
-        db, user.id, [ext_map[key] for key in extraction_ids if key in ext_map], profile=profile
+        db,
+        user.id,
+        [ext_map[key] for key in extraction_ids if key in ext_map],
+        profile=profile,
+        session_ids=session_ids,
     )
+
+    return ext_map, recommendations
+
+
+def _serialize_session(
+    db: Session,
+    user: User,
+    session_obj: DialInSession,
+    *,
+    profile: UserProfile | None = None,
+    ext_map: dict[str, Extraction] | None = None,
+    recommendations: dict[str, BaristaRecommendation] | None = None,
+) -> DialInSessionResponse:
+    if profile is None:
+        profile = db.get(UserProfile, user.id)
+
+    if ext_map is None or recommendations is None:
+        ext_map, recommendations = _load_steps(db, user, [session_obj], profile)
 
     serialized_steps: list[DialInStepResponse] = []
     latest_rec: BaristaRecommendation | None = None
@@ -125,7 +142,14 @@ def list_dial_in_sessions(
         stmt = stmt.where(DialInSession.coffee_id == coffee_id)
     stmt = stmt.order_by(DialInSession.updated_at.desc()).limit(50)
     profile = db.get(UserProfile, user.id)
-    return [_serialize_session(db, user, s, profile=profile) for s in db.scalars(stmt)]
+    sessions = list(db.scalars(stmt))
+    ext_map, recommendations = _load_steps(db, user, sessions, profile)
+    return [
+        _serialize_session(
+            db, user, s, profile=profile, ext_map=ext_map, recommendations=recommendations
+        )
+        for s in sessions
+    ]
 
 
 @router.post("", response_model=DialInSessionResponse, status_code=status.HTTP_201_CREATED)
@@ -232,11 +256,7 @@ def add_dial_in_step(
     inherited_bag_id = (
         payload.extraction.coffee_bag_id
         if payload.extraction.coffee_bag_id is not None
-        else (
-            session_obj.coffee_bag_id
-            if effective_coffee_id == session_obj.coffee_id
-            else None
-        )
+        else (session_obj.coffee_bag_id if effective_coffee_id == session_obj.coffee_id else None)
     )
     ext_payload = payload.extraction.model_copy(
         update={

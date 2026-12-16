@@ -24,18 +24,21 @@ interface OfflineSyncContextValue {
 const OfflineSyncContext = createContext<OfflineSyncContextValue | null>(null);
 
 export function OfflineSyncProvider({ children }: { children: React.ReactNode }) {
-  const { session } = useAuth();
-  const userId = session?.user.id ?? null;
+  const { session, offlineUserId, refreshAuth } = useAuth();
+  const userId = session?.user.id ?? offlineUserId;
   const { locale } = useI18n();
   const isFr = locale !== "en";
   const queryClient = useQueryClient();
 
-  const [online, setOnline] = useState<boolean>(
+  const [connected, setOnline] = useState<boolean>(
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
+  const online = connected && !offlineUserId;
   const [pending, setPending] = useState<QueuedExtraction[]>([]);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
+  const activeUser = useRef(userId);
+  activeUser.current = userId;
 
   const reloadPending = useCallback(async () => {
     if (!userId) {
@@ -43,11 +46,11 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
       return;
     }
     const items = await listQueuedExtractions(userId);
-    setPending(items);
+    if (activeUser.current === userId) setPending(items);
   }, [userId]);
 
   const syncNow = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || !session) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     if (syncingRef.current) return;
     syncingRef.current = true;
@@ -56,8 +59,13 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
       const items = await listQueuedExtractions(userId);
       let syncedAny = false;
       for (const item of items) {
+        if (activeUser.current !== userId) break;
         try {
-          await api.createExtraction(item.payload);
+          await api.createExtraction({
+            ...item.payload,
+            extracted_at: item.payload.extracted_at ?? item.createdAt,
+            client_id: item.clientId,
+          });
           await removeQueuedExtraction(item.clientId);
           syncedAny = true;
         } catch (err) {
@@ -69,15 +77,14 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
       }
       await reloadPending();
       if (syncedAny) {
-        void queryClient.invalidateQueries({ queryKey: ["extractions"] });
-        void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
-        void queryClient.invalidateQueries({ queryKey: ["coffees"] });
+        // Shots affect stock, maintenance, recommendations, stats, budget, Passport and Academy.
+        void queryClient.invalidateQueries();
       }
     } finally {
       syncingRef.current = false;
       setSyncing(false);
     }
-  }, [queryClient, reloadPending, userId]);
+  }, [queryClient, reloadPending, userId, session]);
 
   const queueExtraction = useCallback(
     async (payload: Record<string, unknown>) => {
@@ -125,13 +132,14 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
     };
   }, [syncNow, userId]);
 
-  const firstFailed = pending.find((item) => Boolean(item.lastError));
+  const userPending = pending.filter(item => item.userId === userId);
+  const firstFailed = userPending.find((item) => Boolean(item.lastError));
 
   return (
     <OfflineSyncContext.Provider
-      value={{ online, pending, syncing, queueExtraction, discardQueuedExtraction, syncNow }}
+      value={{ online, pending: userPending, syncing, queueExtraction, discardQueuedExtraction, syncNow }}
     >
-      {Boolean(userId) && (!online || pending.length > 0) && (
+      {Boolean(userId) && (!online || userPending.length > 0) && (
         <div
           role="status"
           className="sticky top-0 z-50 px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-center gap-3 border-b"
@@ -149,11 +157,11 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
                 : "Offline mode: stopwatch and local extraction queuing remain available."}
             </span>
           )}
-          {pending.length > 0 && (
+          {userPending.length > 0 && (
             <span className="font-telemetry">
               {isFr
-                ? `${pending.length} extraction(s) non synchronisée(s)`
-                : `${pending.length} unsynced extraction(s)`}
+                ? `${userPending.length} extraction(s) non synchronisée(s)`
+                : `${userPending.length} unsynced extraction(s)`}
             </span>
           )}
           {firstFailed?.lastError && (
@@ -161,7 +169,12 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
               ({firstFailed.lastError})
             </span>
           )}
-          {online && pending.length > 0 && (
+          {offlineUserId && connected && (
+            <button type="button" className="underline" onClick={() => void refreshAuth()}>
+              {isFr ? "Réessayer la connexion" : "Retry connection"}
+            </button>
+          )}
+          {online && userPending.length > 0 && (
             <button
               type="button"
               onClick={() => void syncNow()}

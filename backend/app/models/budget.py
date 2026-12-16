@@ -37,6 +37,7 @@ class BudgetExpense(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """Persisted coffee-related expense entry, optionally linked to a bag or piece of equipment."""
 
     __tablename__ = "budget_expenses"
+    excluded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
 
     user_id: Mapped[str] = mapped_column(
         String(36),

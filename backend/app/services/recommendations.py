@@ -69,6 +69,7 @@ def recommend_for_extractions(
     *,
     profile: UserProfile | None = None,
     locale: str | None = None,
+    session_ids: dict[str, str] | None = None,
 ) -> dict[str, BaristaRecommendation]:
     """Batch load a single extraction or a dial-in session in step order."""
     if not extractions:
@@ -91,12 +92,12 @@ def recommend_for_extractions(
     machines = owned(Machine, (e.machine_id for e in extractions))
     grinders = owned(Grinder, (e.grinder_id for e in extractions))
     history = _history(db, user_id, [e.id for e in extractions]) if coffees else {}
-    steps: dict[tuple[str, str], list[Extraction]] = {}
+    steps: dict[tuple[str, str, str], list[Extraction]] = {}
     results = {}
     for ext in extractions:
         previous, reference = history.get(ext.id, (None, None))
         # Prefer earlier steps over an unrelated journal entry between attempts.
-        earlier = steps.setdefault((ext.coffee_id, ext.method), []) if ext.coffee_id else []
+        earlier = steps.setdefault(((session_ids or {}).get(ext.id, ""), ext.coffee_id, ext.method), []) if ext.coffee_id else []
         prior = [e for e in reversed(earlier) if e.extracted_at <= ext.extracted_at]
         if not prior and previous:
             prior = [previous]

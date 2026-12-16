@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+import json
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -33,6 +34,7 @@ from app.services.ai_providers import (
     extract_json_object,
     resolve_provider_endpoint,
 )
+from app.services.ai_usage import release_request, reserve_request
 from app.services.coach import (
     build_coach_system_prompt,
     build_deterministic_coach_reply,
@@ -75,25 +77,6 @@ def _serialize_config(cfg: AIProviderConfig) -> AIProviderConfigResponse:
     )
 
 
-def _ensure_quota_available(cfg: AIProviderConfig) -> str:
-    month_key = datetime.now(UTC).strftime("%Y-%m")
-    used = cfg.requests_used_month if cfg.usage_month_key == month_key else 0
-    if used >= cfg.monthly_request_limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Monthly AI request limit reached. Increase the limit in Settings or disable AI.",
-        )
-    return month_key
-
-
-def _increment_usage(db: Session, cfg: AIProviderConfig, month_key: str) -> None:
-    if cfg.usage_month_key != month_key:
-        cfg.usage_month_key = month_key
-        cfg.requests_used_month = 0
-    cfg.requests_used_month += 1
-    db.add(cfg)
-
-
 @router.get("/config", response_model=AIProviderConfigResponse)
 def get_ai_config(
     user: User = Depends(get_current_user),
@@ -118,8 +101,10 @@ def update_ai_config(
     next_url = updates.get("api_base_url", cfg.api_base_url)
 
     # Validate outbound URL against SSRF immediately on save
+    if next_provider == "ollama" and not next_url and not settings.permits_local_network(user.role):
+        raise HTTPException(400, "A public Ollama endpoint is required for this account.")
     if next_provider != "none" and next_url:
-        updates["api_base_url"] = resolve_provider_endpoint(next_provider, next_url)
+        updates["api_base_url"] = resolve_provider_endpoint(next_provider, next_url, allow_local_network=settings.permits_local_network(user.role))
 
     for key, value in updates.items():
         setattr(cfg, key, value)
@@ -158,6 +143,7 @@ def test_ai_connection(
     api_key = decrypt_secret(cfg.encrypted_api_key, settings.resolve_secret_key())
     try:
         res = call_ai_chat(
+            allow_local_network=settings.permits_local_network(user.role),
             provider=cfg.provider,
             model=cfg.model_name,
             api_key=api_key,
@@ -318,7 +304,7 @@ def ask_coach(
     metadata: dict[str, object] | None = None
 
     if cfg.enabled and cfg.provider != "none":
-        month_key = _ensure_quota_available(cfg)
+        month_key = reserve_request(db, cfg)
         context = (
             build_user_coffee_context(db, user, coffee_id=conv.coffee_id)
             if (payload.include_context and cfg.share_profile_context)
@@ -336,17 +322,22 @@ def ask_coach(
         # Release SQLite write lock before making the external network call
         db.commit()
 
-        ai_res = call_ai_chat(
-            provider=provider_name,
-            model=model_name,
-            api_key=api_key,
-            api_base_url=api_base_url,
-            system_prompt=system_prompt,
-            messages=history_msgs,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
-        _increment_usage(db, cfg, month_key)
+        try:
+            ai_res = call_ai_chat(
+                allow_local_network=settings.permits_local_network(user.role),
+                provider=provider_name,
+                model=model_name,
+                api_key=api_key,
+                api_base_url=api_base_url,
+                system_prompt=system_prompt,
+                messages=history_msgs,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+        except (HTTPException, httpx.HTTPError, json.JSONDecodeError):
+            if month_key:
+                release_request(db, cfg, month_key)
+            raise
         reply_text = ai_res.content
         provider_used = ai_res.provider
         model_used = ai_res.model
@@ -415,11 +406,17 @@ async def scan_coffee_bag(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Explicit user consent is required before sending a bag photo to an external AI provider.",
             )
-        month_key = _ensure_quota_available(cfg)
+        month_key = reserve_request(db, cfg)
+        db.commit()  # Release the write lock before awaiting image processing.
 
-    file_id, relative_path, mime_type, size_bytes = await process_and_save_image(
-        file, settings, user.id
-    )
+    try:
+        file_id, relative_path, mime_type, size_bytes = await process_and_save_image(
+            file, settings, user.id
+        )
+    except (HTTPException, OSError, asyncio.CancelledError):
+        if month_key:
+            release_request(db, cfg, month_key)
+        raise
     record = UploadedFile(
         id=file_id,
         user_id=user.id,
@@ -453,22 +450,25 @@ async def scan_coffee_bag(
         "NEVER invent or guess any field that is not visibly printed on the bag; set absent fields to null."
     )
 
-    ai_res = await asyncio.to_thread(
-        call_ai_chat,
-        provider=cfg.provider,
-        model=cfg.model_name,
-        api_key=api_key,
-        api_base_url=cfg.api_base_url,
-        system_prompt="You are a strict coffee label OCR extractor. Output valid JSON only. Never hallucinate missing fields.",
-        messages=[{"role": "user", "content": scan_prompt}],
-        temperature=0.0,
-        max_tokens=500,
-        image_bytes=clean_bytes,
-        image_mime=mime_type,
-    )
-    if month_key is not None:
-        _increment_usage(db, cfg, month_key)
-        db.commit()
+    try:
+        ai_res = await asyncio.to_thread(
+            call_ai_chat,
+            allow_local_network=settings.permits_local_network(user.role),
+            provider=cfg.provider,
+            model=cfg.model_name,
+            api_key=api_key,
+            api_base_url=cfg.api_base_url,
+            system_prompt="You are a strict coffee label OCR extractor. Output valid JSON only. Never hallucinate missing fields.",
+            messages=[{"role": "user", "content": scan_prompt}],
+            temperature=0.0,
+            max_tokens=500,
+            image_bytes=clean_bytes,
+            image_mime=mime_type,
+        )
+    except (HTTPException, httpx.HTTPError, json.JSONDecodeError):
+        if month_key:
+            release_request(db, cfg, month_key)
+        raise
     parsed = extract_json_object(ai_res.content)
     valid_roasts = {"light", "light_medium", "medium", "medium_dark", "dark"}
     roast = parsed.get("roast_level")

@@ -62,11 +62,8 @@ function readFallbackQueue(): QueuedExtraction[] {
 }
 
 function writeFallbackQueue(items: QueuedExtraction[]): void {
-  try {
-    localStorage.setItem(FALLBACK_KEY, JSON.stringify(items));
-  } catch {
-    // ignore quota errors
-  }
+  // Propagate storage failures so the form can keep the unsaved draft visible.
+  localStorage.setItem(FALLBACK_KEY, JSON.stringify(items));
 }
 
 async function listAllQueuedRaw(): Promise<QueuedExtraction[]> {

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
 from app.api.v1.auth import _enforce_rate_limit
-from app.api.v1.maintenance import evaluate_schedule_status
+from app.api.v1.maintenance import evaluate_schedules
 from app.core.config import Settings, get_settings
 from app.core.crypto import decrypt_secret, encrypt_secret, mask_api_key, validate_outbound_url
 from app.core.database import get_db
@@ -118,7 +118,7 @@ def update_integration_preferences(
     clear_secret = updates.pop("clear_webhook_secret", False)
 
     if updates.get("ntfy_url"):
-        updates["ntfy_url"] = validate_outbound_url(updates["ntfy_url"], allow_local_network=True)
+        updates["ntfy_url"] = validate_outbound_url(updates["ntfy_url"], allow_local_network=settings.permits_local_network(user.role))
     elif "ntfy_url" in updates:
         updates["ntfy_url"] = None
 
@@ -129,7 +129,7 @@ def update_integration_preferences(
 
     if updates.get("webhook_url"):
         updates["webhook_url"] = validate_outbound_url(
-            updates["webhook_url"], allow_local_network=True
+            updates["webhook_url"], allow_local_network=settings.permits_local_network(user.role)
         )
     elif "webhook_url" in updates:
         updates["webhook_url"] = None
@@ -192,8 +192,7 @@ def list_active_notifications(
                 )
             )
         )
-        for s in schedules:
-            st = evaluate_schedule_status(db, user.id, s)
+        for st in evaluate_schedules(db, user.id, schedules):
             if st.is_due:
                 alerts.append(
                     {
@@ -229,6 +228,7 @@ def list_active_notifications(
 
 @router.post("/test-ntfy")
 def test_ntfy_notification(
+    settings: Settings = Depends(get_settings),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -236,7 +236,7 @@ def test_ntfy_notification(
     if not prefs.ntfy_url or not prefs.ntfy_topic:
         raise HTTPException(status_code=400, detail="Configure ntfy URL and topic first.")
     topic = _validate_ntfy_topic(prefs.ntfy_topic)
-    target = f"{validate_outbound_url(prefs.ntfy_url, allow_local_network=True)}/{topic}"
+    target = f"{validate_outbound_url(prefs.ntfy_url, allow_local_network=settings.permits_local_network(user.role))}/{topic}"
     try:
         resp = httpx.post(
             target,
@@ -245,7 +245,7 @@ def test_ntfy_notification(
             timeout=10.0,
             follow_redirects=False,
         )
-        return {"ok": resp.status_code < 400, "status_code": resp.status_code}
+        return {"ok": resp.is_success, "status_code": resp.status_code}
     except httpx.HTTPError as exc:
         logger.warning("ntfy request failed: %s", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Unable to reach ntfy server.") from exc
@@ -260,7 +260,7 @@ def test_webhook(
     prefs = _get_or_create_prefs(db, user.id)
     if not prefs.webhook_url:
         raise HTTPException(status_code=400, detail="Configure a webhook URL first.")
-    target = validate_outbound_url(prefs.webhook_url, allow_local_network=True)
+    target = validate_outbound_url(prefs.webhook_url, allow_local_network=settings.permits_local_network(user.role))
     body_bytes = json.dumps(
         {"event": "baristapp.test", "timestamp": datetime.now(UTC).isoformat()},
         separators=(",", ":"),
@@ -278,7 +278,7 @@ def test_webhook(
             timeout=10.0,
             follow_redirects=False,
         )
-        return {"ok": resp.status_code < 400, "status_code": resp.status_code}
+        return {"ok": resp.is_success, "status_code": resp.status_code}
     except httpx.HTTPError as exc:
         logger.warning("Webhook request failed: %s", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Unable to reach webhook endpoint.") from exc
@@ -385,7 +385,7 @@ def get_home_assistant_summary(
             )
         )
     )
-    due_maintenance = sum(1 for s in schedules if evaluate_schedule_status(db, user_id, s).is_due)
+    due_maintenance = sum(1 for st in evaluate_schedules(db, user_id, schedules) if st.is_due)
 
     return {
         "active_coffee": active_coffee.name if active_coffee else None,

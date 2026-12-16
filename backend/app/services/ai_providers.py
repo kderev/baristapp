@@ -51,8 +51,8 @@ class AIChatResult:
     latency_ms: int | None = None
 
 
-def resolve_provider_endpoint(provider: str, custom_url: str | None) -> str:
-    allow_lan = provider in LOCAL_ALLOWED_PROVIDERS
+def resolve_provider_endpoint(provider: str, custom_url: str | None, *, allow_local_network: bool = False) -> str:
+    allow_lan = allow_local_network and provider in LOCAL_ALLOWED_PROVIDERS
     raw_url = (custom_url or "").strip() or DEFAULT_URLS.get(provider, "")
     if not raw_url:
         raise HTTPException(
@@ -101,10 +101,11 @@ def call_ai_chat(
     image_bytes: bytes | None = None,
     image_mime: str = "image/webp",
     timeout_s: float = 35.0,
+    allow_local_network: bool = False,
 ) -> AIChatResult:
     """Invoke the configured AI provider cleanly and normalize response or raise clear HTTP errors."""
     chosen_model = _validate_model_name((model or "").strip() or DEFAULT_MODELS.get(provider, "gpt-4o-mini"))
-    base_url = resolve_provider_endpoint(provider, api_base_url)
+    base_url = resolve_provider_endpoint(provider, api_base_url, allow_local_network=allow_local_network)
 
     if provider in ("openai", "anthropic", "gemini", "openrouter") and not api_key:
         raise HTTPException(
@@ -438,4 +439,5 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
         parsed = json.loads(cleaned)
         return parsed if isinstance(parsed, dict) else {}
     except json.JSONDecodeError:
+        logger.warning("AI response contained no valid JSON object")
         return {}

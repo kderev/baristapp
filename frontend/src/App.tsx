@@ -1,5 +1,5 @@
-import { ComponentType, Suspense, lazy } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { ComponentType, Suspense, lazy, useEffect, useState } from "react";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider, useI18n } from "@/i18n";
 import { ThemeProvider } from "@/app/ThemeProvider";
@@ -17,15 +17,9 @@ import { CoffeeDetailPage } from "@/features/coffees/CoffeeDetailPage";
 import { EquipmentPage } from "@/features/equipment/EquipmentPage";
 import { NewExtractionPage } from "@/features/extractions/NewExtractionPage";
 import { ExtractionsHistoryPage } from "@/features/extractions/ExtractionsHistoryPage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
 import { DialInPage } from "@/features/dialin/DialInPage";
 import { DialInSessionPage } from "@/features/dialin/DialInSessionPage";
-import { CoachPage } from "@/features/coach/CoachPage";
-import { RecipesPage } from "@/features/recipes/RecipesPage";
-import { AcademyPage } from "@/features/academy/AcademyPage";
-import { MaintenancePage } from "@/features/maintenance/MaintenancePage";
 import { DiscoveryPage } from "@/features/discovery/DiscoveryPage";
-import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 
 /**
  * Reload once cleanly if a lazy-loaded Vite chunk fails to fetch after a server update.
@@ -59,7 +53,31 @@ function lazyWithRetry<T extends ComponentType<any>>(
   });
 }
 
-// Lazy-load Recharts-heavy StatsPage, BudgetPage, and PassportPage to keep initial mobile PWA bundle fast
+// Keep the timer and local logging in the initial PWA bundle.
+const AcademyPage = lazyWithRetry(
+  () => import("@/features/academy/AcademyPage").then((m) => ({ default: m.AcademyPage })),
+  "academy"
+);
+const CoachPage = lazyWithRetry(
+  () => import("@/features/coach/CoachPage").then((m) => ({ default: m.CoachPage })),
+  "coach"
+);
+const SettingsPage = lazyWithRetry(
+  () => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+  "settings"
+);
+const RecipesPage = lazyWithRetry(
+  () => import("@/features/recipes/RecipesPage").then((m) => ({ default: m.RecipesPage })),
+  "recipes"
+);
+const IntegrationsPage = lazyWithRetry(
+  () => import("@/features/integrations/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })),
+  "integrations"
+);
+const MaintenancePage = lazyWithRetry(
+  () => import("@/features/maintenance/MaintenancePage").then((m) => ({ default: m.MaintenancePage })),
+  "maintenance"
+);
 const StatsPage = lazyWithRetry(
   () => import("@/features/stats/StatsPage").then((m) => ({ default: m.StatsPage })),
   "stats"
@@ -84,10 +102,17 @@ const queryClient = new QueryClient({
 });
 
 function AppRoutes() {
-  const { session, loading } = useAuth();
+  const { session, loading, offlineUserId } = useAuth();
   const { t } = useI18n();
 
-  if (loading) {
+  const { pathname } = useLocation();
+  const [draftOwner, setDraftOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (offlineUserId) setDraftOwner(offlineUserId);
+    else if (pathname !== "/extract" || !session) setDraftOwner(null);
+  }, [offlineUserId, pathname, session]);
+
+  if (loading && !offlineUserId) {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-3">
         <img src="/icons/icon.svg" alt="BaristApp" className="w-12 h-12 rounded-2xl animate-pulse" />
@@ -95,6 +120,19 @@ function AppRoutes() {
           {t("app.loading")}
         </span>
       </div>
+    );
+  }
+
+  // Keep the timer and form mounted if connectivity returns during an offline brew.
+  if (offlineUserId || (session && draftOwner === session.user.id && pathname === "/extract")) {
+    return (
+      <main className="mx-auto max-w-3xl p-4 safe-bottom">
+        {session && <Link className="block mb-4 underline" to="/">{t("nav.today")}</Link>}
+        <Routes>
+          <Route path="/extract" element={<NewExtractionPage localDraft />} />
+          <Route path="*" element={<Navigate to="/extract" replace />} />
+        </Routes>
+      </main>
     );
   }
 

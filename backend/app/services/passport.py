@@ -4,7 +4,6 @@ personal origin statistics (producing vs roasting), budget value-for-money link,
 
 from __future__ import annotations
 
-import json
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -12,15 +11,15 @@ from datetime import UTC, datetime
 from statistics import mean
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
-from app.core.crypto import decrypt_secret
 from app.models.ai import AIProviderConfig
 from app.models.coffee import Coffee
 from app.models.extraction import Extraction, TastingEvaluation
-from app.services.ai_providers import call_ai_chat, extract_json_object
+from app.services.ai_providers import extract_json_object
+from app.services.ai_usage import optional_chat
 from app.services.passport_atlas import ATLAS_BY_CODE, COFFEE_ORIGINS_ATLAS, CONTINENT_LABELS
 from app.services.stats import compute_taste_profile
 
@@ -98,6 +97,31 @@ def _classify_process(process_str: str | None) -> str | None:
     if "anaerob" in p or "carbonic" in p or "ferment" in p:
         return "experimental"
     return "other"
+
+
+def build_passport_summary(db: Session, user_id: str, *, locale: str) -> dict[str, Any]:
+    first = func.min(Extraction.extracted_at)
+    rows = db.execute(
+        select(Coffee.origin_country, first)
+        .join(Extraction, Extraction.coffee_id == Coffee.id)
+        .where(Coffee.user_id == user_id, Extraction.user_id == user_id)
+        .group_by(Coffee.origin_country).order_by(first)
+    )
+    seen: set[str] = set()
+    latest = None
+    for origin, at in rows:
+        for code in parse_producing_country_codes(origin):
+            if code in seen:
+                continue
+            seen.add(code)
+            if latest is None or latest["discovered_at"] != _ensure_utc(at).isoformat():
+                atlas = ATLAS_BY_CODE[code]
+                latest = {"code": code, "country_name": atlas[locale]["name"],
+                          "flag": atlas["flag"], "discovered_at": _ensure_utc(at).isoformat()}
+    total = len(COFFEE_ORIGINS_ATLAS)
+    return {"discovered_count": len(seen), "total_countries": total,
+            "global_progress_pct": round(len(seen) * 100 / total, 1) if total else 0,
+            "latest_discovery": latest}
 
 
 def build_passport_overview(
@@ -702,7 +726,7 @@ def build_passport_recommendations(
     if use_ai and settings is not None and recommendations:
         cfg = db.scalar(select(AIProviderConfig).where(AIProviderConfig.user_id == user_id))
         if cfg and cfg.enabled and cfg.provider != "none":
-            api_key = decrypt_secret(cfg.encrypted_api_key, settings.resolve_secret_key())
+
             sys_prompt = (
                 "You are BaristApp's Coffee Passport origin curator. "
                 + ("Réponds en français." if is_fr else "Reply in English.")
@@ -720,30 +744,20 @@ def build_passport_recommendations(
                     for r in recommendations
                 ],
             }
-            try:
-                res = call_ai_chat(
-                    provider=cfg.provider,
-                    model=cfg.model_name,
-                    api_key=api_key,
-                    api_base_url=cfg.api_base_url,
-                    system_prompt=sys_prompt,
-                    messages=[{"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)}],
-                    temperature=0.3,
-                    max_tokens=450,
-                    timeout_s=20.0,
-                )
-                parsed = extract_json_object(res.text)
+            res = optional_chat(
+                db, cfg, settings, sys_prompt, user_payload, public_keys={"suggested_origins"},
+                temperature=0.3, max_tokens=450, timeout_s=20.0,
+            )
+            if res is not None:
+                parsed = extract_json_object(res.content)
                 explanations = parsed.get("explanations", {}) if isinstance(parsed, dict) else {}
                 if isinstance(explanations, dict) and explanations:
                     for rec in recommendations:
                         if isinstance(explanations.get(rec["code"]), str) and explanations[rec["code"]].strip():
                             rec["why"] = explanations[rec["code"]].strip()
                             rec["source"] = f"ai:{res.provider}"
-                    ai_used = True
-                    ai_note = f"{res.provider} ({res.model})"
-            except Exception:
-                # Seamless deterministic fallback when external AI is unavailable
-                ai_used = False
+                            ai_used = True
+                            ai_note = f"{res.provider} ({res.model})"
 
     return {
         "discovered_count": len(discovered_codes),

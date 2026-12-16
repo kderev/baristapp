@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+import { useI18n } from "@/i18n";
+import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -152,11 +153,27 @@ interface FieldProps {
 }
 
 export function Field({ label, hint, htmlFor, children }: FieldProps) {
+  const generated = useId();
+  let controlId: string | undefined;
+  function associate(nodes: React.ReactNode): React.ReactNode {
+    return React.Children.map(nodes, (child) => {
+      if (controlId || !React.isValidElement<{ id?: string; children?: React.ReactNode }>(child)) return child;
+      if ([Input, Select, Textarea, "input", "select", "textarea"].some(type => child.type === type)) {
+        controlId = child.props.id || htmlFor || generated;
+        return React.cloneElement(child, { id: controlId });
+      }
+      if (child.props.children && (typeof child.type === "string" || child.type === React.Fragment)) {
+        return React.cloneElement(child, {}, associate(child.props.children));
+      }
+      return child;
+    });
+  }
+  const controls = associate(children);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <label
-          htmlFor={htmlFor}
+          htmlFor={controlId ?? htmlFor}
           className="text-[11px] font-semibold tracking-[0.08em] uppercase"
           style={{ color: "var(--text-secondary)" }}
         >
@@ -168,7 +185,7 @@ export function Field({ label, hint, htmlFor, children }: FieldProps) {
           </span>
         )}
       </div>
-      {children}
+      {controls}
     </div>
   );
 }
@@ -215,7 +232,52 @@ export function Skeleton({ className = "" }: { className?: string }) {
   );
 }
 
-let activeModalLocks = 0;
+const dialogs: HTMLElement[] = [];
+let previousOverflow = "";
+
+export function useDialogFocus(open: boolean, onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    const previous = document.activeElement;
+    if (!dialogs.length) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    dialogs.push(dialog);
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      "button:enabled, a[href], input:enabled:not([type=hidden]), select:enabled, textarea:enabled, [tabindex]"
+    )).filter(el => el.tabIndex >= 0 && !el.closest("[hidden],[inert]") && getComputedStyle(el).display !== "none");
+    if (!dialog.contains(previous)) (controls()[0] ?? dialog).focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (dialogs[dialogs.length - 1] !== dialog || event.defaultPrevented) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close.current();
+      } else if (event.key === "Tab") {
+        const items = controls();
+        const first = items[0] ?? dialog;
+        const last = items[items.length - 1] ?? dialog;
+        if (!dialog.contains(document.activeElement) ||
+            document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      dialogs.splice(dialogs.indexOf(dialog), 1);
+      if (!dialogs.length) document.body.style.overflow = previousOverflow;
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [open]);
+  return ref;
+}
 
 export function Modal({
   open,
@@ -228,29 +290,14 @@ export function Modal({
   title: string;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    activeModalLocks += 1;
-    if (activeModalLocks === 1) {
-      document.body.style.overflow = "hidden";
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      activeModalLocks = Math.max(0, activeModalLocks - 1);
-      if (activeModalLocks === 0) {
-        document.body.style.overflow = "";
-      }
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onClose]);
-
+  const dialogRef = useDialogFocus(open, onClose);
+  const { t } = useI18n();
   if (!open) return null;
 
   const dialog = (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -275,7 +322,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("app.close")}
             className="min-h-9 min-w-9 grid place-items-center rounded-full hover:bg-[var(--bg-subtle)] cursor-pointer"
             style={{ color: "var(--text-secondary)" }}
           >
@@ -291,6 +338,27 @@ export function Modal({
     return createPortal(dialog, document.body);
   }
   return dialog;
+}
+
+export interface Confirmation {
+  message: string;
+  action?: string;
+  confirm: () => void;
+}
+
+export function ConfirmModal({ request, onClose }: { request: Confirmation | null; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Modal open={!!request} title={request?.action || t("app.confirmDelete")} onClose={onClose}>
+      <p className="text-sm break-words">{request?.message}</p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>{t("app.cancel")}</Button>
+        <Button variant="danger" onClick={() => { request?.confirm(); onClose(); }}>
+          {request?.action || t("app.delete")}
+        </Button>
+      </div>
+    </Modal>
+  );
 }
 
 export function EmptyState({

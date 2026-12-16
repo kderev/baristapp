@@ -1,12 +1,13 @@
-"""End-to-end & visual Playwright verification against the live BaristApp v1.1.0 Docker container.
+"""End-to-end & visual Playwright verification against the live BaristApp Docker container.
 
-Verifies the full v1.1.0 user journey (Phases 1–4) on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
+Verifies the full user journey (Phases 1–4) on both Desktop (1440x900) and Mobile iPhone 15 Pro (393x852),
 captures screenshots for visual inspection, and verifies zero console/page errors or horizontal overflow.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from playwright.sync_api import Page, expect, sync_playwright
 
@@ -26,6 +27,7 @@ def run_e2e() -> None:
     console_errors: list[str] = []
 
     with sync_playwright() as p:
+        version = p.request.new_context().get(f"{BASE_URL}/api/v1/health").json()["version"]
         browser = p.chromium.launch()
 
         # --- 1. Desktop (1440x900) Full Flow ---
@@ -74,14 +76,14 @@ def run_e2e() -> None:
 
         # Today Dashboard (Empty state -> strictly honest, zero fake recs)
         expect(page.get_by_text("Prêt pour votre première extraction ?")).to_be_visible()
-        expect(page.get_by_text("BaristApp v1.1.0")).to_be_visible()
+        expect(page.get_by_text(f"BaristApp v{version}")).to_be_visible()
         assert_no_horizontal_overflow(page, "desktop-today-empty")
         page.screenshot(path=str(SCREENSHOT_DIR / "02_desktop_today_empty.png"))
 
         # Verify What's New editorial modal opens on demand from sidebar version badge
-        page.get_by_role("button", name="BaristApp v1.1.0").click()
+        page.get_by_role("button", name=f"BaristApp v{version}").click()
         expect(page.get_by_role("dialog")).to_be_visible()
-        expect(page.get_by_text("29 novembre 2026")).to_be_visible()
+        expect(page.get_by_role("dialog").get_by_text(re.compile(r"^\d{1,2} [a-zéû]+ \d{4}$")).first).to_be_visible()
         page.screenshot(path=str(SCREENSHOT_DIR / "02b_desktop_whats_new.png"))
         page.get_by_role("button", name="C'est parti").click()
         expect(page.get_by_role("dialog")).not_to_be_visible()
@@ -92,7 +94,7 @@ def run_e2e() -> None:
         page.get_by_role("button", name="Ajouter un café").first.click()
         page.get_by_placeholder("Ex. Éthiopie Yirgacheffe").fill("Éthiopie Yirgacheffe Worka")
         page.get_by_placeholder("Ex. Lomi, Kawa...").fill("Torréfacteur Local")
-        page.get_by_placeholder("Ex. Éthiopie", exact=True).fill("Éthiopie")
+        page.get_by_label("Pays d'origine").fill("Éthiopie")
         page.get_by_placeholder("Bergamote, Citron, Jasmin").fill("Bergamote, Citron, Jasmin")
         page.get_by_placeholder("15.50").fill("14.50")
         page.get_by_role("button", name="Enregistrer").click()
@@ -166,8 +168,8 @@ def run_e2e() -> None:
         assert_no_horizontal_overflow(page, "desktop-recipes")
 
         # Phase 3: Barista Academy
-        page.get_by_role("link", name="Barista Academy").click()
-        expect(page.get_by_role("heading", name="Barista Academy")).to_be_visible()
+        page.get_by_role("link", name=re.compile("Academy")).click()
+        expect(page.get_by_role("heading", name=re.compile("Academy"))).to_be_visible()
         assert_no_horizontal_overflow(page, "desktop-academy")
 
         # Phase 3: Discovery
@@ -206,22 +208,23 @@ def run_e2e() -> None:
         assert_no_horizontal_overflow(m_page, "mobile-today-light")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "06_mobile_today_light.png"), full_page=True)
 
-        # Mobile 5-tab bar: Coach
-        m_page.get_by_role("link", name="Coach").click()
+        # Coach is in the full navigation drawer on mobile.
+        m_page.get_by_role("button", name="Ouvrir le menu").click()
+        m_page.get_by_role("dialog").get_by_role("link", name="Coach").click()
         expect(m_page.locator("h1").first).to_be_visible()
         assert_no_horizontal_overflow(m_page, "mobile-coach-light")
 
         # Switch to Dark mode in Settings to verify both themes & mobile hub
         m_page.get_by_role("link", name="Profil").click()
         expect(m_page.get_by_role("heading", name="Profil & Paramètres")).to_be_visible()
-        expect(m_page.get_by_text("À propos de BaristApp v1.1.0")).to_be_visible()
+        expect(m_page.get_by_text(f"À propos de BaristApp v{version}")).to_be_visible()
         m_page.get_by_role("button", name="Sombre").click()
         m_page.wait_for_timeout(200)
         assert_no_horizontal_overflow(m_page, "mobile-settings-dark")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "07_mobile_settings_dark.png"))
 
         # Verify What's New editorial sheet on iPhone in dark mode
-        m_page.get_by_role("button", name="Nouveautés v1.1.0").click()
+        m_page.get_by_role("button", name=f"Nouveautés v{version}").click()
         expect(m_page.get_by_role("dialog")).to_be_visible()
         m_page.screenshot(path=str(SCREENSHOT_DIR / "07b_mobile_whats_new_dark.png"))
         m_page.get_by_role("button", name="C'est parti").click()
@@ -246,10 +249,34 @@ def run_e2e() -> None:
         assert_no_horizontal_overflow(m_page, "mobile-stats-dark")
         m_page.screenshot(path=str(SCREENSHOT_DIR / "13_mobile_stats_dark.png"))
 
+        # Reload a previously authenticated PWA offline, then replay exactly once.
+        m_page.evaluate("navigator.serviceWorker.ready")
+        mobile_ctx.set_offline(True)
+        m_page.reload(wait_until="domcontentloaded")
+        expect(m_page.get_by_text(re.compile("Mode hors connexion"))).to_be_visible()
+        expect(m_page.get_by_role("button", name="Démarrer")).to_be_visible()
+        m_page.get_by_placeholder("18.0").fill("17")
+        m_page.get_by_role("button", name="Enregistrer l'extraction").click()
+        expect(m_page.get_by_text(re.compile("1 extraction.*non synchronisée"))).to_be_visible()
+        m_page.reload(wait_until="domcontentloaded")
+        expect(m_page.get_by_text(re.compile("1 extraction.*non synchronisée"))).to_be_visible()
+        m_page.get_by_placeholder("18.0").fill("16")
+        with m_page.expect_response(
+            lambda response: response.url.endswith("/api/v1/extractions") and response.request.method == "POST"
+        ) as replay:
+            mobile_ctx.set_offline(False)
+        assert replay.value.status == 201
+        expect(m_page.get_by_placeholder("18.0")).to_have_value("16")
+        submitted = replay.value.request.post_data_json
+        assert submitted["dose_g"] == 17 and submitted["client_id"] and submitted["extracted_at"]
+        expect(m_page.get_by_text(re.compile("non synchronisée"))).to_have_count(0)
+        shots = mobile_ctx.request.get(f"{BASE_URL}/api/v1/extractions").json()
+        assert len(shots) == 2
+
         browser.close()
 
     assert not console_errors, f"Browser console/page errors detected: {console_errors}"
-    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro v1.1.0 checks passed! Screenshots in {SCREENSHOT_DIR}")
+    print(f"[baristapp-e2e] All Desktop & iPhone 15 Pro checks passed! Screenshots in {SCREENSHOT_DIR}")
 
 
 if __name__ == "__main__":

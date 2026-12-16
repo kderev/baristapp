@@ -1,3 +1,4 @@
+import { useDialogFocus } from "@/components/ui/Primitives";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -47,14 +48,7 @@ export function AppShell() {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileMenuOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileMenuOpen]);
+  const drawerRef = useDialogFocus(mobileMenuOpen, () => setMobileMenuOpen(false));
 
   useEffect(() => {
     if (!session?.onboarding_completed) return;
@@ -358,6 +352,8 @@ export function AppShell() {
         typeof document !== "undefined" &&
         createPortal(
           <div
+            ref={drawerRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={isFr ? "Navigation complète" : "Full navigation"}

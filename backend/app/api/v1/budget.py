@@ -108,7 +108,6 @@ def get_budget_dashboard(
         include_amortization=include_amortization,
         locale=locale,
     )
-    db.commit()
     return result
 
 
@@ -122,10 +121,7 @@ def list_expenses(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[BudgetExpenseResponse]:
-    sync_all_catalog_to_budget(db, user.id)
-    db.commit()
-
-    stmt = select(BudgetExpense).where(BudgetExpense.user_id == user.id)
+    stmt = select(BudgetExpense).where(BudgetExpense.user_id == user.id, BudgetExpense.excluded.is_(False))
     if category:
         stmt = stmt.where(BudgetExpense.category == category)
     if start_date:
@@ -176,7 +172,7 @@ def update_expense(
 ) -> BudgetExpenseResponse:
     expense = db.scalar(
         select(BudgetExpense).where(
-            BudgetExpense.id == expense_id, BudgetExpense.user_id == user.id
+            BudgetExpense.id == expense_id, BudgetExpense.user_id == user.id, BudgetExpense.excluded.is_(False)
         )
     )
     if expense is None:
@@ -201,12 +197,16 @@ def delete_expense(
 ) -> Response:
     expense = db.scalar(
         select(BudgetExpense).where(
-            BudgetExpense.id == expense_id, BudgetExpense.user_id == user.id
+            BudgetExpense.id == expense_id, BudgetExpense.user_id == user.id, BudgetExpense.excluded.is_(False)
         )
     )
     if expense is None:
         raise HTTPException(status_code=404, detail="Expense not found.")
-    db.delete(expense)
+    if any((expense.coffee_bag_id, expense.machine_id, expense.grinder_id, expense.accessory_id)):
+        expense.excluded = True
+        expense.receipt_photo_id = None
+    else:
+        db.delete(expense)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -290,13 +290,10 @@ def export_expenses_csv(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
-    sync_all_catalog_to_budget(db, user.id)
-    db.commit()
-
     rows = list(
         db.scalars(
             select(BudgetExpense)
-            .where(BudgetExpense.user_id == user.id)
+            .where(BudgetExpense.user_id == user.id, BudgetExpense.excluded.is_(False))
             .order_by(BudgetExpense.purchase_date.desc())
         )
     )
@@ -348,7 +345,6 @@ def export_budget_summary_csv(
     db: Session = Depends(get_db),
 ) -> Response:
     data = build_budget_dashboard(db, user.id, period=period, locale="fr")
-    db.commit()
     kpis = data["kpis"]
     cafe = data["cafe_comparison"]
 

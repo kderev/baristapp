@@ -1,11 +1,27 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, setCsrfToken, setUnauthorizedHandler } from "@/lib/api";
+import { api, ApiError, setCsrfToken, setUnauthorizedHandler } from "@/lib/api";
 import type { AuthSession, AuthStatus } from "@/lib/types";
 import { useI18n } from "@/i18n";
 import { useTheme } from "./ThemeProvider";
 
+// This identifier only partitions the local queue. It never authenticates API requests.
+const offlineKey = "baristapp_offline_user";
+function rememberUser(id: string | null) {
+  try {
+    if (id) localStorage.setItem(offlineKey, id);
+    else localStorage.removeItem(offlineKey);
+  } catch {
+    // Private browsing may disable persistent storage.
+  }
+}
+
+function rememberedUser() {
+  try { return localStorage.getItem(offlineKey); } catch { return null; }
+}
+
 interface AuthContextValue {
+  offlineUserId: string | null;
   status: AuthStatus | null;
   session: AuthSession | null;
   loading: boolean;
@@ -20,6 +36,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [offlineUserId, setOfflineUserId] = useState<string | null>(null);
   const [status, setStatus] = useState<AuthStatus | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +49,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const applySession = useCallback(
     (next: AuthSession) => {
+      rememberUser(next.user.id);
+      setOfflineUserId(null);
       hadSessionRef.current = true;
       setConnectionError(false);
       setSessionExpired(false);
@@ -64,18 +83,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setConnectionError(false);
     try {
+      if (!navigator.onLine) throw new TypeError("Offline");
       const authStatus = await api.getAuthStatus();
       setStatus(authStatus);
       if (authStatus.authenticated) {
         const me = await api.getMe();
         applySession(me);
       } else {
+        rememberUser(null);
+        setOfflineUserId(null);
         hadSessionRef.current = false;
         setCsrfToken(null);
         setSession(null);
         queryClient.clear();
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        rememberUser(null);
+        queryClient.clear();
+      }
+      const networkFailure = !(error instanceof ApiError) || error.status >= 500;
+      setOfflineUserId(networkFailure ? rememberedUser() : null);
       setConnectionError(true);
       setCsrfToken(null);
       setSession(null);
@@ -89,8 +117,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshAuth]);
 
   useEffect(() => {
+    if (!offlineUserId) return;
+    const reconnect = () => { void refreshAuth(); };
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, [offlineUserId, refreshAuth]);
+
+  useEffect(() => {
     setUnauthorizedHandler(() => {
       if (!hadSessionRef.current) return;
+      rememberUser(null);
+      setOfflineUserId(null);
       hadSessionRef.current = false;
       setCsrfToken(null);
       setSession(null);
@@ -103,6 +140,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     hadSessionRef.current = false;
+    rememberUser(null);
+    setOfflineUserId(null);
     try {
       await api.logout();
     } finally {
@@ -120,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         status,
         session,
         loading,
+        offlineUserId,
         connectionError,
         sessionExpired,
         refreshAuth,

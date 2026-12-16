@@ -29,9 +29,47 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.2.2";
+export const CURRENT_RELEASE_VERSION = "1.2.3";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: CURRENT_RELEASE_VERSION,
+    date: "2026-12-16",
+    headline: {
+      fr: "Votre journal reste disponible hors connexion",
+      en: "Your journal stays available offline",
+    },
+    subtitle: {
+      fr: "Sur un appareil déjà connecté, relancez le chronomètre et notez votre tasse même sans réseau.",
+      en: "On a previously signed-in device, reopen the timer and log your cup even without a connection.",
+    },
+    highlights: [
+      {
+        icon: "coffee", tone: "warm",
+        title: { fr: "Une tasse, une seule entrée", en: "One cup, one entry" },
+        description: {
+          fr: "La synchronisation conserve l’heure de préparation et évite de déduire deux fois la dose du paquet.",
+          en: "Sync keeps the original brewing time and prevents a second deduction from the bag.",
+        },
+      },
+      {
+        icon: "shield", tone: "sage",
+        title: { fr: "Gardez la main sur vos accès", en: "Manage signed-in devices" },
+        description: {
+          fr: "Changez votre mot de passe, fermez une session à distance et choisissez les informations partagées avec le fournisseur IA.",
+          en: "Change your password, sign out a device remotely and choose what to share with your AI provider.",
+        },
+      },
+      {
+        icon: "trending", tone: "espresso",
+        title: { fr: "Des totaux dans votre devise", en: "Totals in your currency" },
+        description: {
+          fr: "Le budget signale les autres devises et respecte les dépenses supprimées du catalogue.",
+          en: "Your budget flags other currencies and remembers which catalog expenses you removed.",
+        },
+      },
+    ],
+  },
   {
     version: "1.2.2",
     date: "2026-12-15",

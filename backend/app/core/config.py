@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     _cached_secret_key: str | None = PrivateAttr(default=None)
 
     app_name: str = "BaristApp"
-    app_version: str = "1.2.2"
+    app_version: str = "1.2.3"
     environment: str = Field(default="production")
 
     # Persistence
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     cookie_name: str = Field(default="baristapp_session")
     cookie_secure: bool = Field(default=False)
     session_days: int = Field(default=30, ge=1, le=365)
+    allow_local_network: bool = Field(default=False)
     allow_registration: bool = Field(default=False)
     auth_rate_limit_max: int = Field(default=20, ge=1)
     auth_rate_limit_window_s: int = Field(default=300, ge=10)
@@ -59,6 +60,10 @@ class Settings(BaseSettings):
     # Frontend static serving & CORS
     static_dir: Path | None = Field(default=None)
     cors_origins: str = Field(default="")
+
+    def permits_local_network(self, role: str) -> bool:
+        """Registration can change after accounts exist. Check the caller on every request."""
+        return role == "admin" or self.allow_local_network
 
     @property
     def resolved_data_dir(self) -> Path:

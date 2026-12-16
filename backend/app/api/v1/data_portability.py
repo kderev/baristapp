@@ -8,18 +8,22 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
+from app.api.v1.extractions import _apply_accessories, _recompute_metrics, _upsert_tasting
 from app.core.database import get_db
-from app.models.coffee import Coffee
+from app.models.coffee import Coffee, CoffeeBag
 from app.models.equipment import Accessory, Grinder, Machine
 from app.models.extraction import Extraction, TastingEvaluation
 from app.models.progression import MaintenanceLog, Recipe
 from app.models.user import User, UserProfile
-from app.services.calculations import compute_avg_flow_rate, compute_brew_ratio
+from app.schemas.coffee import CoffeeBagCreate
+from app.schemas.equipment import AccessoryCreate, GrinderCreate, MachineCreate
+from app.schemas.extraction import TastingEvaluationInput, TastingEvaluationResponse
+from app.services.budget import sync_bag_expense, sync_equipment_expense
 
 router = APIRouter(prefix="/data", tags=["data-portability"])
 
@@ -216,6 +220,7 @@ def export_full_personal_data(
     extractions = list(
         db.scalars(
             select(Extraction)
+            .options(selectinload(Extraction.accessory_links))
             .options(selectinload(Extraction.tasting).selectinload(TastingEvaluation.aromas))
             .where(Extraction.user_id == user.id)
         )
@@ -235,6 +240,11 @@ def export_full_personal_data(
         },
         "machines": [
             {
+                "id": m.id,
+                "purchase_price": m.purchase_price,
+                "purchase_currency": m.purchase_currency,
+                "purchase_date": m.purchase_date,
+                "amortization_shots": m.amortization_shots,
                 "brand": m.brand,
                 "model": m.model,
                 "machine_type": m.machine_type,
@@ -244,6 +254,11 @@ def export_full_personal_data(
         ],
         "grinders": [
             {
+                "id": g.id,
+                "purchase_price": g.purchase_price,
+                "purchase_currency": g.purchase_currency,
+                "purchase_date": g.purchase_date,
+                "amortization_shots": g.amortization_shots,
                 "brand": g.brand,
                 "model": g.model,
                 "grinder_type": g.grinder_type,
@@ -251,9 +266,22 @@ def export_full_personal_data(
             }
             for g in grinders
         ],
-        "accessories": [{"name": a.name, "category": a.category} for a in accessories],
+        "accessories": [
+            {
+                "id": a.id,
+                "purchase_price": a.purchase_price,
+                "purchase_currency": a.purchase_currency,
+                "purchase_date": a.purchase_date,
+                "amortization_shots": a.amortization_shots,
+                "name": a.name,
+                "category": a.category,
+            }
+            for a in accessories
+        ],
         "coffees": [
             {
+                "id": c.id,
+                "personal_rating": c.personal_rating,
                 "name": c.name,
                 "roaster": c.roaster,
                 "origin_country": c.origin_country,
@@ -265,6 +293,10 @@ def export_full_personal_data(
                 "status": c.status,
                 "bags": [
                     {
+                        "id": b.id,
+                        "purchase_date": b.purchase_date,
+                        "opened_date": b.opened_date,
+                        "lot_notes": b.lot_notes,
                         "roast_date": b.roast_date.isoformat() if b.roast_date else None,
                         "initial_weight_g": b.initial_weight_g,
                         "remaining_weight_g": b.remaining_weight_g,
@@ -279,6 +311,19 @@ def export_full_personal_data(
         ],
         "extractions": [
             {
+                "accessory_ids": [
+                    link.accessory_id for link in e.accessory_links if link.accessory_id
+                ],
+                "coffee_id": e.coffee_id,
+                "coffee_bag_id": e.coffee_bag_id,
+                "machine_id": e.machine_id,
+                "grinder_id": e.grinder_id,
+                "drink_type": e.drink_type,
+                "extra_ingredients_cost": e.extra_ingredients_cost,
+                "consumables_cost": e.consumables_cost,
+                "tasting": TastingEvaluationResponse.model_validate(e.tasting).model_dump()
+                if e.tasting
+                else None,
                 "extracted_at": e.extracted_at.isoformat(),
                 "coffee_name": e.coffee_name_snapshot,
                 "machine_name": e.machine_name_snapshot,
@@ -316,14 +361,15 @@ def export_full_personal_data(
 class ImportPayload(BaseModel):
     format: str
     confirm_merge: bool = False
+    machines: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    grinders: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    accessories: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     coffees: list[dict[str, Any]] = Field(default_factory=list, max_length=2000)
     extractions: list[dict[str, Any]] = Field(default_factory=list, max_length=10000)
     recipes: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
 
 
-def _safe_float(
-    raw: Any, *, min_val: float = 0.0, max_val: float = 100000.0
-) -> float | None:
+def _safe_float(raw: Any, *, min_val: float = 0.0, max_val: float = 100000.0) -> float | None:
     if raw is None or raw == "":
         return None
     if isinstance(raw, bool):
@@ -346,6 +392,56 @@ def _safe_str(raw: Any, max_len: int) -> str | None:
         return None
     cleaned = raw.strip()
     return cleaned[:max_len] if cleaned else None
+
+
+def _restore_equipment(db, user_id, items, model, schema, kind):
+    def label(row):
+        return (row.name if kind == "accessory" else row.display_label).strip().casefold()
+
+    existing = {
+        label(row): row for row in db.scalars(select(model).where(model.user_id == user_id))
+    }
+    refs = {}
+    fields = {
+        "brand",
+        "model",
+        "name",
+        "category",
+        "machine_type",
+        "grinder_type",
+        "portafilter_diameter_mm",
+        "adjustment_unit",
+        "purchase_price",
+        "purchase_currency",
+        "purchase_date",
+        "amortization_shots",
+    }
+    for item in items:
+        try:
+            values = schema.model_validate({k: v for k, v in item.items() if k in fields})
+        except ValidationError:
+            continue
+        row = model(user_id=user_id, **values.model_dump())
+        key = label(row)
+        if key not in existing:
+            db.add(row)
+            db.flush()
+            existing[key] = row
+            if row.purchase_price:
+                sync_equipment_expense(
+                    db,
+                    user_id,
+                    kind=kind,
+                    equipment_id=row.id,
+                    name=row.name if kind == "accessory" else row.display_label,
+                    price=row.purchase_price,
+                    currency=row.purchase_currency,
+                    purchase_date=row.purchase_date,
+                    amortization_shots=row.amortization_shots,
+                )
+        if source := _safe_str(item.get("id"), 128):
+            refs[source] = existing[key]
+    return refs, existing
 
 
 @router.post("/import/full")
@@ -378,10 +474,23 @@ def import_personal_data(
         "other",
     }
 
+    machines, machine_names = _restore_equipment(
+        db, user.id, payload.machines, Machine, MachineCreate, "machine"
+    )
+    grinders, grinder_names = _restore_equipment(
+        db, user.id, payload.grinders, Grinder, GrinderCreate, "grinder"
+    )
+    accessories, _ = _restore_equipment(
+        db, user.id, payload.accessories, Accessory, AccessoryCreate, "accessory"
+    )
     existing_coffees = {
         (c.name.strip().lower(), (c.roaster or "").strip().lower()): c
-        for c in db.scalars(select(Coffee).where(Coffee.user_id == user.id))
+        for c in db.scalars(
+            select(Coffee).options(selectinload(Coffee.bags)).where(Coffee.user_id == user.id)
+        )
     }
+    coffee_refs = {c.id: c for c in existing_coffees.values()}
+    bag_refs = {bag.id: bag for c in existing_coffees.values() for bag in c.bags}
     imported_coffees = 0
     skipped_coffees = 0
 
@@ -393,36 +502,86 @@ def import_personal_data(
         key = (name.lower(), (roaster or "").lower())
         if key in existing_coffees:
             skipped_coffees += 1
+            coffee = existing_coffees[key]
+        else:
+            raw_roast = item.get("roast_level")
+            raw_notes = item.get("advertised_notes")
+            notes_list = (
+                [str(n).strip()[:80] for n in raw_notes if isinstance(n, str) and n.strip()][:30]
+                if isinstance(raw_notes, list)
+                else []
+            )
+            coffee = Coffee(
+                user_id=user.id,
+                name=name,
+                personal_rating=_safe_float(item.get("personal_rating"), max_val=10),
+                roaster=roaster,
+                origin_country=_safe_str(item.get("origin_country"), 120),
+                region=_safe_str(item.get("region"), 160),
+                varietal=_safe_str(item.get("varietal"), 160),
+                process=_safe_str(item.get("process"), 120),
+                roast_level=raw_roast
+                if isinstance(raw_roast, str) and raw_roast in valid_roasts
+                else None,
+                advertised_notes=notes_list,
+                status=item.get("status")
+                if item.get("status") in ("in_stock", "active", "finished", "wishlist")
+                else "in_stock",
+            )
+            db.add(coffee)
+            db.flush()
+            existing_coffees[key] = coffee
+            imported_coffees += 1
+
+        if source := _safe_str(item.get("id"), 128):
+            coffee_refs[source] = coffee
+        bags = item.get("bags")
+        if not isinstance(bags, list):
             continue
-        raw_roast = item.get("roast_level")
-        raw_notes = item.get("advertised_notes")
-        notes_list = (
-            [str(n).strip()[:80] for n in raw_notes if isinstance(n, str) and n.strip()][:30]
-            if isinstance(raw_notes, list)
-            else []
-        )
-        coffee = Coffee(
-            user_id=user.id,
-            name=name,
-            roaster=roaster,
-            origin_country=_safe_str(item.get("origin_country"), 120),
-            region=_safe_str(item.get("region"), 160),
-            varietal=_safe_str(item.get("varietal"), 160),
-            process=_safe_str(item.get("process"), 120),
-            roast_level=raw_roast if isinstance(raw_roast, str) and raw_roast in valid_roasts else None,
-            advertised_notes=notes_list,
-            status=item.get("status")
-            if item.get("status") in ("in_stock", "active", "finished", "wishlist")
-            else "in_stock",
-        )
-        db.add(coffee)
-        db.flush()
-        existing_coffees[key] = coffee
-        imported_coffees += 1
+        # Match each existing lot at most once, even for two identical purchases.
+        available = list(coffee.bags)
+        for raw in bags[:1000]:
+            try:
+                values = CoffeeBagCreate.model_validate(raw)
+            except ValidationError:
+                continue
+            bag = next(
+                (
+                    b
+                    for b in available
+                    if all(
+                        getattr(b, k) == getattr(values, k)
+                        for k in (
+                            "roast_date",
+                            "purchase_date",
+                            "initial_weight_g",
+                            "price",
+                            "currency",
+                        )
+                    )
+                ),
+                None,
+            )
+            if bag:
+                available.remove(bag)
+            else:
+                bag = CoffeeBag(user_id=user.id, coffee_id=coffee.id, **values.model_dump())
+                coffee.bags.append(bag)
+                db.add(bag)
+                db.flush()
+                if bag.price:
+                    sync_bag_expense(db, user.id, coffee, bag)
+            if source := _safe_str(raw.get("id"), 128):
+                bag_refs[source] = bag
+
+    coffee_names = {}
+    for coffee in existing_coffees.values():
+        key = coffee.name.casefold()
+        coffee_names[key] = coffee if key not in coffee_names else None
 
     existing_ext_sigs = {
         (
-            e.extracted_at.strftime("%Y-%m-%dT%H:%M:%S"),
+            e.extracted_at.strftime("%Y-%m-%dT%H:%M:%S.%f"),
             e.coffee_name_snapshot or "",
             e.dose_g,
             e.yield_g,
@@ -445,12 +604,36 @@ def import_personal_data(
         yld = _safe_float(item.get("yield_g"), min_val=0.0, max_val=5000.0)
         dur = _safe_float(item.get("duration_s"), min_val=0.0, max_val=86400.0)
         raw_method = item.get("method")
-        method = raw_method if isinstance(raw_method, str) and raw_method in valid_methods else "espresso"
-        sig = (dt.strftime("%Y-%m-%dT%H:%M:%S"), c_name or "", dose, yld)
+        method = (
+            raw_method
+            if isinstance(raw_method, str) and raw_method in valid_methods
+            else "espresso"
+        )
+        sig = (dt.strftime("%Y-%m-%dT%H:%M:%S.%f"), c_name or "", dose, yld)
         if sig in existing_ext_sigs:
             skipped_extractions += 1
             continue
+        coffee = coffee_refs.get(_safe_str(item.get("coffee_id"), 128)) or coffee_names.get(
+            (c_name or "").casefold()
+        )
+        bag = bag_refs.get(_safe_str(item.get("coffee_bag_id"), 128))
+        if not coffee or (bag and bag.coffee_id != coffee.id):
+            bag = None
+        machine = machines.get(_safe_str(item.get("machine_id"), 128)) or machine_names.get(
+            (_safe_str(item.get("machine_name"), 240) or "").casefold()
+        )
+        grinder = grinders.get(_safe_str(item.get("grinder_id"), 128)) or grinder_names.get(
+            (_safe_str(item.get("grinder_name"), 240) or "").casefold()
+        )
         ext = Extraction(
+            coffee_id=coffee.id if coffee else None,
+            coffee_bag_id=bag.id if bag else None,
+            machine_id=machine.id if machine else None,
+            grinder_id=grinder.id if grinder else None,
+            grinder_unit_snapshot=grinder.adjustment_unit if grinder else None,
+            drink_type=_safe_str(item.get("drink_type"), 48),
+            extra_ingredients_cost=_safe_float(item.get("extra_ingredients_cost")),
+            consumables_cost=_safe_float(item.get("consumables_cost")),
             user_id=user.id,
             extracted_at=dt,
             coffee_name_snapshot=c_name,
@@ -461,11 +644,29 @@ def import_personal_data(
             dose_g=dose,
             yield_g=yld,
             duration_s=dur,
-            brew_ratio=compute_brew_ratio(dose, yld),
-            avg_flow_rate_g_s=compute_avg_flow_rate(yld, dur),
             notes=_safe_str(item.get("notes"), 4000),
         )
+        _recompute_metrics(ext, bag, machine=machine, grinder=grinder, db=db)
         db.add(ext)
+        accessory_ids = item.get("accessory_ids")
+        if isinstance(accessory_ids, list) and accessory_ids:
+            mapped = [
+                accessories[key].id
+                for key in accessory_ids[:30]
+                if isinstance(key, str) and key in accessories
+            ]
+            db.flush()
+            _apply_accessories(db, ext, user.id, mapped)
+        rating = _safe_float(item.get("overall_rating"), max_val=10)
+        try:
+            tasting = TastingEvaluationInput.model_validate(
+                item.get("tasting") or {**item, "overall_rating": rating}
+            )
+        except ValidationError:
+            tasting = TastingEvaluationInput(overall_rating=rating)
+        if tasting.model_dump(exclude_none=True, exclude_defaults=True):
+            db.flush()
+            _upsert_tasting(db, ext, tasting)
         existing_ext_sigs.add(sig)
         imported_extractions += 1
 

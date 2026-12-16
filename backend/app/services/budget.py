@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -112,6 +112,8 @@ def compute_extraction_costs(
     extra_dec = _d(extra_ingredients_cost) if extra_ingredients_cost is not None else Decimal("0")
     cons_dec = _d(consumables_cost) if consumables_cost is not None else Decimal("0")
 
+    if currency and settings and currency != settings.currency and (extra_dec or cons_dec):
+        return _money(bean_dec) if bean_dec is not None else None, None, None, currency
     direct_dec: Decimal | None = None
     if bean_dec is not None or extra_ingredients_cost is not None or consumables_cost is not None:
         direct_dec = (bean_dec or Decimal("0")) + extra_dec + cons_dec
@@ -126,7 +128,7 @@ def compute_extraction_costs(
 
     if machine is not None and machine.purchase_price is not None and machine.purchase_price > 0:
         shots = machine.amortization_shots or default_m_shots
-        if shots > 0:
+        if shots > 0 and currency in (None, machine.purchase_currency):
             amort_dec += _d(machine.purchase_price) / _d(shots)
             has_amort = True
             if currency is None:
@@ -134,7 +136,7 @@ def compute_extraction_costs(
 
     if grinder is not None and grinder.purchase_price is not None and grinder.purchase_price > 0:
         shots = grinder.amortization_shots or default_g_shots
-        if shots > 0:
+        if shots > 0 and currency in (None, grinder.purchase_currency):
             amort_dec += _d(grinder.purchase_price) / _d(shots)
             has_amort = True
             if currency is None:
@@ -162,6 +164,8 @@ def sync_bag_expense(db: Session, user_id: str, coffee: Coffee, bag: CoffeeBag) 
             BudgetExpense.coffee_bag_id == bag.id,
         )
     )
+    if existing is not None and existing.excluded:
+        return None
     if bag.price is None or bag.price <= 0:
         if existing is not None:
             db.delete(existing)
@@ -267,8 +271,12 @@ def sync_equipment_expense(
     existing = db.scalar(
         select(BudgetExpense).where(BudgetExpense.user_id == user_id, fk_col == equipment_id)
     )
+    if existing is not None and existing.excluded:
+        return None
     if price is None or price <= 0:
-        return existing
+        if existing is not None:
+            db.delete(existing)
+        return None
 
     p_date = purchase_date or date.today()
     if existing is None:
@@ -457,6 +465,54 @@ def _resolve_date_window(
     return None, None
 
 
+def build_budget_summary(db: Session, user_id: str) -> dict[str, Any]:
+    """Read only the amounts and brew fields used by Today, without loading the ledger."""
+    settings = db.get(BudgetSettings, user_id)
+    currency = settings.currency if settings else "EUR"
+    target = settings.monthly_budget if settings else None
+    prices = {**DEFAULT_CAFE_PRICES, **(settings.cafe_prices if settings else {})}
+    today = date.today()
+    start = today.replace(day=1)
+    spend = sum((_d(price) for price in db.scalars(
+        select(BudgetExpense.price).where(
+            BudgetExpense.user_id == user_id, BudgetExpense.excluded.is_(False),
+            BudgetExpense.currency == currency, BudgetExpense.purchase_date.between(start, today),
+        )
+    )), Decimal("0"))
+    rows = db.execute(
+        select(Extraction.extracted_at, Extraction.method, Extraction.drink_type, Extraction.dose_g,
+               Extraction.direct_cost, Extraction.estimated_cost, Extraction.extra_ingredients_cost,
+               Extraction.consumables_cost, CoffeeBag.price, CoffeeBag.initial_weight_g)
+        .outerjoin(CoffeeBag, and_(CoffeeBag.id == Extraction.coffee_bag_id, CoffeeBag.user_id == user_id))
+        .where(Extraction.user_id == user_id,
+               func.coalesce(Extraction.estimated_cost_currency, CoffeeBag.currency, currency) == currency)
+        .execution_options(yield_per=500)
+    )
+    savings = month_cost = Decimal("0")
+    count = 0
+    for row in rows:
+        cost = row.direct_cost
+        if cost is None:
+            # Older journals may predate persisted per-drink costs.
+            bean = row.estimated_cost
+            if row.price is not None and row.initial_weight_g and row.dose_g:
+                bean = _d(row.price) * _d(row.dose_g) / _d(row.initial_weight_g)
+            if bean is None and row.extra_ingredients_cost is None and row.consumables_cost is None:
+                continue
+            cost = _money(_d(bean) + _d(row.extra_ingredients_cost) + _d(row.consumables_cost))
+        drink = infer_drink_type(row.method, row.drink_type, row.dose_g)
+        savings += _d(prices.get(drink, prices["espresso"])) - _d(cost)
+        if start <= _ensure_utc(row.extracted_at).date() <= today:
+            month_cost += _d(cost)
+            count += 1
+    return {
+        "currency": currency, "month_spend": _money(spend), "monthly_budget": target,
+        "monthly_remaining": _money(_d(target) - spend) if target and target > 0 else None,
+        "avg_cup_cost": _money(month_cost / count) if count else None,
+        "all_time_savings": _money(savings),
+    }
+
+
 def build_budget_dashboard(
     db: Session,
     user_id: str,
@@ -469,7 +525,10 @@ def build_budget_dashboard(
 ) -> dict[str, Any]:
     """Build the comprehensive Coffee Budget financial dashboard from real persisted records."""
     is_fr = locale != "en"
-    settings = get_or_create_budget_settings(db, user_id)
+    settings = db.get(BudgetSettings, user_id) or BudgetSettings(
+        user_id=user_id, currency="EUR", include_amortization_default=False,
+        default_machine_amortization_shots=1500, default_grinder_amortization_shots=2500,
+    )
     use_amort = (
         settings.include_amortization_default
         if include_amortization is None
@@ -481,13 +540,10 @@ def build_budget_dashboard(
     year_start = today.replace(month=1, day=1)
     days_in_month = calendar.monthrange(today.year, today.month)[1]
 
-    # Auto-sync any unlinked bags/equipment so the dashboard is always up to date
-    sync_all_catalog_to_budget(db, user_id)
-
     all_expenses = list(
         db.scalars(
             select(BudgetExpense)
-            .where(BudgetExpense.user_id == user_id)
+            .where(BudgetExpense.user_id == user_id, BudgetExpense.excluded.is_(False))
             .order_by(BudgetExpense.purchase_date.desc(), BudgetExpense.created_at.desc())
         )
     )
@@ -514,6 +570,20 @@ def build_budget_dashboard(
         )
     )
 
+    # No exchange rates are available. Never add amounts in different currencies.
+    foreign = ({e.currency for e in all_expenses}
+               | {b.currency for b in bag_by_id.values() if b.price}
+               | {e.purchase_currency for e in [*machines, *grinders] if e.purchase_price}
+               | {e.estimated_cost_currency for e in all_extractions}) - {currency, None}
+    all_expenses = [e for e in all_expenses if e.currency == currency]
+    machines = [m for m in machines if m.purchase_currency == currency]
+    grinders = [g for g in grinders if g.purchase_currency == currency]
+    logged_extractions = all_extractions
+    all_extractions = [
+        e for e in all_extractions
+        if (e.estimated_cost_currency or getattr(bag_by_id.get(e.coffee_bag_id), "currency", currency)) == currency
+    ]
+
     win_start, win_end = _resolve_date_window(period, start_date, end_date)
 
     def _in_window(d: date) -> bool:
@@ -521,6 +591,7 @@ def build_budget_dashboard(
             return False
         return not (win_end is not None and d > win_end)
 
+    logged_period = [e for e in logged_extractions if _in_window(_ensure_utc(e.extracted_at).date())]
     period_expenses = [e for e in all_expenses if _in_window(e.purchase_date)]
     period_extractions = [
         ex for ex in all_extractions if _in_window(_ensure_utc(ex.extracted_at).date())
@@ -761,7 +832,7 @@ def build_budget_dashboard(
 
     for m in machines:
         if m.purchase_price and m.purchase_price > 0:
-            cups = sum(1 for ex in all_extractions if ex.machine_id == m.id)
+            cups = sum(1 for ex in logged_extractions if ex.machine_id == m.id)
             _append_roi_item(
                 item_id=m.id, name=m.display_label, category="machine", price=m.purchase_price, cups_logged=cups
             )
@@ -769,7 +840,7 @@ def build_budget_dashboard(
 
     for g in grinders:
         if g.purchase_price and g.purchase_price > 0:
-            cups = sum(1 for ex in all_extractions if ex.grinder_id == g.id)
+            cups = sum(1 for ex in logged_extractions if ex.grinder_id == g.id)
             _append_roi_item(
                 item_id=g.id, name=g.display_label, category="grinder", price=g.purchase_price, cups_logged=cups
             )
@@ -793,7 +864,7 @@ def build_budget_dashboard(
                 name=exp.name,
                 category=exp.category,
                 price=exp.price,
-                cups_logged=len(all_extractions),
+                cups_logged=len(logged_extractions),
             )
 
     # Category breakdown & monthly evolution series
@@ -889,7 +960,7 @@ def build_budget_dashboard(
     coffee_prices: list[dict[str, Any]] = []
     status_rank = {"active": 0, "in_stock": 1, "finished": 2, "wishlist": 3}
     for c in coffees:
-        priced_bags = [b for b in c.bags if b.price is not None and b.price >= 0]
+        priced_bags = [b for b in c.bags if b.price is not None and b.price >= 0 and b.currency == currency]
         if not priced_bags:
             continue
         # Prefer active priced bag, then unopened, then newest priced bag
@@ -948,7 +1019,7 @@ def build_budget_dashboard(
     )
 
     total_grams = round(
-        sum(ex.dose_g for ex in period_extractions if ex.dose_g and ex.dose_g > 0), 1
+        sum(ex.dose_g for ex in logged_period if ex.dose_g and ex.dose_g > 0), 1
     )
 
     assumptions = (
@@ -977,6 +1048,9 @@ def build_budget_dashboard(
         ]
     )
 
+    if foreign:
+        assumptions.insert(0, ("Devises exclues des totaux" if is_fr else "Currencies excluded from totals") + " (" + ", ".join(sorted(foreign)) + ")")
+
     savings_goal_pct: float | None = None
     if settings.savings_goal and settings.savings_goal > 0:
         savings_goal_pct = min(
@@ -994,6 +1068,7 @@ def build_budget_dashboard(
 
     return {
         "currency": currency,
+        "excluded_currencies": sorted(foreign),
         "period": period,
         "start_date": win_start.isoformat() if win_start else None,
         "end_date": win_end.isoformat() if win_end else None,
@@ -1006,8 +1081,8 @@ def build_budget_dashboard(
             "avg_cup_cost": avg_cup_cost,
             "avg_direct_cup_cost": avg_direct_cost,
             "avg_full_cup_cost": avg_full_cost,
-            "cups_prepared": len(period_extractions),
-            "total_cups_all_time": len(all_extractions),
+            "cups_prepared": len(logged_period),
+            "total_cups_all_time": len(logged_extractions),
             "grams_consumed": total_grams,
             "monthly_budget": settings.monthly_budget,
             "monthly_remaining": monthly_remaining,

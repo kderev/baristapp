@@ -1,9 +1,8 @@
-const CACHE_NAME = "baristapp-shell-v3";
+const CACHE_NAME = "baristapp-shell-v4";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
   "/offline.html",
-  "/manifest.webmanifest",
   "/icons/icon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -13,7 +12,13 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(async (cache) => {
+        await cache.addAll(SHELL_ASSETS);
+        // The first page may load before this worker controls it. Cache Vite entry assets too.
+        const html = await (await cache.match("/index.html")).text();
+        const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)];
+        await cache.addAll([...new Set(assets.map((match) => match[1]))]);
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -23,7 +28,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => k.startsWith("baristapp-shell-") && k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -72,6 +77,7 @@ self.addEventListener("fetch", (event) => {
     const isHashedAsset = url.pathname.startsWith("/assets/");
     event.respondWith(
       caches.match(request).then((cached) => {
+        if (cached && isHashedAsset) return cached;
         const networkFetch = fetch(request)
           .then((res) => {
             const ct = res.headers.get("content-type") || "";

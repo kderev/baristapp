@@ -6,7 +6,7 @@ import hashlib
 import hmac
 import secrets
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from threading import Lock
 
 from argon2 import PasswordHasher
@@ -80,20 +80,19 @@ class SlidingWindowRateLimiter:
     _MAX_BUCKETS = 4096
 
     def __init__(self) -> None:
-        self._buckets: dict[str, deque[float]] = defaultdict(deque)
+        self._buckets: OrderedDict[str, deque[float]] = OrderedDict()
         self._lock = Lock()
 
     def check(self, key: str, max_attempts: int, window_seconds: int) -> tuple[bool, int]:
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
-            if len(self._buckets) > self._MAX_BUCKETS:
-                stale_keys = [
-                    k for k, q in self._buckets.items() if not q or q[-1] < cutoff
-                ]
-                for k in stale_keys:
-                    self._buckets.pop(k, None)
-            bucket = self._buckets[key]
+            bucket = self._buckets.pop(key, None)
+            if bucket is None:
+                if len(self._buckets) >= self._MAX_BUCKETS:
+                    self._buckets.popitem(last=False)
+                bucket = deque()
+            self._buckets[key] = bucket
             while bucket and bucket[0] < cutoff:
                 bucket.popleft()
             if len(bucket) >= max_attempts:

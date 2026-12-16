@@ -19,7 +19,7 @@ import { ImageUpload } from "@/components/ui/ImageUpload";
 import { ExtractionTimer } from "@/components/timer/ExtractionTimer";
 import { EMPTY_TASTING, TastingForm } from "@/components/tasting/TastingForm";
 
-export function NewExtractionPage() {
+export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean }) {
   const { locale, t } = useI18n();
   const isFr = locale !== "en";
   const { notify } = useToast();
@@ -64,20 +64,25 @@ export function NewExtractionPage() {
   const appliedSourceIdRef = useRef<string | null>(null);
   const appliedPrefillKeyRef = useRef<string | null>(null);
 
+  const { online, queueExtraction } = useOfflineSync();
   const { data: coffees = [] } = useQuery({
     queryKey: ["coffees", "all"],
+    enabled: online,
     queryFn: () => api.listCoffees(),
   });
   const { data: machines = [] } = useQuery({
     queryKey: ["machines", false],
+    enabled: online,
     queryFn: () => api.listMachines(false),
   });
   const { data: grinders = [] } = useQuery({
     queryKey: ["grinders", false],
+    enabled: online,
     queryFn: () => api.listGrinders(false),
   });
   const { data: accessories = [] } = useQuery({
     queryKey: ["accessories", false],
+    enabled: online,
     queryFn: () => api.listAccessories(false),
   });
 
@@ -85,14 +90,14 @@ export function NewExtractionPage() {
   const { data: sourceExtraction } = useQuery({
     queryKey: ["extraction", reproduceFromId],
     queryFn: () => api.getExtraction(reproduceFromId),
-    enabled: Boolean(reproduceFromId),
+    enabled: online && !localDraft && Boolean(reproduceFromId),
   });
 
   // Prefill from last extraction when NOT reproducing a specific shot
   const { data: prefill } = useQuery({
     queryKey: ["extraction-prefill", coffeeId],
     queryFn: () => api.getExtractionPrefill(coffeeId || undefined),
-    enabled: !reproduceFromId,
+    enabled: online && !localDraft && !reproduceFromId,
   });
 
   useEffect(() => {
@@ -190,7 +195,6 @@ export function NewExtractionPage() {
     Boolean(tasting.tasting_notes?.trim()) ||
     tasting.aromas.length > 0;
 
-  const { online, queueExtraction } = useOfflineSync();
 
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.createExtraction(payload),
@@ -239,7 +243,12 @@ export function NewExtractionPage() {
     };
 
     if (!online) {
-      await queueExtraction(payload);
+      try {
+        await queueExtraction({ ...payload, extracted_at: new Date().toISOString() });
+      } catch {
+        notify(t("app.offlineStorageError"), "error");
+        return;
+      }
       notify(
         isFr
           ? "Enregistré hors connexion (synchronisation automatique au retour du réseau)."
@@ -628,7 +637,7 @@ export function NewExtractionPage() {
                 </div>
               )}
 
-              <ImageUpload photoId={photoId} onChange={setPhotoId} label={t("extractions.fields.photo")} />
+              {online && <ImageUpload photoId={photoId} onChange={setPhotoId} label={t("extractions.fields.photo")} />}
             </div>
           )}
 

@@ -3,6 +3,15 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.2.3] — 2026-12-16 (Journal hors connexion et sécurité)
+
+- Le chronomètre et la saisie locale restent disponibles après un redémarrage hors connexion. Les envois répétés conservent une seule extraction.
+- Le coach Academy et le Passeport respectent le quota IA et le choix de partage du profil.
+- Les dépenses supprimées restent exclues. Les calculs du budget isolent les devises.
+- Les réglages permettent de modifier le mot de passe, fermer des sessions et révoquer un jeton Home Assistant.
+- Les connexions au réseau local sont réservées aux administrateurs par défaut. La variable `BARISTAPP_ALLOW_LOCAL_NETWORK=true` ouvre cet accès aux autres comptes.
+- Requêtes allégées, import JSON enrichi, nettoyage des photos, sauvegardes compatibles macOS et navigation au clavier améliorée.
+
 ## [1.2.2] — 2026-12-15 (Tirage express et conseils de préparation)
 
 - **Tirage express** — Note de 0 à 10 par demi-points, curseur et cinq ressentis facultatifs. Les scores sensoriels non renseignés restent vides.

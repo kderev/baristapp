@@ -6,9 +6,12 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
+from app.api.v1.uploads import commit_with_photo_cleanup
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.coffee import Coffee, CoffeeBag
 from app.models.equipment import Accessory, Grinder, Machine
@@ -387,6 +390,12 @@ def create_extraction(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ExtractionResponse:
+    replay_query = select(Extraction).options(*_extraction_query_options()).where(
+        Extraction.user_id == user.id, Extraction.client_id == payload.client_id
+    )
+    if payload.client_id and (existing := db.scalar(replay_query)):
+        return serialize_extraction(existing)
+
     coffee, bag, machine, grinder = _resolve_owned_refs(
         db,
         user.id,
@@ -399,6 +408,7 @@ def create_extraction(
 
     extraction = Extraction(
         user_id=user.id,
+        client_id=payload.client_id,
         extracted_at=payload.extracted_at or datetime.now(UTC),
         coffee_id=coffee.id if coffee else None,
         coffee_bag_id=bag.id if bag else None,
@@ -432,7 +442,13 @@ def create_extraction(
     _recompute_metrics(extraction, bag, machine=machine, grinder=grinder, db=db)
 
     db.add(extraction)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if payload.client_id and (existing := db.scalar(replay_query)):
+            return serialize_extraction(existing)
+        raise
 
     if payload.academy_exercise_id:
         from app.models.progression import AcademyExerciseSession
@@ -684,10 +700,15 @@ def duplicate_extraction(
         water_type=original.water_type,
         puck_prep_quality=original.puck_prep_quality,
         notes=original.notes,
+        drink_type=original.drink_type,
+        extra_ingredients_cost=original.extra_ingredients_cost,
+        consumables_cost=original.consumables_cost,
         is_favorite=False,
         is_reference=False,
     )
-    _recompute_metrics(copy, bag)
+    machine = db.scalar(select(Machine).where(Machine.id == original.machine_id, Machine.user_id == user.id)) if original.machine_id else None
+    grinder = db.scalar(select(Grinder).where(Grinder.id == original.grinder_id, Grinder.user_id == user.id)) if original.grinder_id else None
+    _recompute_metrics(copy, bag, machine=machine, grinder=grinder, db=db)
     db.add(copy)
     db.flush()
 
@@ -722,6 +743,7 @@ def delete_extraction(
     extraction_id: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     extraction = db.scalar(
         select(Extraction).where(Extraction.id == extraction_id, Extraction.user_id == user.id)
@@ -743,5 +765,5 @@ def delete_extraction(
             db.add(bag)
 
     db.delete(extraction)
-    db.commit()
+    commit_with_photo_cleanup(db, user.id, extraction.photo_id, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

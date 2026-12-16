@@ -7,6 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.v1.uploads import commit_with_photo_cleanup
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.equipment import Accessory, Grinder, Machine
 from app.models.extraction import Extraction
@@ -125,21 +127,20 @@ def update_machine(
     for key, value in updates.items():
         setattr(machine, key, value)
     db.add(machine)
-    if machine.purchase_price and machine.purchase_price > 0:
-        from app.services.budget import sync_equipment_expense
+    from app.services.budget import sync_equipment_expense
 
-        sync_equipment_expense(
-            db,
-            user.id,
-            kind="machine",
-            equipment_id=machine.id,
-            name=machine.display_label,
-            price=machine.purchase_price,
-            currency=machine.purchase_currency,
-            purchase_date=machine.purchase_date,
-            vendor=machine.brand,
-            amortization_shots=machine.amortization_shots,
-        )
+    sync_equipment_expense(
+        db,
+        user.id,
+        kind="machine",
+        equipment_id=machine.id,
+        name=machine.display_label,
+        price=machine.purchase_price,
+        currency=machine.purchase_currency,
+        purchase_date=machine.purchase_date,
+        vendor=machine.brand,
+        amortization_shots=machine.amortization_shots,
+    )
     db.commit()
     db.refresh(machine)
     return MachineResponse.model_validate(machine)
@@ -150,6 +151,7 @@ def delete_machine(
     machine_id: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     machine = db.scalar(select(Machine).where(Machine.id == machine_id, Machine.user_id == user.id))
     if machine is None:
@@ -157,7 +159,7 @@ def delete_machine(
 
     # Foreign key SET NULL preserves all historical extractions & their machine_name_snapshot
     db.delete(machine)
-    db.commit()
+    commit_with_photo_cleanup(db, user.id, machine.photo_id, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -233,21 +235,20 @@ def update_grinder(
     for key, value in updates.items():
         setattr(grinder, key, value)
     db.add(grinder)
-    if grinder.purchase_price and grinder.purchase_price > 0:
-        from app.services.budget import sync_equipment_expense
+    from app.services.budget import sync_equipment_expense
 
-        sync_equipment_expense(
-            db,
-            user.id,
-            kind="grinder",
-            equipment_id=grinder.id,
-            name=grinder.display_label,
-            price=grinder.purchase_price,
-            currency=grinder.purchase_currency,
-            purchase_date=grinder.purchase_date,
-            vendor=grinder.brand,
-            amortization_shots=grinder.amortization_shots,
-        )
+    sync_equipment_expense(
+        db,
+        user.id,
+        kind="grinder",
+        equipment_id=grinder.id,
+        name=grinder.display_label,
+        price=grinder.purchase_price,
+        currency=grinder.purchase_currency,
+        purchase_date=grinder.purchase_date,
+        vendor=grinder.brand,
+        amortization_shots=grinder.amortization_shots,
+    )
     db.commit()
     db.refresh(grinder)
     return GrinderResponse.model_validate(grinder)
@@ -258,13 +259,14 @@ def delete_grinder(
     grinder_id: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     grinder = db.scalar(select(Grinder).where(Grinder.id == grinder_id, Grinder.user_id == user.id))
     if grinder is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grinder not found.")
 
     db.delete(grinder)
-    db.commit()
+    commit_with_photo_cleanup(db, user.id, grinder.photo_id, settings)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -366,21 +368,20 @@ def update_accessory(
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(accessory, key, value)
     db.add(accessory)
-    if accessory.purchase_price and accessory.purchase_price > 0:
-        from app.services.budget import sync_equipment_expense
+    from app.services.budget import sync_equipment_expense
 
-        sync_equipment_expense(
-            db,
-            user.id,
-            kind="accessory",
-            equipment_id=accessory.id,
-            name=accessory.name,
-            price=accessory.purchase_price,
-            currency=accessory.purchase_currency,
-            purchase_date=accessory.purchase_date,
-            vendor=accessory.brand,
-            amortization_shots=accessory.amortization_shots,
-        )
+    sync_equipment_expense(
+        db,
+        user.id,
+        kind="accessory",
+        equipment_id=accessory.id,
+        name=accessory.name,
+        price=accessory.purchase_price,
+        currency=accessory.purchase_currency,
+        purchase_date=accessory.purchase_date,
+        vendor=accessory.brand,
+        amortization_shots=accessory.amortization_shots,
+    )
     db.commit()
     db.refresh(accessory)
     return AccessoryResponse.model_validate(accessory)

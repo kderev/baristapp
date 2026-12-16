@@ -26,7 +26,7 @@ import type {
   ThemeMode,
   TimerConvention,
 } from "@/lib/types";
-import { Badge, Button, Card, Field, Input, Select } from "@/components/ui/Primitives";
+import { Badge, Button, Card, ConfirmModal, type Confirmation, Field, Input, Select } from "@/components/ui/Primitives";
 import { CURRENT_RELEASE_VERSION } from "@/data/releases";
 
 const WhatsNewModal = lazy(() =>
@@ -40,6 +40,29 @@ export function SettingsPage() {
   const isFr = locale !== "en";
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const { data: sessions = [], isError: sessionsError } = useQuery({
+    queryKey: ["auth-sessions"],
+    queryFn: api.listSessions,
+  });
+  const refreshSessions = () => void queryClient.invalidateQueries({ queryKey: ["auth-sessions"] });
+  const revoke = useMutation({
+    mutationFn: api.revokeSession,
+    onSuccess: refreshSessions,
+    onError: () => notify(t("app.errorGeneric"), "error"),
+  });
+  const changePassword = useMutation({
+    mutationFn: () => api.changePassword(currentPassword, newPassword),
+    onSuccess: () => {
+      setCurrentPassword("");
+      setNewPassword("");
+      refreshSessions();
+      notify(isFr ? "Mot de passe modifié. Les autres sessions ont été fermées." : "Password changed. Other sessions signed out.");
+    },
+    onError: () => notify(isFr ? "Échec de la modification. Vérifiez le mot de passe actuel." : "Change failed. Check your current password.", "error"),
+  });
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
 
   const { data: profile } = useQuery({
@@ -76,6 +99,7 @@ export function SettingsPage() {
   const [aiBaseUrl, setAiBaseUrl] = useState("");
   const [aiKeyInput, setAiKeyInput] = useState("");
   const [aiLimit, setAiLimit] = useState("100");
+  const [shareContext, setShareContext] = useState(false);
   const [aiAllowScan, setAiAllowScan] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string; latency?: number | null } | null>(null);
 
@@ -99,6 +123,7 @@ export function SettingsPage() {
       setAiModel(aiConfig.model_name ?? "");
       setAiBaseUrl(aiConfig.api_base_url ?? "");
       setAiLimit(String(aiConfig.monthly_request_limit));
+      setShareContext(aiConfig.share_profile_context);
       setAiAllowScan(aiConfig.allow_image_scan_external);
     }
   }, [aiConfig]);
@@ -154,13 +179,16 @@ export function SettingsPage() {
       api_base_url: aiBaseUrl.trim() || null,
       api_key: aiKeyInput.trim() || undefined,
       monthly_request_limit: Math.max(1, parseInt(aiLimit || "100", 10)),
+      share_profile_context: shareContext,
       allow_image_scan_external: aiAllowScan,
     });
   };
 
   const handleLocaleChange = (next: LocaleCode) => {
     setLocale(next);
-    updateProfileMutation.mutate({ locale: next });
+    updateProfileMutation.mutate({ locale: next }, {
+      onSuccess: () => void queryClient.invalidateQueries(),
+    });
   };
 
   const handleThemeChange = (next: ThemeMode) => {
@@ -366,6 +394,52 @@ export function SettingsPage() {
         </div>
       </Card>
 
+      <ConfirmModal request={confirmation} onClose={() => setConfirmation(null)} />
+      <Card className="flex flex-col gap-4">
+        <h2 className="font-editorial text-xl font-semibold">{isFr ? "Sécurité du compte" : "Account security"}</h2>
+        <form className="flex flex-col gap-3" onSubmit={(event) => {
+          event.preventDefault();
+          changePassword.mutate();
+        }}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={isFr ? "Mot de passe actuel" : "Current password"}>
+              <Input type="password" autoComplete="current-password" required maxLength={128}
+                value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+            </Field>
+            <Field label={isFr ? "Nouveau mot de passe" : "New password"} hint={isFr ? "10 caractères minimum" : "At least 10 characters"}>
+              <Input type="password" autoComplete="new-password" required minLength={10} maxLength={128}
+                value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </Field>
+          </div>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            {isFr ? "Les autres appareils seront déconnectés." : "Your other devices will be signed out."}
+          </p>
+          <Button className="self-start" type="submit" disabled={changePassword.isPending}>
+            {isFr ? "Modifier le mot de passe" : "Change password"}
+          </Button>
+        </form>
+        <h3 className="font-semibold">{isFr ? "Sessions actives" : "Active sessions"}</h3>
+        {sessionsError && <p role="alert">{t("app.errorGeneric")}</p>}
+        {sessions.map((row) => (
+          <div key={row.id} className="flex items-center justify-between gap-3 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
+            <div className="min-w-0 text-xs">
+              <p className="break-words">{row.user_agent || (isFr ? "Appareil inconnu" : "Unknown device")}</p>
+              <p style={{ color: "var(--text-muted)" }}>{isFr ? "Dernière activité" : "Last active"} · {new Date(row.last_seen_at).toLocaleString(locale)}</p>
+            </div>
+            {row.current ? <Badge tone="olive">{isFr ? "Ici" : "Current"}</Badge> : (
+              <Button size="sm" variant="secondary" disabled={revoke.isPending} onClick={() => revoke.mutate(row.id)}>
+                {isFr ? "Déconnecter" : "Sign out"}
+              </Button>
+            )}
+          </div>
+        ))}
+        {sessions.some((row) => !row.current) && (
+          <Button variant="secondary" disabled={revoke.isPending} onClick={() => revoke.mutate("others")}>
+            {isFr ? "Fermer les autres sessions" : "Sign out other sessions"}
+          </Button>
+        )}
+      </Card>
+
       {/* Face ID / Passkeys (WebAuthn) */}
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -416,7 +490,7 @@ export function SettingsPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => deletePasskeyMutation.mutate(pk.id)}
+                  onClick={() => setConfirmation({ message: pk.device_name, confirm: () => deletePasskeyMutation.mutate(pk.id) })}
                   aria-label={t("app.delete")}
                 >
                   <Trash2 className="w-3.5 h-3.5" style={{ color: "var(--danger)" }} />
@@ -536,6 +610,12 @@ export function SettingsPage() {
             {t("aiSettings.allowExternalScan")}
           </label>
 
+          <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+            <input type="checkbox" checked={shareContext} onChange={(event) => setShareContext(event.target.checked)} />
+            {isFr ? "Partager mon profil, mon matériel et mes dégustations avec le fournisseur IA" :
+              "Share my profile, equipment and tasting history with the AI provider"}
+          </label>
+
           {testResult && (
             <div
               className="rounded-xl px-3.5 py-2.5 text-xs border flex items-center gap-2"
@@ -633,7 +713,7 @@ export function SettingsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => deleteBackupMutation.mutate(b.filename)}
+                      onClick={() => setConfirmation({ message: b.filename, confirm: () => deleteBackupMutation.mutate(b.filename) })}
                       aria-label={t("app.delete")}
                     >
                       <Trash2 className="w-3.5 h-3.5" style={{ color: "var(--danger)" }} />

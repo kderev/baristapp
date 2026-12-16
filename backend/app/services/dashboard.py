@@ -322,9 +322,9 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         BudgetDashboardSummary,
         PassportDashboardSummary,
     )
-    from app.services.academy_service import build_academy_overview
-    from app.services.budget import build_budget_dashboard
-    from app.services.passport import build_passport_overview
+    from app.services.academy_service import build_academy_summary
+    from app.services.budget import build_budget_summary
+    from app.services.passport import build_passport_summary
 
     active_dial_in_id = db.scalar(
         select(DialInSession.id)
@@ -335,17 +335,9 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
 
     locale = "en" if (profile and profile.locale == "en") else "fr"
 
-    budget_data = build_budget_dashboard(db, user_id, period="month", locale=locale)
-    budget_summary = BudgetDashboardSummary(
-        currency=budget_data["currency"],
-        month_spend=budget_data["kpis"]["month_spend"],
-        monthly_budget=budget_data["kpis"]["monthly_budget"],
-        monthly_remaining=budget_data["kpis"]["monthly_remaining"],
-        avg_cup_cost=budget_data["kpis"]["avg_direct_cup_cost"],
-        all_time_savings=budget_data["cafe_comparison"]["all_time_savings"],
-    )
+    budget_summary = BudgetDashboardSummary(**build_budget_summary(db, user_id))
 
-    passport_data = build_passport_overview(db, user_id, locale=locale)
+    passport_data = build_passport_summary(db, user_id, locale=locale)
     latest_disc = passport_data.get("latest_discovery")
     passport_summary = PassportDashboardSummary(
         discovered_count=passport_data["discovered_count"],
@@ -357,7 +349,7 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
         latest_discovered_at=latest_disc["discovered_at"] if latest_disc else None,
     )
 
-    academy_data = build_academy_overview(db, user_id, locale=locale)
+    academy_data = build_academy_summary(db, user_id, locale=locale)
     next_lesson = academy_data.get("next_recommended_lesson")
     academy_summary = AcademyDashboardSummary(
         completed_lessons=academy_data["completed_lessons"],
