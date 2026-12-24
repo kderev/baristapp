@@ -140,69 +140,80 @@ export function QuickLogDrawer({
           </div>
         )}
 
-        {/* Dose / Yield / Grind quick row */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <div>
-            <label htmlFor="quick-doseG" className="eyebrow text-[10px] block mb-1">{t("extractions.fields.dose")}</label>
-            <Input
-              type="number"
-              min="0"
-              step="0.1"
-              inputMode="decimal"
-              className="font-telemetry text-base sm:text-sm"
-              id="quick-doseG"
-              value={doseG}
-              onChange={(e) => setDoseG(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="quick-yieldG" className="eyebrow text-[10px] block mb-1">{t("quickLog.yield")}</label>
-            <Input
-              type="number"
-              min="0"
-              step="0.1"
-              inputMode="decimal"
-              className="font-telemetry text-base sm:text-sm"
-              id="quick-yieldG"
-              value={yieldG}
-              onChange={(e) => setYieldG(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="quick-grindSetting" className="eyebrow text-[10px] block mb-1">{t("quickLog.grind")}</label>
-            <Input
-              className="font-telemetry text-base sm:text-sm"
-              id="quick-grindSetting"
-              value={grindSetting}
-              onChange={(e) => setGrindSetting(e.target.value)}
-              placeholder={t("quickLog.settingExample")}
-            />
-          </div>
-        </div>
+        <RatingPicker value={rating} onChange={setRating} />
 
-        {/* Duration with -1s / +1s tactile steppers */}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="quick-durationS" className="eyebrow text-[10px]">{t("extractions.fields.duration")}</label>
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => adjustDuration(-1)} aria-label={t("quickLog.minusSecond")}>
-              <Minus className="w-4 h-4" />
-            </Button>
-            <Input
-              type="number"
-              min="0"
-              step="0.5"
-              inputMode="decimal"
-              className="font-telemetry text-center text-lg font-semibold"
-              id="quick-durationS"
-              value={durationS}
-              onChange={(e) => setDurationS(e.target.value)}
-            />
-            <Button variant="secondary" size="sm" onClick={() => adjustDuration(1)} aria-label={t("quickLog.plusSecond")}>
-              <Plus className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
+        <details>
+          <summary className="cursor-pointer py-2 text-sm font-medium">
+            {t("tasting.recipe")}
+            <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
+              {[doseG && doseG + " g", yieldG && "→ " + yieldG + " g", durationS && durationS + " s"].filter(Boolean).join(" · ")}
+            </span>
+          </summary>
+          <div className="flex flex-col gap-4 pt-3">
+            {/* Dose / Yield / Grind quick row */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label htmlFor="quick-doseG" className="eyebrow text-[10px] block mb-1">{t("extractions.fields.dose")}</label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  inputMode="decimal"
+                  className="font-telemetry text-base sm:text-sm"
+                  id="quick-doseG"
+                  value={doseG}
+                  onChange={(e) => setDoseG(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="quick-yieldG" className="eyebrow text-[10px] block mb-1">{t("quickLog.yield")}</label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  inputMode="decimal"
+                  className="font-telemetry text-base sm:text-sm"
+                  id="quick-yieldG"
+                  value={yieldG}
+                  onChange={(e) => setYieldG(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="quick-grindSetting" className="eyebrow text-[10px] block mb-1">{t("quickLog.grind")}</label>
+                <Input
+                  className="font-telemetry text-base sm:text-sm"
+                  id="quick-grindSetting"
+                  value={grindSetting}
+                  onChange={(e) => setGrindSetting(e.target.value)}
+                  placeholder={t("quickLog.settingExample")}
+                />
+              </div>
+            </div>
 
+            {/* Duration with -1s / +1s tactile steppers */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="quick-durationS" className="eyebrow text-[10px]">{t("extractions.fields.duration")}</label>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={() => adjustDuration(-1)} aria-label={t("quickLog.minusSecond")}>
+                  <Minus className="w-4 h-4" />
+                </Button>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  inputMode="decimal"
+                  className="font-telemetry text-center text-lg font-semibold"
+                  id="quick-durationS"
+                  value={durationS}
+                  onChange={(e) => setDurationS(e.target.value)}
+                />
+                <Button variant="secondary" size="sm" onClick={() => adjustDuration(1)} aria-label={t("quickLog.plusSecond")}>
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </details>
         <fieldset className="min-w-0">
           <legend className="eyebrow text-[10px] mb-2">{t("quickLog.taste")}</legend>
           <div className="grid grid-cols-6 gap-1.5">
@@ -230,8 +241,6 @@ export function QuickLogDrawer({
             })}
           </div>
         </fieldset>
-
-        <RatingPicker value={rating} onChange={setRating} />
 
         <Button
           size="lg"

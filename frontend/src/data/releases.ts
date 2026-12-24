@@ -29,9 +29,29 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.2.3";
+export const CURRENT_RELEASE_VERSION = "1.2.4";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.2.4",
+    date: "2026-12-24",
+    headline: { fr: "Une note suffit", en: "A rating is enough" },
+    subtitle: {
+      fr: "Notez votre café sur 10 et enregistrez directement.",
+      en: "Rate your coffee out of 10 and save straight away.",
+    },
+    highlights: [
+      {
+        icon: "coffee",
+        tone: "warm",
+        title: { fr: "À votre rythme", en: "At your own pace" },
+        description: {
+          fr: "Dépliez la recette ou les arômes quand vous le souhaitez. Votre ressenti ne remplit plus la note à votre place.",
+          en: "Expand the recipe or aromas whenever you like. Taste cues no longer assign a score for you.",
+        },
+      },
+    ],
+  },
   {
     version: CURRENT_RELEASE_VERSION,
     date: "2026-12-16",

@@ -106,6 +106,7 @@ def run_e2e() -> None:
         page.get_by_role("link", name="Nouvelle extraction").click()
         expect(page.get_by_role("heading", name="Nouvelle extraction")).to_be_visible()
 
+        page.get_by_text("Chronomètre", exact=True).first.click()
         # Start and stop stopwatch briefly
         page.get_by_role("button", name="Démarrer").click()
         page.wait_for_timeout(400)
@@ -113,6 +114,7 @@ def run_e2e() -> None:
 
         # Select coffee and enter brew telemetry
         page.locator("select").nth(1).select_option(index=1)
+        page.locator("summary").filter(has_text="Recette et réglages").click()
         page.get_by_placeholder("18.0").fill("18")
         page.get_by_placeholder("36.0").fill("36")
         page.get_by_placeholder("27.0").fill("27")
@@ -120,6 +122,7 @@ def run_e2e() -> None:
         expect(page.get_by_test_id("live-ratio")).to_have_text("1:2")
 
         # Tasting: select aroma descriptor & rating
+        page.get_by_text("Goût, arômes et commentaire").click()
         page.get_by_role("button", name="Bergamote").click()
         page.locator('input[type="range"]').fill("8.5")
         assert_no_horizontal_overflow(page, "desktop-extract")

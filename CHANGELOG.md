@@ -3,6 +3,11 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.2.4] — 2026-12-24 (Notation simplifiée)
+
+- La note sur 10 est accessible directement. Les réglages de recette et les détails de dégustation se déplient à la demande.
+- Le ressenti express ne génère plus de note ni d’intensités fictives.
+
 ## [1.2.3] — 2026-12-16 (Journal hors connexion et sécurité)
 
 - Le chronomètre et la saisie locale restent disponibles après un redémarrage hors connexion. Les envois répétés conservent une seule extraction.

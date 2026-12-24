@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { RatingPicker, tapHaptic } from "./RatingPicker";
 import type {
   AcidityQuality,
@@ -80,9 +79,7 @@ export function TastingForm({
   value: TastingEvaluation;
   onChange: (next: TastingEvaluation) => void;
 }) {
-  const { locale, t } = useI18n();
-  const isFr = locale !== "en";
-  const [advanced, setAdvanced] = useState(false);
+  const { t } = useI18n();
 
   const patch = (partial: Partial<TastingEvaluation>) => onChange({ ...value, ...partial });
 
@@ -97,180 +94,130 @@ export function TastingForm({
 
   const applyExpressPreset = (preset: "sour" | "balanced" | "bitter") => {
     tapHaptic();
-    if (preset === "sour") {
-      patch({
-        acidity: 5,
-        acidity_quality: "unpleasant_sharp",
-        bitterness: 2,
-        bitterness_quality: "balanced",
-        balance: 2,
-        overall_rating: value.overall_rating ?? 6.5,
-      });
-    } else if (preset === "bitter") {
-      patch({
-        bitterness: 5,
-        bitterness_quality: "excessive_harsh",
-        acidity: 2,
-        acidity_quality: "balanced",
-        balance: 2,
-        overall_rating: value.overall_rating ?? 6.5,
-      });
-    } else {
-      patch({
-        acidity: 3,
-        acidity_quality: "balanced",
-        bitterness: 3,
-        bitterness_quality: "balanced",
-        sweetness: 4,
-        balance: 5,
-        overall_rating: value.overall_rating ?? 8.5,
-      });
-    }
+    const selected = activePreset === preset ? null : preset;
+    patch({
+      acidity_quality: selected === "sour" ? "unpleasant_sharp"
+        : selected === "balanced" ? "balanced"
+        : value.acidity_quality === "pleasant_fruity" ? value.acidity_quality : null,
+      bitterness_quality: selected === "bitter" ? "excessive_harsh"
+        : selected === "balanced" ? "balanced"
+        : value.bitterness_quality === "pleasant_cocoa" ? value.bitterness_quality : null,
+    });
   };
 
   return (
-    <div className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="font-editorial text-xl font-medium">{t("tasting.title")}</h3>
-        <div
-          className="inline-flex rounded-full p-1 border text-xs font-medium"
-          style={{ backgroundColor: "var(--bg-canvas)", borderColor: "var(--border-subtle)" }}
-        >
-          <button
-            type="button"
-            onClick={() => setAdvanced(false)}
-            className="px-3 py-1 rounded-full cursor-pointer"
-            style={
-              !advanced
-                ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
-                : { color: "var(--text-muted)" }
-            }
-          >
-            {t("tasting.simpleMode")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setAdvanced(true)}
-            className="px-3 py-1 rounded-full cursor-pointer"
-            style={
-              advanced
-                ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
-                : { color: "var(--text-muted)" }
-            }
-          >
-            {t("tasting.advancedMode")}
-          </button>
-        </div>
-      </div>
-
-      {/* Express 3-button taste diagnosis */}
-      <div className="flex flex-col gap-2">
-        <span className="eyebrow text-[10px]">
-          {isFr ? "Diagnostic express (pré-remplit le conseil barista)" : "Express taste check"}
-        </span>
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              ["sour", isFr ? "Trop acide" : "Too sour", "var(--accent-warm)"],
-              ["balanced", isFr ? "Équilibré" : "Balanced", "var(--accent-sage)"],
-              ["bitter", isFr ? "Trop amer" : "Too bitter", "var(--danger)"],
-            ] as const
-          ).map(([key, label, activeBg]) => {
-            const active = activePreset === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => applyExpressPreset(key)}
-                className="min-h-10 rounded-full text-xs font-medium border cursor-pointer active:scale-[0.97]"
-                style={
-                  active
-                    ? { backgroundColor: activeBg, color: "#FFFFFF", borderColor: "transparent" }
-                    : {
-                        backgroundColor: "var(--bg-canvas)",
-                        color: "var(--text-secondary)",
-                        borderColor: "var(--border-subtle)",
-                      }
-                }
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+    <div className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
       <RatingPicker value={value.overall_rating} onChange={(overall_rating) => patch({ overall_rating })} />
-
-      {/* Core Distinctions: Acidity, Bitterness, Sweetness, Balance */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-2">
-          <ScalePicker label={t("tasting.acidity")} value={value.acidity} onChange={(v) => patch({ acidity: v })} />
-          <Select
-            aria-label={t("tasting.acidity")}
-            value={value.acidity_quality ?? ""}
-            onChange={(e) => patch({ acidity_quality: (e.target.value || null) as AcidityQuality | null })}
-          >
-            <option value="">{t("app.optional")}</option>
-            <option value="pleasant_fruity">{t("tasting.acidityQualities.pleasant_fruity")}</option>
-            <option value="balanced">{t("tasting.acidityQualities.balanced")}</option>
-            <option value="unpleasant_sharp">{t("tasting.acidityQualities.unpleasant_sharp")}</option>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <ScalePicker label={t("tasting.bitterness")} value={value.bitterness} onChange={(v) => patch({ bitterness: v })} />
-          <Select
-            aria-label={t("tasting.bitterness")}
-            value={value.bitterness_quality ?? ""}
-            onChange={(e) => patch({ bitterness_quality: (e.target.value || null) as BitternessQuality | null })}
-          >
-            <option value="">{t("app.optional")}</option>
-            <option value="pleasant_cocoa">{t("tasting.bitternessQualities.pleasant_cocoa")}</option>
-            <option value="balanced">{t("tasting.bitternessQualities.balanced")}</option>
-            <option value="excessive_harsh">{t("tasting.bitternessQualities.excessive_harsh")}</option>
-          </Select>
-        </div>
-
-        <ScalePicker label={t("tasting.sweetness")} value={value.sweetness} onChange={(v) => patch({ sweetness: v })} />
-        <ScalePicker label={t("tasting.balance")} value={value.balance} onChange={(v) => patch({ balance: v })} />
-      </div>
-
-      {advanced && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+      <details>
+        <summary className="cursor-pointer py-2 text-sm font-medium">{t("tasting.details")}</summary>
+        <div className="flex flex-col gap-5 pt-3">
+          {/* Express 3-button taste diagnosis */}
           <div className="flex flex-col gap-2">
-            <ScalePicker label={t("tasting.body")} value={value.body} onChange={(v) => patch({ body: v })} />
-            <Select
-              aria-label={t("tasting.mouthfeel")}
-              value={value.mouthfeel ?? ""}
-              onChange={(e) => patch({ mouthfeel: (e.target.value || null) as MouthfeelType | null })}
-            >
-              <option value="">{t("tasting.mouthfeel")}</option>
-              <option value="watery">{t("tasting.mouthfeelTypes.watery")}</option>
-              <option value="silky">{t("tasting.mouthfeelTypes.silky")}</option>
-              <option value="creamy">{t("tasting.mouthfeelTypes.creamy")}</option>
-              <option value="syrupy">{t("tasting.mouthfeelTypes.syrupy")}</option>
-              <option value="astringent_dry">{t("tasting.mouthfeelTypes.astringent_dry")}</option>
-            </Select>
+            <span className="eyebrow text-[10px]">
+              {t("quickLog.taste")}
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["sour", t("quickLog.sour"), "var(--accent-warm)"],
+                  ["balanced", t("quickLog.balanced"), "var(--accent-sage)"],
+                  ["bitter", t("quickLog.bitter"), "var(--danger)"],
+                ] as const
+              ).map(([key, label, activeBg]) => {
+                const active = activePreset === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => applyExpressPreset(key)}
+                    className="min-h-10 rounded-full text-xs font-medium border cursor-pointer active:scale-[0.97]"
+                    style={
+                      active
+                        ? { backgroundColor: activeBg, color: "#FFFFFF", borderColor: "transparent" }
+                        : {
+                            backgroundColor: "var(--bg-canvas)",
+                            color: "var(--text-secondary)",
+                            borderColor: "var(--border-subtle)",
+                          }
+                    }
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <ScalePicker label={t("tasting.astringency")} value={value.astringency} onChange={(v) => patch({ astringency: v })} />
-          <ScalePicker label={t("tasting.finishLength")} value={value.finish_length} onChange={(v) => patch({ finish_length: v })} />
-          <ScalePicker label={t("tasting.intensity")} value={value.intensity} onChange={(v) => patch({ intensity: v })} />
+
+          {/* Core Distinctions: Acidity, Bitterness, Sweetness, Balance */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <ScalePicker label={t("tasting.acidity")} value={value.acidity} onChange={(v) => patch({ acidity: v })} />
+              <Select
+                aria-label={t("tasting.acidity")}
+                value={value.acidity_quality ?? ""}
+                onChange={(e) => patch({ acidity_quality: (e.target.value || null) as AcidityQuality | null })}
+              >
+                <option value="">{t("app.optional")}</option>
+                <option value="pleasant_fruity">{t("tasting.acidityQualities.pleasant_fruity")}</option>
+                <option value="balanced">{t("tasting.acidityQualities.balanced")}</option>
+                <option value="unpleasant_sharp">{t("tasting.acidityQualities.unpleasant_sharp")}</option>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <ScalePicker label={t("tasting.bitterness")} value={value.bitterness} onChange={(v) => patch({ bitterness: v })} />
+              <Select
+                aria-label={t("tasting.bitterness")}
+                value={value.bitterness_quality ?? ""}
+                onChange={(e) => patch({ bitterness_quality: (e.target.value || null) as BitternessQuality | null })}
+              >
+                <option value="">{t("app.optional")}</option>
+                <option value="pleasant_cocoa">{t("tasting.bitternessQualities.pleasant_cocoa")}</option>
+                <option value="balanced">{t("tasting.bitternessQualities.balanced")}</option>
+                <option value="excessive_harsh">{t("tasting.bitternessQualities.excessive_harsh")}</option>
+              </Select>
+            </div>
+
+            <ScalePicker label={t("tasting.sweetness")} value={value.sweetness} onChange={(v) => patch({ sweetness: v })} />
+            <ScalePicker label={t("tasting.balance")} value={value.balance} onChange={(v) => patch({ balance: v })} />
+          </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="flex flex-col gap-2">
+                <ScalePicker label={t("tasting.body")} value={value.body} onChange={(v) => patch({ body: v })} />
+                <Select
+                  aria-label={t("tasting.mouthfeel")}
+                  value={value.mouthfeel ?? ""}
+                  onChange={(e) => patch({ mouthfeel: (e.target.value || null) as MouthfeelType | null })}
+                >
+                  <option value="">{t("tasting.mouthfeel")}</option>
+                  <option value="watery">{t("tasting.mouthfeelTypes.watery")}</option>
+                  <option value="silky">{t("tasting.mouthfeelTypes.silky")}</option>
+                  <option value="creamy">{t("tasting.mouthfeelTypes.creamy")}</option>
+                  <option value="syrupy">{t("tasting.mouthfeelTypes.syrupy")}</option>
+                  <option value="astringent_dry">{t("tasting.mouthfeelTypes.astringent_dry")}</option>
+                </Select>
+              </div>
+              <ScalePicker label={t("tasting.astringency")} value={value.astringency} onChange={(v) => patch({ astringency: v })} />
+              <ScalePicker label={t("tasting.finishLength")} value={value.finish_length} onChange={(v) => patch({ finish_length: v })} />
+              <ScalePicker label={t("tasting.intensity")} value={value.intensity} onChange={(v) => patch({ intensity: v })} />
+            </div>
+
+          {/* Interactive Aroma Wheel */}
+          <div className="pt-3 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+            <AromaWheel value={value.aromas} onChange={(aromas) => patch({ aromas })} />
+          </div>
+
+          <Field label={t("tasting.notes")}>
+            <Textarea
+              value={value.tasting_notes ?? ""}
+              onChange={(e) => patch({ tasting_notes: e.target.value || null })}
+              placeholder={t("tasting.placeholder")}
+            />
+          </Field>
         </div>
-      )}
-
-      {/* Interactive Aroma Wheel */}
-      <div className="pt-3 border-t" style={{ borderColor: "var(--border-subtle)" }}>
-        <AromaWheel value={value.aromas} onChange={(aromas) => patch({ aromas })} />
-      </div>
-
-      <Field label={t("tasting.notes")}>
-        <Textarea
-          value={value.tasting_notes ?? ""}
-          onChange={(e) => patch({ tasting_notes: e.target.value || null })}
-          placeholder="Ex. Notes de bergamote, finale douce..."
-        />
-      </Field>
+      </details>
     </div>
   );
 }

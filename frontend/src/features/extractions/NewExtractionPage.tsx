@@ -329,13 +329,16 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
       )}
 
       {/* Integrated Extraction Stopwatch */}
-      <ExtractionTimer
-        convention={timerConvention}
-        onConventionChange={setTimerConvention}
-        onApplyDuration={(sec) => setDurationS(String(sec))}
-        onApplyFirstDrop={(sec) => setPreinfusionS(String(sec))}
-        initialFullscreen={startInTimerMode}
-      />
+      <details open={startInTimerMode || localDraft || advancedMode}>
+        <summary className="cursor-pointer py-2 text-sm font-medium">{t("tasting.timerLabel")}</summary>
+        <ExtractionTimer
+          convention={timerConvention}
+          onConventionChange={setTimerConvention}
+          onApplyDuration={(sec) => setDurationS(String(sec))}
+          onApplyFirstDrop={(sec) => setPreinfusionS(String(sec))}
+          initialFullscreen={startInTimerMode}
+        />
+      </details>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* Core parameters */}
@@ -382,278 +385,291 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
               </Select>
             </Field>
 
-            <Field label={t("extractions.fields.grinder")}>
-              <Select
-                value={grinderId}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (next !== grinderId) {
-                    // Never carry grind setting automatically across different grinders
-                    setGrindSetting("");
-                  }
-                  setGrinderId(next);
-                }}
-              >
-                <option value="">— {t("app.none")} —</option>
-                {grinders.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.brand} {g.model}
-                  </option>
-                ))}
-              </Select>
-            </Field>
           </div>
 
-          {/* Primary numeric brew telemetry */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Field label={t("extractions.fields.dose")}>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                inputMode="decimal"
-                className="font-telemetry"
-                value={doseG}
-                onChange={(e) => setDoseG(e.target.value)}
-                placeholder="18.0"
-              />
-            </Field>
-            <Field label={t("extractions.fields.yield")}>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                inputMode="decimal"
-                className="font-telemetry"
-                value={yieldG}
-                onChange={(e) => setYieldG(e.target.value)}
-                placeholder="36.0"
-              />
-            </Field>
-            <Field label={t("extractions.fields.duration")}>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                inputMode="decimal"
-                className="font-telemetry"
-                value={durationS}
-                onChange={(e) => setDurationS(e.target.value)}
-                placeholder="27.0"
-              />
-            </Field>
-            <Field
-              label={t("extractions.fields.grindSetting")}
-              hint={selectedGrinder?.adjustment_unit ?? undefined}
-            >
-              <Input
-                className="font-telemetry"
-                value={grindSetting}
-                onChange={(e) => setGrindSetting(e.target.value)}
-                placeholder="Ex. 42"
-              />
-            </Field>
-          </div>
-
-          {/* Live computed metrics bar */}
-          <div
-            className="grid grid-cols-3 divide-x py-3 border-y text-center"
-            style={{ borderColor: "var(--border-subtle)" }}
-          >
-            <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="font-telemetry text-lg font-semibold" data-testid="live-ratio">
-                {formatBrewRatio(liveRatio)}
-              </div>
-              <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.ratio")}</div>
-            </div>
-            <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="font-telemetry text-lg font-semibold">
-                {liveFlow != null ? `${liveFlow} g/s` : "—"}
-              </div>
-              <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.flow")}</div>
-            </div>
-            <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="font-telemetry text-lg font-semibold" style={{ color: liveCost != null ? "var(--accent-sage)" : undefined }}>
-                {liveCost != null ? formatCurrency(liveCost, selectedBag?.currency ?? "EUR", locale) : "—"}
-              </div>
-              <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.cost")}</div>
-            </div>
-          </div>
-
-          {/* Advanced fields */}
-          {advancedMode && (
-            <div className="pt-3 border-t flex flex-col gap-3.5" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <Field label={t("extractions.fields.machine")}>
-                  <Select value={machineId} onChange={(e) => setMachineId(e.target.value)}>
+          <details open={advancedMode || localDraft || Boolean(reproduceFromId || academyExerciseId)}>
+            <summary className="cursor-pointer py-2 text-sm font-medium">
+              {t("tasting.recipe")}
+              <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
+                {[doseG && doseG + " g", yieldG && "→ " + yieldG + " g", durationS && durationS + " s"].filter(Boolean).join(" · ")}
+              </span>
+            </summary>
+            <div className="flex flex-col gap-4 pt-3">
+              <div>
+                <Field label={t("extractions.fields.grinder")}>
+                  <Select
+                    value={grinderId}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (next !== grinderId) {
+                        // Never carry grind setting automatically across different grinders
+                        setGrindSetting("");
+                      }
+                      setGrinderId(next);
+                    }}
+                  >
                     <option value="">— {t("app.none")} —</option>
-                    {machines.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.brand} {m.model}
+                    {grinders.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.brand} {g.model}
                       </option>
                     ))}
                   </Select>
                 </Field>
-                <Field label={t("extractions.fields.temperature")}>
-                  <Input
-                    value={temperatureLabel}
-                    onChange={(e) => setTemperatureLabel(e.target.value)}
-                    placeholder="Ex. 93°C ou Niveau 2"
-                  />
-                </Field>
-                <Field label={t("extractions.fields.preinfusion")}>
-                  <Input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    inputMode="decimal"
-                    value={preinfusionS}
-                    onChange={(e) => setPreinfusionS(e.target.value)}
-                  />
-                </Field>
-                <Field label={t("extractions.fields.pressure")} hint={t("app.optional")}>
+              </div>
+
+              {/* Primary numeric brew telemetry */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Field label={t("extractions.fields.dose")}>
                   <Input
                     type="number"
                     step="0.1"
                     min="0"
-                    max="20"
                     inputMode="decimal"
-                    value={pressureBar}
-                    onChange={(e) => setPressureBar(e.target.value)}
-                    placeholder={isFr ? "Si mesurée" : "If measured"}
+                    className="font-telemetry"
+                    value={doseG}
+                    onChange={(e) => setDoseG(e.target.value)}
+                    placeholder="18.0"
                   />
                 </Field>
-                <Field label={t("extractions.fields.basket")}>
-                  <Input value={basketType} onChange={(e) => setBasketType(e.target.value)} placeholder="Double 51mm non-pressurisé" />
+                <Field label={t("extractions.fields.yield")}>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    inputMode="decimal"
+                    className="font-telemetry"
+                    value={yieldG}
+                    onChange={(e) => setYieldG(e.target.value)}
+                    placeholder="36.0"
+                  />
                 </Field>
-                <Field label={t("extractions.fields.puckPrep")}>
-                  <Select value={puckPrep} onChange={(e) => setPuckPrep(e.target.value as PuckPrepQuality | "")}>
-                    <option value="">—</option>
-                    <option value="poor">{t("extractions.puckQualities.poor")}</option>
-                    <option value="average">{t("extractions.puckQualities.average")}</option>
-                    <option value="good">{t("extractions.puckQualities.good")}</option>
-                    <option value="excellent">{t("extractions.puckQualities.excellent")}</option>
-                  </Select>
+                <Field label={t("extractions.fields.duration")}>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    inputMode="decimal"
+                    className="font-telemetry"
+                    value={durationS}
+                    onChange={(e) => setDurationS(e.target.value)}
+                    placeholder="27.0"
+                  />
+                </Field>
+                <Field
+                  label={t("extractions.fields.grindSetting")}
+                  hint={selectedGrinder?.adjustment_unit ?? undefined}
+                >
+                  <Input
+                    className="font-telemetry"
+                    value={grindSetting}
+                    onChange={(e) => setGrindSetting(e.target.value)}
+                    placeholder="Ex. 42"
+                  />
                 </Field>
               </div>
 
-              {/* Water profile tracking */}
-              <div className="flex flex-col gap-2">
-                <Field label={isFr ? "Eau utilisée" : "Water used"} hint={t("app.optional")}>
-                  <Input
-                    value={waterType}
-                    onChange={(e) => setWaterType(e.target.value)}
-                    placeholder="Ex. Filtrée (Brita / BWT), Volvic, Mont Roucous..."
-                  />
-                </Field>
-                <div className="flex flex-wrap gap-1.5">
-                  {["Filtrée (Brita / BWT)", "Volvic", "Mont Roucous", "Eau du robinet", "Reminéralisée"].map(
-                    (preset) => {
-                      const active = waterType === preset;
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setWaterType(active ? "" : preset)}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
-                          style={{
-                            backgroundColor: active ? "var(--accent-warm)" : "var(--bg-canvas)",
-                            color: active ? "#FFFFFF" : "var(--text-secondary)",
-                            borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
-                          }}
-                        >
-                          {preset}
-                        </button>
-                      );
-                    }
-                  )}
+              {/* Live computed metrics bar */}
+              <div
+                className="grid grid-cols-3 divide-x py-3 border-y text-center"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="font-telemetry text-lg font-semibold" data-testid="live-ratio">
+                    {formatBrewRatio(liveRatio)}
+                  </div>
+                  <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.ratio")}</div>
+                </div>
+                <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="font-telemetry text-lg font-semibold">
+                    {liveFlow != null ? `${liveFlow} g/s` : "—"}
+                  </div>
+                  <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.flow")}</div>
+                </div>
+                <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="font-telemetry text-lg font-semibold" style={{ color: liveCost != null ? "var(--accent-sage)" : undefined }}>
+                    {liveCost != null ? formatCurrency(liveCost, selectedBag?.currency ?? "EUR", locale) : "—"}
+                  </div>
+                  <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.cost")}</div>
                 </div>
               </div>
 
-              {/* Coffee Budget: drink type & extra ingredients / consumables */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Field label={isFr ? "Boisson" : "Drink"} hint={t("app.optional")}>
-                  <Select value={drinkType} onChange={(e) => setDrinkType(e.target.value)}>
-                    <option value="">Auto</option>
-                    <option value="espresso">Espresso</option>
-                    <option value="double_espresso">Double espresso</option>
-                    <option value="cappuccino">Cappuccino</option>
-                    <option value="latte">Latte</option>
-                    <option value="flat_white">Flat white</option>
-                    <option value="americano">Americano</option>
-                    <option value="filter">{isFr ? "Filtre" : "Filter"}</option>
-                    <option value="cold_brew">Cold Brew</option>
-                  </Select>
-                </Field>
-                <Field label={isFr ? "Lait / Extra" : "Milk / Extra"} hint={t("app.optional")}>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    inputMode="decimal"
-                    placeholder="0.20"
-                    value={extraIngredientsCost}
-                    onChange={(e) => setExtraIngredientsCost(e.target.value)}
-                  />
-                </Field>
-                <Field label={isFr ? "Consommables" : "Consumables"} hint={t("app.optional")}>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    inputMode="decimal"
-                    placeholder="0.05"
-                    value={consumablesCost}
-                    onChange={(e) => setConsumablesCost(e.target.value)}
-                  />
-                </Field>
-              </div>
-
-              {accessories.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
-                    {t("extractions.fields.accessories")}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {accessories.map((acc) => {
-                      const active = accessoryIds.includes(acc.id);
-                      return (
-                        <button
-                          key={acc.id}
-                          type="button"
-                          onClick={() => toggleAccessory(acc.id)}
-                          className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
-                          style={{
-                            backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
-                            color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
-                            borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
-                          }}
-                        >
-                          {acc.name}
-                        </button>
-                      );
-                    })}
+              {/* Advanced fields */}
+              {advancedMode && (
+                <div className="pt-3 border-t flex flex-col gap-3.5" style={{ borderColor: "var(--border-subtle)" }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <Field label={t("extractions.fields.machine")}>
+                      <Select value={machineId} onChange={(e) => setMachineId(e.target.value)}>
+                        <option value="">— {t("app.none")} —</option>
+                        {machines.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.brand} {m.model}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label={t("extractions.fields.temperature")}>
+                      <Input
+                        value={temperatureLabel}
+                        onChange={(e) => setTemperatureLabel(e.target.value)}
+                        placeholder="Ex. 93°C ou Niveau 2"
+                      />
+                    </Field>
+                    <Field label={t("extractions.fields.preinfusion")}>
+                      <Input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        inputMode="decimal"
+                        value={preinfusionS}
+                        onChange={(e) => setPreinfusionS(e.target.value)}
+                      />
+                    </Field>
+                    <Field label={t("extractions.fields.pressure")} hint={t("app.optional")}>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="20"
+                        inputMode="decimal"
+                        value={pressureBar}
+                        onChange={(e) => setPressureBar(e.target.value)}
+                        placeholder={isFr ? "Si mesurée" : "If measured"}
+                      />
+                    </Field>
+                    <Field label={t("extractions.fields.basket")}>
+                      <Input value={basketType} onChange={(e) => setBasketType(e.target.value)} placeholder="Double 51mm non-pressurisé" />
+                    </Field>
+                    <Field label={t("extractions.fields.puckPrep")}>
+                      <Select value={puckPrep} onChange={(e) => setPuckPrep(e.target.value as PuckPrepQuality | "")}>
+                        <option value="">—</option>
+                        <option value="poor">{t("extractions.puckQualities.poor")}</option>
+                        <option value="average">{t("extractions.puckQualities.average")}</option>
+                        <option value="good">{t("extractions.puckQualities.good")}</option>
+                        <option value="excellent">{t("extractions.puckQualities.excellent")}</option>
+                      </Select>
+                    </Field>
                   </div>
+
+                  {/* Water profile tracking */}
+                  <div className="flex flex-col gap-2">
+                    <Field label={isFr ? "Eau utilisée" : "Water used"} hint={t("app.optional")}>
+                      <Input
+                        value={waterType}
+                        onChange={(e) => setWaterType(e.target.value)}
+                        placeholder="Ex. Filtrée (Brita / BWT), Volvic, Mont Roucous..."
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-1.5">
+                      {["Filtrée (Brita / BWT)", "Volvic", "Mont Roucous", "Eau du robinet", "Reminéralisée"].map(
+                        (preset) => {
+                          const active = waterType === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setWaterType(active ? "" : preset)}
+                              className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
+                              style={{
+                                backgroundColor: active ? "var(--accent-warm)" : "var(--bg-canvas)",
+                                color: active ? "#FFFFFF" : "var(--text-secondary)",
+                                borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
+                              }}
+                            >
+                              {preset}
+                            </button>
+                          );
+                        }
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Coffee Budget: drink type & extra ingredients / consumables */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Field label={isFr ? "Boisson" : "Drink"} hint={t("app.optional")}>
+                      <Select value={drinkType} onChange={(e) => setDrinkType(e.target.value)}>
+                        <option value="">Auto</option>
+                        <option value="espresso">Espresso</option>
+                        <option value="double_espresso">Double espresso</option>
+                        <option value="cappuccino">Cappuccino</option>
+                        <option value="latte">Latte</option>
+                        <option value="flat_white">Flat white</option>
+                        <option value="americano">Americano</option>
+                        <option value="filter">{isFr ? "Filtre" : "Filter"}</option>
+                        <option value="cold_brew">Cold Brew</option>
+                      </Select>
+                    </Field>
+                    <Field label={isFr ? "Lait / Extra" : "Milk / Extra"} hint={t("app.optional")}>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder="0.20"
+                        value={extraIngredientsCost}
+                        onChange={(e) => setExtraIngredientsCost(e.target.value)}
+                      />
+                    </Field>
+                    <Field label={isFr ? "Consommables" : "Consumables"} hint={t("app.optional")}>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder="0.05"
+                        value={consumablesCost}
+                        onChange={(e) => setConsumablesCost(e.target.value)}
+                      />
+                    </Field>
+                  </div>
+
+                  {accessories.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                        {t("extractions.fields.accessories")}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {accessories.map((acc) => {
+                          const active = accessoryIds.includes(acc.id);
+                          return (
+                            <button
+                              key={acc.id}
+                              type="button"
+                              onClick={() => toggleAccessory(acc.id)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer"
+                              style={{
+                                backgroundColor: active ? "var(--accent-primary)" : "var(--bg-subtle)",
+                                color: active ? "var(--accent-primary-fg)" : "var(--text-primary)",
+                                borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
+                              }}
+                            >
+                              {acc.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {online && <ImageUpload photoId={photoId} onChange={setPhotoId} label={t("extractions.fields.photo")} />}
                 </div>
               )}
 
-              {online && <ImageUpload photoId={photoId} onChange={setPhotoId} label={t("extractions.fields.photo")} />}
+              <Field label={t("extractions.fields.notes")}>
+                <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </Field>
+
+              <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+                <input
+                  type="checkbox"
+                  checked={isReference}
+                  onChange={(e) => setIsReference(e.target.checked)}
+                  className="accent-[var(--accent-primary)]"
+                />
+                {t("extractions.markReference")}
+              </label>
             </div>
-          )}
-
-          <Field label={t("extractions.fields.notes")}>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </Field>
-
-          <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer" style={{ color: "var(--text-secondary)" }}>
-            <input
-              type="checkbox"
-              checked={isReference}
-              onChange={(e) => setIsReference(e.target.checked)}
-              className="accent-[var(--accent-primary)]"
-            />
-            {t("extractions.markReference")}
-          </label>
+          </details>
         </Card>
 
         {/* Tasting evaluation & Aroma Wheel */}

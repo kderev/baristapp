@@ -356,6 +356,10 @@
     }
   },
   "tasting": {
+    "recipe": "Recipe and settings",
+    "timerLabel": "Timer",
+    "details": "Taste, aromas and comments",
+    "placeholder": "Bergamot, sweet finish…",
     "title": "Tasting evaluation",
     "simpleMode": "Simple",
     "advancedMode": "Advanced",
@@ -421,8 +425,8 @@
     "defaultTimer": "Default timer convention",
     "pwaSection": "Install on iPhone (PWA)",
     "pwaGuide": "In Safari on iPhone: tap the Share button at the bottom of the screen, then select 'Add to Home Screen'. BaristApp will launch full-screen like a native app.",
-    "roadmapSection": "About BaristApp v1.2.3",
-    "roadmapNote": "You are running BaristApp v1.2.3 — self-hosted, subscription-free, and 100% functional without any API key.",
+    "roadmapSection": "About BaristApp v1.2.4",
+    "roadmapNote": "You are running BaristApp v1.2.4 — self-hosted, subscription-free, and 100% functional without any API key.",
     "roadmapItems": {
       "phase2": "Extraction journal, offline stopwatch, aroma wheel, guided Dial-in, and Barista Coach (deterministic rules + optional AI).",
       "phase3": "Advanced statistics, radar taste profile, annual Wrapped, guided recipe book, Barista Academy, maintenance log, and discovery.",
