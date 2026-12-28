@@ -83,10 +83,10 @@ export function AromaWheel({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+        <div className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
           {t("tasting.aromaWheel")}
         </div>
-        <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+        <p className="text-sm mt-0.5" style={{ color: "var(--text-muted)" }}>
           {t("tasting.aromaHint")}
         </p>
       </div>
@@ -180,7 +180,7 @@ export function AromaWheel({
                   className="min-h-8 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer active:scale-95"
                   style={{
                     backgroundColor: active ? fam.color : "var(--bg-canvas)",
-                    color: active ? "#FFFFFF" : "var(--text-secondary)",
+                    color: active ? "var(--accent-warm-fg)" : "var(--text-secondary)",
                     borderColor: active ? fam.color : "var(--border-subtle)",
                   }}
                 >
@@ -253,7 +253,7 @@ export function AromaWheel({
               }}
             >
               <span>{item.descriptor}</span>
-              <span className="font-telemetry text-[10px]" style={{ color: "var(--text-muted)" }}>
+              <span className="font-telemetry text-xs" style={{ color: "var(--text-muted)" }}>
                 {"●".repeat(item.intensity)}
               </span>
             </button>

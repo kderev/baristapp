@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Award, Plus, Sliders } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/calculations";
+import { countLabel } from "@/lib/plural";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { BrewMethod } from "@/lib/types";
@@ -94,7 +95,7 @@ export function DialInPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">{t("dialIn.title")}</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">{t("dialIn.title")}</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
             {t("dialIn.subtitle")}
           </p>
@@ -131,7 +132,7 @@ export function DialInPage() {
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
                   <Badge tone={s.status === "active" ? "olive" : s.status === "completed" ? "warm" : "neutral"}>
                     {t(`dialIn.statuses.${s.status}`)}
                   </Badge>
@@ -147,15 +148,15 @@ export function DialInPage() {
                   {s.coffee_name_snapshot || t("dialIn.title")}
                 </h2>
                 {s.goal_notes && (
-                  <p className="text-xs mt-0.5 line-clamp-1" style={{ color: "var(--text-secondary)" }}>
+                  <p className="text-sm mt-0.5 line-clamp-1" style={{ color: "var(--text-secondary)" }}>
                     {s.goal_notes}
                   </p>
                 )}
-                <div className="text-xs font-telemetry mt-1.5" style={{ color: "var(--text-muted)" }}>
-                  {s.steps.length} essai(s) · {new Date(s.started_at).toLocaleDateString()}
+                <div className="text-sm font-telemetry mt-1" style={{ color: "var(--text-muted)" }}>
+                  {countLabel(isFr, s.steps.length, ["essai", "essais"], ["attempt", "attempts"])} · {new Date(s.started_at).toLocaleDateString(locale)}
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-medium shrink-0" style={{ color: "var(--accent-primary)" }}>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold shrink-0" style={{ color: "var(--accent-primary)" }}>
                 {s.status === "completed" ? t("today.viewAll") : t("dialIn.resumeSession")}
                 <ArrowRight className="w-4 h-4" />
               </span>

@@ -1,7 +1,7 @@
 import { useI18n } from "@/i18n";
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Star, X } from "lucide-react";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "ghost" | "danger" | "warm";
@@ -18,35 +18,32 @@ export function Button({
 }: ButtonProps) {
   const sizeClass =
     size === "sm"
-      ? "min-h-9 px-3.5 text-xs rounded-full"
+      ? "min-h-10 px-4 text-sm rounded-full"
       : size === "lg"
-        ? "min-h-12 px-6 text-sm rounded-full"
-        : "min-h-10 px-4.5 text-sm rounded-full";
+        ? "min-h-13 px-6 text-base rounded-full"
+        : "min-h-11 px-5 text-sm rounded-full";
 
   let variantStyle: React.CSSProperties = {};
   if (variant === "primary") {
     variantStyle = {
       backgroundColor: "var(--accent-primary)",
       color: "var(--accent-primary-fg)",
-      boxShadow: "0 1px 2px rgba(26, 19, 15, 0.14)",
     };
   } else if (variant === "warm") {
     variantStyle = {
       backgroundColor: "var(--accent-warm)",
-      color: "#FFFFFF",
-      boxShadow: "0 2px 10px -2px rgba(181, 97, 44, 0.42)",
+      color: "var(--accent-warm-fg)",
     };
   } else if (variant === "secondary") {
     variantStyle = {
       backgroundColor: "var(--bg-surface)",
       color: "var(--text-primary)",
       border: "1px solid var(--border-strong)",
-      boxShadow: "0 1px 2px rgba(26, 19, 15, 0.04)",
     };
   } else if (variant === "danger") {
     variantStyle = {
       backgroundColor: "var(--danger)",
-      color: "#FFFFFF",
+      color: "var(--danger-fg)",
     };
   } else {
     variantStyle = {
@@ -58,7 +55,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 font-medium tracking-[-0.005em] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.97] hover:opacity-90 ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.97] hover:opacity-90 ${sizeClass} ${className}`}
       style={{ ...variantStyle, ...style }}
       {...props}
     />
@@ -137,10 +134,104 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-[0.01em] ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${className}`}
       style={styles[tone]}
     >
       {children}
+    </span>
+  );
+}
+
+/** Section switcher: plain labels on a shared rule, scrollable on narrow screens. */
+export function Tabs<K extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: ReadonlyArray<readonly [key: K, label: string, ...rest: unknown[]]>;
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  return (
+    <div className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto [scrollbar-width:none]">
+      <div className="flex gap-6 min-w-max border-b">
+        {tabs.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={value === key}
+            onClick={(event) => {
+              onChange(key);
+              event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+            }}
+            className="min-h-11 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap cursor-pointer"
+            style={{
+              borderColor: value === key ? "var(--accent-warm)" : "transparent",
+              color: value === key ? "var(--text-primary)" : "var(--text-muted)",
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A figure with its label, laid out on the page rather than in its own box. */
+export function Stat({ label, value, hint }: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">{value}</div>
+      {hint && <div className="stat-label">{hint}</div>}
+    </div>
+  );
+}
+
+/** Rating shown as plain text: the star carries the colour, the number stays readable. */
+export function Rating({ value, outOf = false, className = "" }: { value: number; outOf?: boolean; className?: string }) {
+  const { locale } = useI18n();
+  const text = locale === "en" ? value.toFixed(1) : value.toFixed(1).replace(".", ",");
+  return (
+    <span className={`inline-flex items-center gap-1 shrink-0 font-semibold font-telemetry ${className}`}>
+      <Star aria-hidden className="w-3.5 h-3.5 fill-current" style={{ color: "var(--accent-warm)" }} />
+      <span>
+        {text}
+        {outOf && <span className="font-normal" style={{ color: "var(--text-muted)" }}>/10</span>}
+      </span>
+    </span>
+  );
+}
+
+/** Rating out of ten drawn as a ring. */
+export function ScoreRing({ value, size = 52 }: { value: number; size?: number }) {
+  const { locale } = useI18n();
+  const share = Math.max(0, Math.min(1, value / 10));
+  const text = value === 10 ? "10" : locale === "en" ? value.toFixed(1) : value.toFixed(1).replace(".", ",");
+  return (
+    <span
+      role="img"
+      aria-label={`${text}/10`}
+      className="relative inline-grid place-items-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <svg aria-hidden="true" viewBox="0 0 44 44" className="absolute inset-0 -rotate-90">
+        <circle cx="22" cy="22" r="19" fill="none" stroke="var(--accent-warm-soft)" strokeWidth="4" />
+        <circle
+          cx="22"
+          cy="22"
+          r="19"
+          fill="none"
+          stroke="var(--accent-warm)"
+          strokeWidth="4"
+          strokeLinecap="round"
+          pathLength={100}
+          strokeDasharray={`${share * 100} 100`}
+          className={share === 0 ? "opacity-0" : "ring-draw"}
+        />
+      </svg>
+      <span aria-hidden="true" className="relative text-sm font-bold font-telemetry">{text}</span>
     </span>
   );
 }
@@ -174,13 +265,13 @@ export function Field({ label, hint, htmlFor, children }: FieldProps) {
       <div className="flex items-baseline justify-between gap-2">
         <label
           htmlFor={controlId ?? htmlFor}
-          className="text-[11px] font-semibold tracking-[0.08em] uppercase"
-          style={{ color: "var(--text-secondary)" }}
+          className="text-sm font-semibold"
+          style={{ color: "var(--text-primary)" }}
         >
           {label}
         </label>
         {hint && (
-          <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
             {hint}
           </span>
         )}
@@ -191,13 +282,12 @@ export function Field({ label, hint, htmlFor, children }: FieldProps) {
 }
 
 const inputBaseClass =
-  "w-full min-h-11 rounded-xl px-3.5 py-2.5 text-base sm:text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20";
+  "w-full min-h-11 rounded-xl px-3.5 py-2.5 text-base border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20";
 
 const inputBaseStyle: React.CSSProperties = {
   backgroundColor: "var(--bg-surface)",
   borderColor: "var(--border-strong)",
   color: "var(--text-primary)",
-  boxShadow: "inset 0 1px 2px rgba(26, 19, 15, 0.03)",
 };
 
 export function Input({ className = "", style, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
@@ -205,7 +295,7 @@ export function Input({ className = "", style, ...props }: React.InputHTMLAttrib
 }
 
 export function Select({ className = "", style, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={`${inputBaseClass} ${className}`} style={{ ...inputBaseStyle, ...style }} {...props} />;
+  return <select className={`${/(^|\s)w-/.test(className) ? inputBaseClass.replace("w-full ", "") : inputBaseClass} select-field ${className}`} style={{ ...inputBaseStyle, ...style }} {...props} />;
 }
 
 export function Textarea({
@@ -215,7 +305,7 @@ export function Textarea({
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={`w-full rounded-xl px-3.5 py-2.5 text-base sm:text-sm border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20 ${className}`}
+      className={`w-full rounded-xl px-3.5 py-2.5 text-base border focus:outline-none focus:border-[var(--accent-warm)] focus:ring-2 focus:ring-[var(--accent-warm)]/20 ${className}`}
       style={{ ...inputBaseStyle, ...style }}
       rows={3}
       {...props}
@@ -318,7 +408,7 @@ export function Modal({
           className="flex items-center justify-between gap-4 pb-4 mb-5 border-b"
           style={{ borderColor: "var(--border-subtle)" }}
         >
-          <h2 className="font-editorial text-2xl font-medium">{title}</h2>
+          <h2 className="font-editorial text-2xl font-semibold">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -361,6 +451,16 @@ export function ConfirmModal({ request, onClose }: { request: Confirmation | nul
   );
 }
 
+/** `ask(...)` opens the app's own confirmation; render the returned element once in the page. */
+export function useConfirm(): [(confirm: () => void) => void, React.ReactNode] {
+  const { t } = useI18n();
+  const [request, setRequest] = useState<Confirmation | null>(null);
+  return [
+    (confirm) => setRequest({ message: t("app.confirmDelete"), action: t("app.delete"), confirm }),
+    <ConfirmModal key="confirm" request={request} onClose={() => setRequest(null)} />,
+  ];
+}
+
 export function EmptyState({
   icon,
   title,
@@ -382,8 +482,8 @@ export function EmptyState({
       >
         {icon}
       </div>
-      <h3 className="font-editorial text-2xl font-medium">{title}</h3>
-      <p className="text-sm max-w-md leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+      <h3 className="font-editorial text-2xl font-semibold">{title}</h3>
+      <p className="text-base max-w-md leading-relaxed" style={{ color: "var(--text-secondary)" }}>
         {description}
       </p>
       {action && <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">{action}</div>}

@@ -87,10 +87,10 @@ export function GrinderTransitionModal({
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" style={{ color: "var(--accent-sage)" }} />
             <div>
-              <h3 className="font-editorial text-xl font-medium">
+              <h3 className="font-editorial text-xl font-semibold">
                 {isFr ? `${doneName} est prêt !` : `${doneName} is ready!`}
               </h3>
-              <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {isFr
                   ? "Votre ancien historique reste intact et associé à votre ancien moulin. BaristApp ne copiera jamais les anciens chiffres de mouture vers votre nouveau moulin."
                   : "Your previous history stays intact on your old grinder. BaristApp will never carry over old grind numbers to your new grinder."}
@@ -99,10 +99,10 @@ export function GrinderTransitionModal({
           </div>
 
           <div
-            className="rounded-2xl p-4 border text-xs leading-relaxed flex flex-col gap-2"
+            className="rounded-2xl p-4 border text-sm leading-relaxed flex flex-col gap-2"
             style={{ backgroundColor: "var(--bg-canvas)", borderColor: "var(--border-subtle)" }}
           >
-            <div className="eyebrow text-[10px]" style={{ color: "var(--accent-warm)" }}>
+            <div className="eyebrow" style={{ color: "var(--accent-warm)" }}>
               {isFr ? "Méthode pour votre 1re extraction" : "How to dial in your first shot"}
             </div>
             <ol className="list-decimal pl-4 flex flex-col gap-1.5" style={{ color: "var(--text-secondary)" }}>

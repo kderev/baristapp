@@ -1,29 +1,32 @@
 import React, { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Coffee as CoffeeIcon, Heart, LayoutGrid, List, Plus, ScanLine, Search, Star } from "lucide-react";
-import { api, getUploadUrl } from "@/lib/api";
+import { Coffee as CoffeeIcon, Heart, LayoutGrid, List, Plus, ScanLine, Search } from "lucide-react";
+import { api } from "@/lib/api";
 import {
   computeCupCost,
   computePricePerKg,
   formatCurrency,
+  formatNumber,
   getCoffeePricingSummary,
 } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { Coffee, CoffeeStatus, RoastLevel } from "@/lib/types";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
   Field,
   Input,
   Modal,
+  Rating,
   Select,
   Skeleton,
   Textarea,
 } from "@/components/ui/Primitives";
+import { CoffeeCover } from "@/components/coffee/CoffeeCover";
+import { useDebounced } from "@/lib/useDebounced";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 
 export function CoffeesPage() {
@@ -34,6 +37,7 @@ export function CoffeesPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
+  const query = useDebounced(search.trim());
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [sort, setSort] = useState("updated_desc");
@@ -97,14 +101,15 @@ export function CoffeesPage() {
   };
 
   const { data: coffees = [], isLoading } = useQuery({
-    queryKey: ["coffees", search, statusFilter, favoriteOnly, sort],
+    queryKey: ["coffees", query, statusFilter, favoriteOnly, sort],
     queryFn: () =>
       api.listCoffees({
-        search: search || undefined,
+        search: query || undefined,
         status: statusFilter || undefined,
         favorite_only: favoriteOnly || undefined,
         sort,
       }),
+    placeholderData: keepPreviousData,
   });
 
   const createMutation = useMutation({
@@ -185,14 +190,11 @@ export function CoffeesPage() {
     });
   };
 
-  const statusTone = (st: string) =>
-    st === "active" ? "olive" : st === "in_stock" ? "warm" : "neutral";
-
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">{t("coffees.title")}</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">{t("coffees.title")}</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
             {t("coffees.subtitle")}
           </p>
@@ -218,8 +220,8 @@ export function CoffeesPage() {
               className="pl-10"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <Select value={sort} onChange={(e) => setSort(e.target.value)} className="w-44">
+          <div className="flex items-center gap-2 sm:shrink-0">
+            <Select value={sort} onChange={(e) => setSort(e.target.value)} className="max-sm:flex-1 min-w-0 w-56">
               <option value="updated_desc">{t("coffees.sortUpdated")}</option>
               <option value="name_asc">{t("coffees.sortName")}</option>
               <option value="rating_desc">{t("coffees.sortRating")}</option>
@@ -252,7 +254,7 @@ export function CoffeesPage() {
         </div>
 
         {/* Status pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="chip-row">
           {(["", "active", "in_stock", "finished", "wishlist"] as const).map((st) => {
             const active = statusFilter === st;
             return (
@@ -260,7 +262,7 @@ export function CoffeesPage() {
                 key={st || "all"}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+                className="px-4 min-h-10 rounded-full text-sm font-medium border cursor-pointer"
                 style={{
                   backgroundColor: active ? "var(--accent-primary)" : "var(--bg-surface)",
                   color: active ? "var(--accent-primary-fg)" : "var(--text-secondary)",
@@ -274,10 +276,10 @@ export function CoffeesPage() {
           <button
             type="button"
             onClick={() => setFavoriteOnly((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 min-h-10 rounded-full text-sm font-medium border cursor-pointer"
             style={{
               backgroundColor: favoriteOnly ? "var(--accent-warm)" : "var(--bg-surface)",
-              color: favoriteOnly ? "#FFFFFF" : "var(--text-secondary)",
+              color: favoriteOnly ? "var(--accent-warm-fg)" : "var(--text-secondary)",
               borderColor: favoriteOnly ? "var(--accent-warm)" : "var(--border-subtle)",
             }}
           >
@@ -308,7 +310,13 @@ export function CoffeesPage() {
       ) : (
         <div className={view === "grid" ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "flex flex-col gap-3"}>
           {coffees.map((coffee) => {
-            const photoUrl = getUploadUrl(coffee.photo_id);
+            const initialG = coffee.bags
+              .filter((b) => b.status !== "finished")
+              .reduce((sum, b) => sum + (b.initial_weight_g ?? 0), 0);
+            const stockShare =
+              coffee.total_remaining_g != null && initialG > 0
+                ? Math.max(0, Math.min(1, coffee.total_remaining_g / initialG))
+                : null;
             const pricing = getCoffeePricingSummary(coffee.bags);
             const roastColorMap: Record<string, string> = {
               light: "#D5A158",
@@ -317,7 +325,8 @@ export function CoffeesPage() {
               medium_dark: "#63361F",
               dark: "#301B12",
             };
-            const roastStripe = roastColorMap[coffee.roast_level ?? ""] ?? "#B5612C";
+            const rating = coffee.avg_rating ?? coffee.personal_rating;
+            const roastColor = roastColorMap[coffee.roast_level ?? ""] ?? "#B5612C";
             return (
               <Card
                 key={coffee.id}
@@ -325,47 +334,25 @@ export function CoffeesPage() {
                 className={
                   view === "list"
                     ? "p-4 flex items-center gap-4 relative overflow-hidden"
-                    : "p-0 overflow-hidden flex flex-col relative"
+                    : "group p-0 overflow-hidden flex flex-col relative"
                 }
               >
-                {/* Artisanal roast-level signature bar */}
-                {view === "grid" && (
-                  <div className="h-1 w-full shrink-0" style={{ backgroundColor: roastStripe }} />
-                )}
-
-                {photoUrl && (
-                  <img
-                    src={photoUrl}
-                    alt={coffee.name}
-                    className={
-                      view === "list"
-                        ? "w-16 h-16 rounded-xl object-cover shrink-0"
-                        : "w-full h-40 object-cover"
-                    }
-                  />
-                )}
-                <div className={view === "list" ? "flex-1 min-w-0" : "p-5 flex-1 flex flex-col gap-3.5"}>
+                <CoffeeCover
+                  coffeeId={coffee.id}
+                  notes={coffee.advertised_notes}
+                  photoId={coffee.photo_id}
+                  className={
+                    view === "list" ? "w-16 h-16 rounded-xl shrink-0" : "cover-zoom w-full h-40"
+                  }
+                />
+                <div className={view === "list" ? "flex-1 min-w-0 flex flex-col gap-2" : "p-5 flex-1 flex flex-col gap-3.5"}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                        <Badge tone={statusTone(coffee.status)}>
-                          {t(`coffees.statuses.${coffee.status}`)}
-                        </Badge>
-                        {coffee.roast_level && (
-                          <span
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: "var(--bg-subtle)", color: "var(--text-secondary)" }}
-                          >
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: roastStripe }} />
-                            {t(`coffees.roastLevels.${coffee.roast_level}`)}
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="font-editorial text-xl font-medium leading-snug tracking-[-0.02em]">
+                      <h2 className="font-editorial text-[1.4rem] font-semibold leading-snug">
                         {coffee.name}
                       </h2>
                       {(coffee.roaster || coffee.origin_country) && (
-                        <p className="text-xs mt-1 truncate" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
                           {[coffee.roaster, coffee.origin_country, coffee.process].filter(Boolean).join(" · ")}
                         </p>
                       )}
@@ -385,74 +372,55 @@ export function CoffeesPage() {
                   </div>
 
                   {coffee.advertised_notes.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {coffee.advertised_notes.slice(0, 4).map((note) => (
-                        <span
-                          key={note}
-                          className="text-[11px] px-2.5 py-0.5 rounded-full border"
-                          style={{
-                            backgroundColor: "var(--bg-canvas)",
-                            borderColor: "var(--border-subtle)",
-                            color: "var(--text-secondary)",
-                          }}
-                        >
-                          {note}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-sm">{coffee.advertised_notes.slice(0, 4).join(", ")}</p>
                   )}
 
-                  {/* Per-coffee pricing strip: bag price · €/kg · est. cost/cup */}
-                  {pricing && (
-                    <div
-                      className="rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-telemetry"
-                      style={{ backgroundColor: "var(--bg-subtle)" }}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style={{ color: "var(--text-secondary)" }}>
+                    <span
+                      className="font-semibold"
+                      style={{ color: coffee.status === "active" ? "var(--accent-sage)" : "var(--text-secondary)" }}
                     >
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
-                          {formatCurrency(pricing.bagPrice, pricing.currency, locale)}
-                        </span>
-                        {pricing.bagWeightG && (
-                          <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                            / {pricing.bagWeightG} g
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2.5 text-[11px]">
-                        {pricing.pricePerKg != null && (
-                          <span className="font-medium" style={{ color: "var(--accent-warm)" }}>
-                            {formatCurrency(pricing.pricePerKg, pricing.currency, locale)}/kg
-                          </span>
-                        )}
-                        {pricing.estCupCost18g != null && (
-                          <span className="font-medium" style={{ color: "var(--accent-sage)" }}>
-                            ~{formatCurrency(pricing.estCupCost18g, pricing.currency, locale)}/{isFr ? "tasse" : "cup"}
-                          </span>
-                        )}
-                      </div>
+                      {t(`coffees.statuses.${coffee.status}`)}
+                    </span>
+                    {coffee.roast_level && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: roastColor }} />
+                        {t(`coffees.roastLevels.${coffee.roast_level}`)}
+                      </span>
+                    )}
+                  </div>
+
+                  {view === "grid" && stockShare != null && (
+                    <div className="h-1.5 rounded-full overflow-hidden mt-auto" style={{ backgroundColor: "var(--bg-subtle)" }}>
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${stockShare * 100}%`,
+                          backgroundColor: stockShare < 0.2 ? "var(--danger)" : "var(--accent-warm)",
+                        }}
+                      />
                     </div>
                   )}
 
-                  <div
-                    className="flex items-center justify-between gap-2 text-xs pt-3 mt-auto border-t font-telemetry"
-                    style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}
-                  >
-                    <span className="font-medium" style={{ color: "var(--text-primary)" }}>
-                      {coffee.total_remaining_g != null ? `${coffee.total_remaining_g} g` : `${coffee.bags.length} lot(s)`}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span>{coffee.extraction_count} shots</span>
-                      {(coffee.avg_rating ?? coffee.personal_rating) != null && (
-                        <span
-                          className="inline-flex items-center gap-1 font-semibold"
-                          style={{ color: "var(--accent-warm)" }}
-                        >
-                          <Star className="w-3 h-3 fill-current" />
-                          {(coffee.avg_rating ?? coffee.personal_rating)?.toFixed(1)}
-                        </span>
-                      )}
+                  {/* One closing line: what is left, what a cup costs, how it rates */}
+                  {(coffee.total_remaining_g != null || pricing?.estCupCost18g != null || rating != null) && (
+                    <div
+                      className="flex items-center justify-between gap-3 text-sm font-telemetry"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      <span>
+                        {[
+                          coffee.total_remaining_g != null &&
+                            `${formatNumber(coffee.total_remaining_g, locale)} g ${isFr ? "restants" : "left"}`,
+                          pricing?.estCupCost18g != null &&
+                            `~${formatCurrency(pricing.estCupCost18g, pricing.currency, locale)} ${isFr ? "la tasse" : "per cup"}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      {rating != null && <Rating value={rating} />}
                     </div>
-                  </div>
+                  )}
                 </div>
               </Card>
             );
@@ -486,7 +454,7 @@ export function CoffeesPage() {
                 {scanning ? t("bagScan.scanning") : t("bagScan.button")}
               </Button>
             </div>
-            <label className="inline-flex items-start gap-2 text-[11px] leading-snug cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+            <label className="inline-flex items-start gap-2 text-xs leading-snug cursor-pointer" style={{ color: "var(--text-secondary)" }}>
               <input
                 type="checkbox"
                 checked={scanConsent}
@@ -566,7 +534,7 @@ export function CoffeesPage() {
 
           {/* Initial bag / lot section */}
           <div className="pt-3 border-t flex flex-col gap-3" style={{ borderColor: "var(--border-subtle)" }}>
-            <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--accent-warm)" }}>
+            <div className="text-xs font-semibold" style={{ color: "var(--accent-warm)" }}>
               {t("coffees.initialBagSection")}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

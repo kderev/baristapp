@@ -139,3 +139,56 @@ def test_extraction_stock_cost_tasting_duplicate_compare_and_isolation(
     # Deleting duplicated extraction restores its 20g dose -> 230g
     assert c1.delete(f"/api/v1/extractions/{e2['id']}", headers=h1).status_code == 204
     assert c1.get(f"/api/v1/coffees/{coffee_id}").json()["bags"][0]["remaining_weight_g"] == 230.0
+
+
+def test_journal_search_ignores_case_and_accents_and_stays_private(auth_client) -> None:
+    c, csrf = auth_client
+    h = {"X-CSRF-Token": csrf}
+    coffee = c.post("/api/v1/coffees", json={"name": "Éthiopie Worka"}, headers=h).json()
+
+    def shot(**extra):
+        res = c.post("/api/v1/extractions", json={"dose_g": 18.0, **extra}, headers=h)
+        assert res.status_code == 201
+        return res.json()["id"]
+
+    by_name = shot(coffee_id=coffee["id"])
+    by_note = shot(notes="Écoulement régulier, 100% réussi")
+    by_aroma = shot(
+        tasting={"aromas": [{"category": "stone_fruits", "descriptor": "Pêche", "intensity": 3}]}
+    )
+
+    def found(q):
+        res = c.get("/api/v1/extractions", params={"q": q})
+        assert res.status_code == 200
+        return {e["id"] for e in res.json()}
+
+    assert found("ETHIOPIE") == {by_name}
+    assert found("ecoulement") == {by_note}
+    assert found("peche") == {by_aroma}
+    assert found("100%") == {by_note}
+    assert found("%") == {by_note}
+    assert found("introuvable") == set()
+    assert found("  ") == {by_name, by_note, by_aroma}
+    assert len(c.get("/api/v1/extractions", params={"limit": 2, "offset": 2}).json()) == 1
+
+    assert [x["name"] for x in c.get("/api/v1/coffees", params={"search": "ethiopie"}).json()] == [
+        "Éthiopie Worka"
+    ]
+
+    c.cookies.clear()
+    assert c.get("/api/v1/extractions", params={"q": "ethiopie"}).status_code == 401
+
+
+def test_timestamps_carry_their_offset_and_keep_the_instant(auth_client) -> None:
+    from datetime import UTC, datetime
+
+    c, csrf = auth_client
+    created = c.post(
+        "/api/v1/extractions",
+        json={"dose_g": 18.0, "extracted_at": "2026-07-01T00:30:00+02:00"},
+        headers={"X-CSRF-Token": csrf},
+    ).json()
+    expected = datetime(2026, 6, 30, 22, 30, tzinfo=UTC)
+    for shot in (created, c.get(f"/api/v1/extractions/{created['id']}").json()):
+        assert datetime.fromisoformat(shot["extracted_at"]) == expected
+        assert datetime.fromisoformat(shot["created_at"]).tzinfo is not None

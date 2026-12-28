@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookMarked, Download, Play, Plus, Trash2 } from "lucide-react";
+import { Download, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -101,12 +101,18 @@ export function RecipesPage() {
     });
   };
 
+  const difficultyLabels: Record<string, string> = {
+    beginner: t("onboarding.levels.beginner"),
+    intermediate: isFr ? "Intermédiaire" : "Intermediate",
+    advanced: isFr ? "Avancé" : "Advanced",
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <ConfirmModal request={confirmation} onClose={() => setConfirmation(null)} />
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">
             {isFr ? "Carnet de recettes" : "Recipe Book"}
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
@@ -121,13 +127,13 @@ export function RecipesPage() {
         </Button>
       </header>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="chip-row">
         {[["", t("app.all")], ...categories].map(([val, label]) => (
           <button
             key={val || "all"}
             type="button"
             onClick={() => setCategory(val)}
-            className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+            className="px-3.5 min-h-10 rounded-full text-sm font-medium border cursor-pointer"
             style={{
               backgroundColor: category === val ? "var(--accent-primary)" : "var(--bg-surface)",
               color: category === val ? "var(--accent-primary-fg)" : "var(--text-secondary)",
@@ -142,46 +148,39 @@ export function RecipesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {recipes.map((r) => (
           <Card key={r.id} className="flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                  <Badge tone={r.is_builtin ? "neutral" : "olive"}>
-                    {r.is_builtin ? (isFr ? "Base BaristApp" : "Starter") : (isFr ? "Personnelle" : "Personal")}
-                  </Badge>
-                  <Badge>{r.difficulty}</Badge>
-                </div>
-                <h2 className="font-editorial text-xl font-semibold">{r.title}</h2>
-              </div>
-              <BookMarked className="w-4 h-4 shrink-0" style={{ color: "var(--accent-warm)" }} />
+            <div>
+              <h2 className="font-editorial text-xl font-semibold">{r.title}</h2>
+              <p className="text-sm mt-0.5" style={{ color: "var(--text-muted)" }}>
+                {[difficultyLabels[r.difficulty] ?? r.difficulty, !r.is_builtin && (isFr ? "Recette personnelle" : "Personal recipe")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             </div>
 
             {r.description && (
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {r.description}
               </p>
             )}
 
             {Array.isArray(r.ingredients) && r.ingredients.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <dl className="text-sm divide-y border-y">
                 {r.ingredients.map((ing: any, idx: number) => (
-                  <span
-                    key={idx}
-                    className="text-[11px] px-2.5 py-1 rounded-lg font-telemetry"
-                    style={{ backgroundColor: "var(--bg-subtle)", color: "var(--text-primary)" }}
-                  >
-                    {ing.name}: {ing.amount}
-                  </span>
+                  <div key={idx} className="flex items-baseline justify-between gap-4 py-2">
+                    <dt>{ing.name}</dt>
+                    <dd className="font-semibold font-telemetry text-right">{ing.amount}</dd>
+                  </div>
                 ))}
-              </div>
+              </dl>
             )}
 
             {r.tips && (
-              <p className="text-xs italic" style={{ color: "var(--text-muted)" }}>
+              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                 {r.tips}
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-2 mt-auto border-t" style={{ borderColor: "var(--border-subtle)" }}>
+            <div className="flex flex-wrap items-center gap-2 pt-1 mt-auto">
               <Button
                 size="sm"
                 onClick={() => {
@@ -192,9 +191,9 @@ export function RecipesPage() {
                 <Play className="w-3.5 h-3.5" />
                 {isFr ? "Préparation guidée" : "Guided brew"}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => handleExportJson(r)}>
-                <Download className="w-3.5 h-3.5" />
-                JSON
+              <Button size="sm" variant="ghost" onClick={() => handleExportJson(r)}>
+                <Download className="w-4 h-4" />
+                {isFr ? "Exporter" : "Export"}
               </Button>
               {!r.is_builtin && (
                 <Button

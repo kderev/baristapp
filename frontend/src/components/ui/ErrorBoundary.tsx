@@ -49,7 +49,7 @@ export class ErrorBoundary extends React.Component<
           >
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h1 className="font-editorial text-2xl font-medium">
+          <h1 className="font-editorial text-2xl font-semibold">
             {isEn ? "Something went wrong" : "L'affichage a rencontré une erreur"}
           </h1>
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
@@ -59,7 +59,7 @@ export class ErrorBoundary extends React.Component<
           </p>
           {this.state.errorMessage && (
             <p
-              className="text-[11px] font-telemetry px-3 py-2 rounded-xl max-w-full break-words"
+              className="text-xs font-telemetry px-3 py-2 rounded-xl max-w-full break-words"
               style={{ backgroundColor: "var(--bg-subtle)", color: "var(--text-muted)" }}
             >
               {this.state.errorMessage}

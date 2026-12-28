@@ -38,7 +38,7 @@ function ScalePicker({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="eyebrow text-[11px]" style={{ color: "var(--text-secondary)" }}>
+        <span className="text-sm font-semibold">
           {label}
         </span>
         <span className="font-telemetry text-xs" style={{ color: "var(--text-muted)" }}>
@@ -109,11 +109,11 @@ export function TastingForm({
     <div className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
       <RatingPicker value={value.overall_rating} onChange={(overall_rating) => patch({ overall_rating })} />
       <details>
-        <summary className="cursor-pointer py-2 text-sm font-medium">{t("tasting.details")}</summary>
+        <summary className="disclosure">{t("tasting.details")}</summary>
         <div className="flex flex-col gap-5 pt-3">
           {/* Express 3-button taste diagnosis */}
           <div className="flex flex-col gap-2">
-            <span className="eyebrow text-[10px]">
+            <span className="text-sm font-semibold">
               {t("quickLog.taste")}
             </span>
             <div className="grid grid-cols-3 gap-2">
@@ -134,7 +134,7 @@ export function TastingForm({
                     className="min-h-10 rounded-full text-xs font-medium border cursor-pointer active:scale-[0.97]"
                     style={
                       active
-                        ? { backgroundColor: activeBg, color: "#FFFFFF", borderColor: "transparent" }
+                        ? { backgroundColor: activeBg, color: "var(--accent-warm-fg)", borderColor: "transparent" }
                         : {
                             backgroundColor: "var(--bg-canvas)",
                             color: "var(--text-secondary)",

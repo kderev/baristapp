@@ -121,7 +121,7 @@ export function IntegrationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="font-editorial text-3xl font-semibold">
+        <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">
           {isFr ? "Notifications, Export & Intégrations" : "Notifications, Data & Integrations"}
         </h1>
         <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
@@ -141,7 +141,7 @@ export function IntegrationsPage() {
           <Badge tone={notifications.length > 0 ? "warm" : "olive"}>{notifications.length}</Badge>
         </div>
         {notifications.length === 0 ? (
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
             {isFr ? "Aucune alerte en attente." : "No active notifications."}
           </p>
         ) : (
@@ -156,7 +156,7 @@ export function IntegrationsPage() {
                     <div className="text-sm font-medium">{n.title}</div>
                     <div className="text-xs" style={{ color: "var(--text-secondary)" }}>{n.detail}</div>
                   </div>
-                  <Badge tone={n.severity === "warning" ? "warm" : "neutral"}>{n.category}</Badge>
+                  {n.severity === "warning" && <Badge tone="warm">{isFr ? "À traiter" : "Needs attention"}</Badge>}
                 </div>
               </Link>
             ))}
@@ -326,17 +326,17 @@ export function IntegrationsPage() {
 
       {/* Home Assistant Read-Only Sensor */}
       <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-editorial text-xl font-semibold flex items-center gap-2">
-            <Home className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
-            Home Assistant (REST Sensor)
+            <Home className="w-5 h-5 shrink-0" style={{ color: "var(--accent-primary)" }} />
+            Home Assistant
           </h2>
           <Button size="sm" variant="secondary" onClick={() => haTokenMutation.mutate()}>
             <Key className="w-3.5 h-3.5" />
             {isFr ? "Générer un jeton" : "Generate token"}
           </Button>
         </div>
-        <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+        <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
           {isFr
             ? "Endpoint en lecture seule pour afficher votre café du moment, stock restant, tasses du jour et rappels d'entretien dans Home Assistant. BaristApp n'automatise jamais l'allumage électrique d'une machine à café."
             : "Read-only sensor endpoint to display current coffee, remaining stock, shots today, and due maintenance in Home Assistant. BaristApp never automates espresso machine power switching."}
@@ -354,7 +354,7 @@ export function IntegrationsPage() {
         )}
         {generatedHaToken && (
           <pre
-            className="text-[11px] font-telemetry p-3 rounded-xl overflow-x-auto border"
+            className="text-xs font-telemetry p-3 rounded-xl overflow-x-auto border"
             style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-strong)" }}
           >
 {`# configuration.yaml (Home Assistant)
@@ -391,7 +391,7 @@ rest:
               {webBluetoothSupported ? "Web Bluetooth API détectée" : "Web Bluetooth non supporté ici"}
             </Badge>
           </div>
-          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {isFr
               ? "Safari sur iOS ne prend pas en charge l'API Web Bluetooth : aucune compatibilité Bluetooth universelle sur iPhone n'est promise sans application compagnon ou passerelle dédiée (ex. ESP32 / Bluefy). Les protocoles étudiés (Decent/Bookoo/Felicita/Acaia) et l'architecture passerelle sont documentés dans docs/INTEGRATIONS.md."
               : "Safari on iOS does not support the Web Bluetooth API; universal iPhone Bluetooth scale support requires a dedicated companion app or bridge. Studied scale protocols and bridge options are documented in docs/INTEGRATIONS.md."}

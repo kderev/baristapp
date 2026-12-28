@@ -16,6 +16,7 @@ class ActiveCoffeeSummary(BaseModel):
     roaster: str | None
     origin_country: str | None
     photo_id: str | None
+    advertised_notes: list[str] = Field(default_factory=list)
     active_bag_id: str | None
     roast_date: date | None
     days_since_roast: int | None

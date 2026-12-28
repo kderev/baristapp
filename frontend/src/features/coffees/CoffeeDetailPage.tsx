@@ -1,19 +1,23 @@
 import React, { Suspense, lazy, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, Heart, PackagePlus, Pencil, Play, Sliders, Star, Trash2 } from "lucide-react";
-import { api, getUploadUrl } from "@/lib/api";
+import { ArrowLeft, ExternalLink, Heart, PackagePlus, Pencil, Play, Sliders, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
 import {
   computeCupCost,
   computePricePerKg,
   formatBrewRatio,
   formatCurrency,
+  formatNumber,
   getCoffeePricingSummary,
 } from "@/lib/calculations";
+import { countLabel } from "@/lib/plural";
+import { coffeePalette } from "@/lib/coffeePalette";
+import { CoffeeCover } from "@/components/coffee/CoffeeCover";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { BagStatus, CoffeeBag, CoffeeStatus } from "@/lib/types";
-import { Badge, Button, Card, Field, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/Primitives";
+import { Button, Card, Field, Input, Modal, Select, Skeleton, Textarea, Rating, Stat, useConfirm } from "@/components/ui/Primitives";
 import { FreshnessBadge } from "@/components/coffee/FreshnessBadge";
 
 const CoffeeEvolutionChart = lazy(() =>
@@ -27,6 +31,7 @@ export function CoffeeDetailPage() {
   const { locale, t } = useI18n();
   const isFr = locale !== "en";
   const { notify } = useToast();
+  const [askDelete, confirmDialog] = useConfirm();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -164,7 +169,7 @@ export function CoffeeDetailPage() {
     );
   }
 
-  const photoUrl = getUploadUrl(coffee.photo_id);
+  const palette = coffeePalette(coffee.id, coffee.advertised_notes);
   const pricing = getCoffeePricingSummary(coffee.bags);
   const costedShots = extractions
     .map((s) => s.direct_cost ?? s.estimated_cost)
@@ -207,7 +212,7 @@ export function CoffeeDetailPage() {
           <ArrowLeft className="w-4 h-4" />
           {t("coffees.title")}
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:w-full">
           <Button
             variant="secondary"
             size="sm"
@@ -219,13 +224,14 @@ export function CoffeeDetailPage() {
           <Button
             variant="secondary"
             size="sm"
+            className="max-sm:flex-1 max-sm:px-2"
             onClick={() => navigate(`/dial-in?coffee=${coffee.id}`)}
           >
-            <Sliders className="w-3.5 h-3.5" />
+            <Sliders className="max-sm:hidden w-3.5 h-3.5" />
             {t("dialIn.startForCoffee")}
           </Button>
-          <Button size="sm" onClick={() => navigate(`/extract?coffee=${coffee.id}`)}>
-            <Play className="w-3.5 h-3.5" />
+          <Button size="sm" className="max-sm:flex-1 max-sm:px-2" onClick={() => navigate(`/extract?coffee=${coffee.id}`)}>
+            <Play className="max-sm:hidden w-3.5 h-3.5" />
             {t("coffees.brewThisCoffee")}
           </Button>
         </div>
@@ -233,126 +239,104 @@ export function CoffeeDetailPage() {
 
       {/* Header card */}
       <Card className="p-0 overflow-hidden">
-        <div className="flex flex-col md:flex-row">
-          {photoUrl && (
-            <img src={photoUrl} alt={coffee.name} className="md:w-56 h-52 md:h-auto object-cover shrink-0" />
-          )}
-          <div className="p-5 sm:p-6 flex-1 flex flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="font-editorial text-3xl font-semibold">{coffee.name}</h1>
-                <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-                  {[coffee.roaster, coffee.origin_country, coffee.region].filter(Boolean).join(" · ")}
-                </p>
-              </div>
+        <div className="relative isolate text-[#FAF5EE]" style={{ backgroundColor: palette.base }}>
+          <CoffeeCover
+            coffeeId={coffee.id}
+            notes={coffee.advertised_notes}
+            photoId={coffee.photo_id}
+            className="absolute inset-0 -z-10 w-full h-full"
+          />
+          <div className="cover-scrim absolute inset-0 -z-10" style={{ "--scrim": palette.base } as React.CSSProperties} />
+          <div className="min-h-72 sm:min-h-80 p-5 sm:p-8 flex flex-col justify-end gap-3">
+            <div>
+              <h1 className="font-editorial text-[2.25rem] sm:text-5xl leading-[1.05] font-medium max-w-2xl">{coffee.name}</h1>
+              <p className="text-base mt-2 text-[#FAF5EE]/80">
+                {[coffee.roaster, coffee.origin_country, coffee.region].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            {coffee.advertised_notes.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {coffee.advertised_notes.map((note) => (
+                  <li key={note} className="rounded-full px-3 py-1 text-sm font-medium bg-white/15">{note}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <div>
+          <div className="p-5 sm:p-7 flex flex-col gap-5">
+            <label className="flex items-center justify-between gap-3 text-sm font-semibold">
+              {t("coffees.fields.status")}
               <Select
-                aria-label={t("coffees.fields.status")}
                 value={coffee.status}
                 onChange={(e) => updateCoffeeMutation.mutate({ status: e.target.value as CoffeeStatus })}
-                className="w-40"
+                className="w-44"
               >
                 <option value="active">{t("coffees.statuses.active")}</option>
                 <option value="in_stock">{t("coffees.statuses.in_stock")}</option>
                 <option value="finished">{t("coffees.statuses.finished")}</option>
                 <option value="wishlist">{t("coffees.statuses.wishlist")}</option>
               </Select>
-            </div>
+            </label>
 
-            {/* Dedicated Coffee Pricing Summary Strip */}
-            {pricing && (
-              <div
-                className="rounded-2xl p-3.5 border grid grid-cols-2 sm:grid-cols-4 gap-3"
-                style={{ backgroundColor: "var(--bg-canvas)", borderColor: "var(--border-subtle)" }}
-              >
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: "var(--text-muted)" }}>
-                    {isFr ? "Prix du paquet" : "Bag price"}
-                  </div>
-                  <div className="font-telemetry text-base font-semibold mt-0.5">
-                    {formatCurrency(pricing.bagPrice, pricing.currency, locale)}
-                  </div>
-                  {pricing.bagWeightG && (
-                    <div className="text-[11px] font-telemetry" style={{ color: "var(--text-muted)" }}>
-                      {pricing.bagWeightG} g
+            {(coffee.varietal || coffee.process || coffee.altitude || coffee.roast_level) && (
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 pt-5 border-t border-[var(--border-subtle)]">
+                {[
+                  { label: isFr ? "Variété" : "Varietal", value: coffee.varietal },
+                  { label: isFr ? "Traitement" : "Process", value: coffee.process },
+                  { label: t("coffees.fields.altitude"), value: coffee.altitude },
+                  {
+                    label: isFr ? "Torréfaction" : "Roast",
+                    value: coffee.roast_level && t(`coffees.roastLevels.${coffee.roast_level}`),
+                  },
+                ]
+                  .filter((row) => row.value)
+                  .map((row) => (
+                    <div key={row.label}>
+                      <dt className="stat-label">{row.label}</dt>
+                      <dd className="font-medium">{row.value}</dd>
                     </div>
-                  )}
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: "var(--text-muted)" }}>
-                    {isFr ? "Prix au kilo" : "Price / kg"}
-                  </div>
-                  <div className="font-telemetry text-base font-semibold mt-0.5" style={{ color: "var(--accent-warm)" }}>
-                    {pricing.pricePerKg != null
-                      ? `${formatCurrency(pricing.pricePerKg, pricing.currency, locale)}/kg`
-                      : "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: "var(--text-muted)" }}>
-                    {avgRealShotCost != null
-                      ? isFr
-                        ? "Coût réel / tasse"
-                        : "Real cost / cup"
-                      : isFr
-                        ? "Coût est. (18 g)"
-                        : "Est. cup (18 g)"}
-                  </div>
-                  <div className="font-telemetry text-base font-semibold mt-0.5" style={{ color: "var(--accent-sage)" }}>
-                    {avgRealShotCost != null
+                  ))}
+              </dl>
+            )}
+
+            {pricing && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 pt-5 border-t border-[var(--border-subtle)]">
+                <Stat
+                  label={isFr ? "Paquet" : "Bag"}
+                  value={formatCurrency(pricing.bagPrice, pricing.currency, locale)}
+                  hint={pricing.bagWeightG ? `${pricing.bagWeightG} g` : undefined}
+                />
+                <Stat
+                  label={isFr ? "Au kilo" : "Per kg"}
+                  value={
+                    pricing.pricePerKg != null ? formatCurrency(pricing.pricePerKg, pricing.currency, locale) : "—"
+                  }
+                />
+                <Stat
+                  label={isFr ? "La tasse" : "Per cup"}
+                  value={
+                    avgRealShotCost != null
                       ? formatCurrency(avgRealShotCost, pricing.currency, locale)
                       : pricing.estCupCost18g != null
                         ? `~${formatCurrency(pricing.estCupCost18g, pricing.currency, locale)}`
-                        : "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: "var(--text-muted)" }}>
-                    {isFr ? "Total dépensé" : "Total spent"}
-                  </div>
-                  <div className="font-telemetry text-base font-semibold mt-0.5">
-                    {formatCurrency(pricing.totalSpent, pricing.currency, locale)}
-                  </div>
-                  <div className="text-[11px] font-telemetry" style={{ color: "var(--text-muted)" }}>
-                    {pricing.pricedBagCount} {isFr ? "lot(s)" : "bag(s)"}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              {coffee.varietal && (
-                <div className="rounded-xl p-2.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div style={{ color: "var(--text-muted)" }}>{t("coffees.fields.varietal")}</div>
-                  <div className="font-medium mt-0.5">{coffee.varietal}</div>
-                </div>
-              )}
-              {coffee.process && (
-                <div className="rounded-xl p-2.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div style={{ color: "var(--text-muted)" }}>{t("coffees.fields.process")}</div>
-                  <div className="font-medium mt-0.5">{coffee.process}</div>
-                </div>
-              )}
-              {coffee.altitude && (
-                <div className="rounded-xl p-2.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div style={{ color: "var(--text-muted)" }}>{t("coffees.fields.altitude")}</div>
-                  <div className="font-medium mt-0.5">{coffee.altitude}</div>
-                </div>
-              )}
-              {coffee.roast_level && (
-                <div className="rounded-xl p-2.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div style={{ color: "var(--text-muted)" }}>{t("coffees.fields.roastLevel")}</div>
-                  <div className="font-medium mt-0.5">{t(`coffees.roastLevels.${coffee.roast_level}`)}</div>
-                </div>
-              )}
-            </div>
-
-            {coffee.advertised_notes.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {coffee.advertised_notes.map((n) => (
-                  <Badge key={n} tone="warm">
-                    {n}
-                  </Badge>
-                ))}
+                        : "—"
+                  }
+                  hint={
+                    avgRealShotCost != null
+                      ? isFr
+                        ? "coût réel moyen"
+                        : "actual average"
+                      : isFr
+                        ? "estimé pour 18 g"
+                        : "estimated for 18 g"
+                  }
+                />
+                <Stat
+                  label={isFr ? "Total dépensé" : "Total spent"}
+                  value={formatCurrency(pricing.totalSpent, pricing.currency, locale)}
+                  hint={countLabel(isFr, pricing.pricedBagCount, ["paquet", "paquets"], ["bag", "bags"])}
+                />
               </div>
             )}
 
@@ -362,17 +346,17 @@ export function CoffeeDetailPage() {
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t text-xs" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="flex items-center gap-4 font-telemetry">
-                <span>{coffee.extraction_count} shots</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t text-sm" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-telemetry whitespace-nowrap">
+                <span>{countLabel(isFr, coffee.extraction_count, ["extraction", "extractions"], ["shot", "shots"])}</span>
                 {coffee.avg_rating != null && (
                   <span>
-                    {isFr ? "Moy." : "Avg"} {coffee.avg_rating}/10
+                    {isFr ? "Moy." : "Avg"} {formatNumber(coffee.avg_rating, locale)}/10
                   </span>
                 )}
                 {coffee.best_rating != null && (
                   <span>
-                    {isFr ? "Meilleure" : "Best"} {coffee.best_rating}/10
+                    {isFr ? "Meilleure" : "Best"} {formatNumber(coffee.best_rating, locale)}/10
                   </span>
                 )}
               </div>
@@ -414,10 +398,22 @@ export function CoffeeDetailPage() {
               const bagEstCup = computeCupCost(18, bag.price, bag.initial_weight_g);
               return (
                 <Card key={bag.id} className="p-4 flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge tone={bag.status === "active" ? "olive" : "neutral"}>
-                      {t(`coffees.bagStatuses.${bag.status}`)}
-                    </Badge>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-telemetry text-lg font-semibold whitespace-nowrap">
+                      {bag.remaining_weight_g != null ? (
+                        <>
+                          {bag.remaining_weight_g} g
+                          {bag.initial_weight_g ? (
+                            <span className="text-sm font-normal" style={{ color: "var(--text-muted)" }}>
+                              {" "}
+                              / {bag.initial_weight_g} g
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        t(`coffees.bagStatuses.${bag.status}`)
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <Select
                         aria-label={t("coffees.bagFields.status")}
@@ -425,7 +421,7 @@ export function CoffeeDetailPage() {
                         onChange={(e) =>
                           updateBagMutation.mutate({ bagId: bag.id, payload: { status: e.target.value } })
                         }
-                        className="w-32 min-h-8 py-1 text-xs"
+                        className="w-36"
                       >
                         <option value="unopened">{t("coffees.bagStatuses.unopened")}</option>
                         <option value="active">{t("coffees.bagStatuses.active")}</option>
@@ -435,7 +431,7 @@ export function CoffeeDetailPage() {
                         type="button"
                         onClick={() => openEditBagModal(bag)}
                         aria-label={t("app.edit")}
-                        className="min-h-8 min-w-8 grid place-items-center rounded-lg hover:bg-[var(--bg-subtle)] cursor-pointer"
+                        className="min-h-10 min-w-10 grid place-items-center rounded-lg hover:bg-[var(--bg-subtle)] cursor-pointer"
                         style={{ color: "var(--text-secondary)" }}
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -443,12 +439,10 @@ export function CoffeeDetailPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (window.confirm(t("app.confirmDelete"))) {
-                            deleteBagMutation.mutate(bag.id);
-                          }
+                          askDelete(() => deleteBagMutation.mutate(bag.id));
                         }}
                         aria-label={t("app.delete")}
-                        className="min-h-8 min-w-8 grid place-items-center rounded-lg hover:bg-[var(--danger-soft)] cursor-pointer"
+                        className="min-h-10 min-w-10 grid place-items-center rounded-lg hover:bg-[var(--danger-soft)] cursor-pointer"
                         style={{ color: "var(--danger)" }}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -456,44 +450,26 @@ export function CoffeeDetailPage() {
                     </div>
                   </div>
 
-                  <div className="font-telemetry text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {bag.remaining_weight_g != null && (
-                      <span>
-                        <strong>{bag.remaining_weight_g} g</strong>
-                        {bag.initial_weight_g ? ` / ${bag.initial_weight_g} g` : ""}
-                      </span>
-                    )}
-                    {bag.days_since_roast != null && (
+                  {bag.days_since_roast != null && (
+                    <div>
                       <FreshnessBadge days={bag.days_since_roast} />
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {bag.price != null ? (
-                    <div
-                      className="rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-telemetry"
-                      style={{ backgroundColor: "var(--bg-subtle)" }}
-                    >
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                        <span className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
-                          {formatCurrency(bag.price, bag.currency, locale)}
-                        </span>
-                        {bagPerKg != null && (
-                          <span style={{ color: "var(--accent-warm)" }}>
-                            {formatCurrency(bagPerKg, bag.currency, locale)}/kg
-                          </span>
-                        )}
-                        {bagEstCup != null && (
-                          <span style={{ color: "var(--accent-sage)" }}>
-                            ~{formatCurrency(bagEstCup, bag.currency, locale)}/{isFr ? "tasse" : "cup"}
-                          </span>
-                        )}
-                      </div>
-                      {bag.estimated_remaining_cost != null && bag.status !== "finished" && (
-                        <span style={{ color: "var(--text-muted)" }}>
-                          {isFr ? "Reste" : "Left"} {formatCurrency(bag.estimated_remaining_cost, bag.currency, locale)}
-                        </span>
-                      )}
-                    </div>
+                    <p className="text-sm font-telemetry">
+                      {[
+                        formatCurrency(bag.price, bag.currency, locale),
+                        bagPerKg != null && `${formatCurrency(bagPerKg, bag.currency, locale)}/kg`,
+                        bagEstCup != null &&
+                          `~${formatCurrency(bagEstCup, bag.currency, locale)} ${isFr ? "la tasse" : "per cup"}`,
+                        bag.estimated_remaining_cost != null &&
+                          bag.status !== "finished" &&
+                          `${isFr ? "reste" : "left"} ${formatCurrency(bag.estimated_remaining_cost, bag.currency, locale)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   ) : (
                     <button
                       type="button"
@@ -505,15 +481,16 @@ export function CoffeeDetailPage() {
                     </button>
                   )}
 
-                  <div className="text-xs flex flex-wrap gap-x-2" style={{ color: "var(--text-muted)" }}>
-                    <span>{bag.extraction_count} shots</span>
-                    {bag.roast_date && (
-                      <span>
-                        · {isFr ? "Torréfié" : "Roasted"} {bag.roast_date}
-                      </span>
-                    )}
-                    {bag.lot_notes && <span>· {bag.lot_notes}</span>}
-                  </div>
+                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                    {[
+                      countLabel(isFr, bag.extraction_count, ["extraction", "extractions"], ["shot", "shots"]),
+                      bag.roast_date &&
+                        `${isFr ? "torréfié le" : "roasted"} ${new Date(`${bag.roast_date}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long" })}`,
+                      bag.lot_notes,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                 </Card>
               );
             })}
@@ -536,45 +513,47 @@ export function CoffeeDetailPage() {
             {t("extractions.emptyHistory")}
           </Card>
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <div className="surface-card rounded-2xl divide-y overflow-hidden">
             {extractions.map((shot) => {
               const shotCost = shot.direct_cost ?? shot.estimated_cost;
               return (
-                <Card key={shot.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div key={shot.id} className="px-5 py-4 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="font-telemetry text-sm font-medium flex flex-wrap gap-x-3 gap-y-0.5">
-                      <span>{shot.dose_g != null ? `${shot.dose_g}g` : "—"}</span>
-                      <span>→ {shot.yield_g != null ? `${shot.yield_g}g` : "—"}</span>
-                      <span>{shot.duration_s != null ? `${shot.duration_s}s` : "—"}</span>
-                      <span>{formatBrewRatio(shot.brew_ratio)}</span>
-                      {shot.grind_setting && (
-                        <span style={{ color: "var(--accent-warm)" }}>
-                          #{shot.grind_setting} {shot.grinder_unit_snapshot ?? ""}
-                        </span>
-                      )}
-                      {shotCost != null && (
-                        <span style={{ color: "var(--accent-sage)" }}>
-                          {formatCurrency(shotCost, shot.estimated_cost_currency || "EUR", locale)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                      {new Date(shot.extracted_at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}
-                      {shot.notes ? ` · ${shot.notes}` : ""}
-                    </div>
+                    <p className="font-telemetry font-semibold">
+                      {[
+                        `${formatNumber(shot.dose_g, locale)} → ${formatNumber(shot.yield_g, locale)} g`,
+                        shot.duration_s != null && `${formatNumber(shot.duration_s, locale)} s`,
+                        shot.brew_ratio != null && formatBrewRatio(shot.brew_ratio, locale),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                      {[
+                        new Date(shot.extracted_at).toLocaleDateString(locale, { day: "numeric", month: "long" }),
+                        shot.grind_setting &&
+                          `${isFr ? "mouture" : "grind"} ${shot.grind_setting} ${shot.grinder_unit_snapshot ?? ""}`.trim(),
+                        shotCost != null && formatCurrency(shotCost, shot.estimated_cost_currency || "EUR", locale),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {shot.notes && <p className="text-sm mt-1">{shot.notes}</p>}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {shot.tasting?.overall_rating != null && (
-                      <Badge tone="warm">
-                        <Star className="w-3 h-3 fill-current" />
-                        <span className="font-telemetry">{shot.tasting.overall_rating.toFixed(1)}</span>
-                      </Badge>
-                    )}
-                    <Button size="sm" variant="secondary" onClick={() => navigate(`/extract?from=${shot.id}`)}>
-                      {t("extractions.reproduce")}
+                  <div className="flex items-center gap-4 shrink-0">
+                    {shot.tasting?.overall_rating != null && <Rating value={shot.tasting.overall_rating} />}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="max-sm:w-10 max-sm:px-0"
+                      onClick={() => navigate(`/extract?from=${shot.id}`)}
+                      aria-label={t("extractions.reproduce")}
+                    >
+                      <Play className="w-3.5 h-3.5 sm:hidden" />
+                      <span className="max-sm:hidden">{t("extractions.reproduce")}</span>
                     </Button>
                   </div>
-                </Card>
+                </div>
               );
             })}
           </div>
@@ -582,23 +561,22 @@ export function CoffeeDetailPage() {
       </section>
 
       {/* Safe deletion notice */}
-      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-6 border-t">
+        <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
           {t("coffees.deleteWarning")}
         </p>
         <Button
-          variant="danger"
+          variant="secondary"
           size="sm"
+          style={{ color: "var(--danger)" }}
           onClick={() => {
-            if (window.confirm(t("app.confirmDelete"))) {
-              deleteCoffeeMutation.mutate();
-            }
+            askDelete(() => deleteCoffeeMutation.mutate());
           }}
         >
           <Trash2 className="w-4 h-4" />
           {t("app.delete")}
         </Button>
-      </Card>
+      </div>
 
       {/* Add / Edit bag modal */}
       <Modal
@@ -701,6 +679,7 @@ export function CoffeeDetailPage() {
           </div>
         </form>
       </Modal>
+      {confirmDialog}
     </div>
   );
 }

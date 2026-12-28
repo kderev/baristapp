@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.common_time import UtcDateTime
 
 # --- Recipes ---
 
@@ -75,7 +77,7 @@ class RecipeResponse(BaseModel):
     machine_id: str | None = None
     grinder_id: str | None = None
     source_extraction_id: str | None = None
-    created_at: datetime | None = None
+    created_at: UtcDateTime | None = None
 
 
 # --- Maintenance ---
@@ -99,7 +101,7 @@ class MaintenanceLogCreate(BaseModel):
     equipment_kind: Literal["machine", "grinder", "accessory", "general"] = "machine"
     equipment_id: str | None = Field(default=None, max_length=36)
     equipment_name_snapshot: str | None = Field(default=None, max_length=200)
-    performed_at: datetime | None = None
+    performed_at: UtcDateTime | None = None
     next_due_date: date | None = None
     notes: str | None = Field(default=None, max_length=2000)
 
@@ -113,7 +115,7 @@ class MaintenanceScheduleStatus(BaseModel):
     equipment_name_snapshot: str | None
     interval_days: int | None
     interval_extractions: int | None
-    last_performed_at: datetime | None
+    last_performed_at: UtcDateTime | None
     notes: str | None
     days_since_last: int | None
     extractions_since_last: int
@@ -131,7 +133,7 @@ class MaintenanceLogResponse(BaseModel):
     equipment_kind: str
     equipment_id: str | None
     equipment_name_snapshot: str | None
-    performed_at: datetime
+    performed_at: UtcDateTime
     next_due_date: date | None
     notes: str | None
 

@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     _cached_secret_key: str | None = PrivateAttr(default=None)
 
     app_name: str = "BaristApp"
-    app_version: str = "1.2.4"
+    app_version: str = "1.3.0"
     environment: str = Field(default="production")
 
     # Persistence

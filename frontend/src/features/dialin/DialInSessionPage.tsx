@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Award, Check, Pause, Play, Plus, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, Check, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatBrewRatio } from "@/lib/calculations";
 import { useI18n } from "@/i18n";
@@ -16,6 +16,9 @@ import {
   Select,
   Skeleton,
   Textarea,
+  Rating,
+  Stat,
+  useConfirm,
 } from "@/components/ui/Primitives";
 import { ExtractionTimer } from "@/components/timer/ExtractionTimer";
 import { RecommendationCard } from "@/components/recommendations/RecommendationCard";
@@ -24,6 +27,7 @@ export function DialInSessionPage() {
   const { id = "" } = useParams();
   const { t } = useI18n();
   const { notify } = useToast();
+  const [askDelete, confirmDialog] = useConfirm();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -161,9 +165,18 @@ export function DialInSessionPage() {
     });
   };
 
+  const variableLabels: Record<string, string> = {
+    grind_setting: t("extractions.fields.grindSetting"),
+    yield_g: t("extractions.fields.yield"),
+    dose_g: t("extractions.fields.dose"),
+    duration_s: t("extractions.fields.duration"),
+    puck_prep: t("recommendations.variables.puck_prep"),
+    temperature: t("extractions.fields.temperature"),
+  };
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/dial-in"
           className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
@@ -172,14 +185,14 @@ export function DialInSessionPage() {
           <ArrowLeft className="w-4 h-4" />
           {t("dialIn.title")}
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {session.status === "active" && (
             <Button
               size="sm"
               variant="secondary"
               onClick={() => updateSessionMutation.mutate({ status: "paused" })}
             >
-              <Pause className="w-3.5 h-3.5" />
+              <Pause className="max-sm:hidden w-3.5 h-3.5" />
               {t("dialIn.pauseSession")}
             </Button>
           )}
@@ -189,7 +202,7 @@ export function DialInSessionPage() {
               variant="secondary"
               onClick={() => updateSessionMutation.mutate({ status: "active" })}
             >
-              <Play className="w-3.5 h-3.5" />
+              <Play className="max-sm:hidden w-3.5 h-3.5" />
               {t("dialIn.resumeSession")}
             </Button>
           )}
@@ -198,7 +211,7 @@ export function DialInSessionPage() {
               size="sm"
               onClick={() => updateSessionMutation.mutate({ status: "completed" })}
             >
-              <Check className="w-3.5 h-3.5" />
+              <Check className="max-sm:hidden w-3.5 h-3.5" />
               {t("dialIn.completeSession")}
             </Button>
           )}
@@ -213,7 +226,7 @@ export function DialInSessionPage() {
           </Badge>
           <Badge>{t(`extractions.methods.${session.method}`)}</Badge>
         </div>
-        <h1 className="font-editorial text-3xl font-semibold">
+        <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">
           {session.coffee_name_snapshot || t("dialIn.title")}
         </h1>
         {session.goal_notes && (
@@ -221,10 +234,10 @@ export function DialInSessionPage() {
             {session.goal_notes}
           </p>
         )}
-        <div className="text-xs font-telemetry flex flex-wrap gap-3 pt-2 border-t" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+        <div className="text-sm font-telemetry flex flex-wrap gap-3 pt-2 border-t" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
           <span>
-            {t("dialIn.baseline")}: {session.starting_dose_g ?? "—"}g → {session.starting_yield_g ?? "—"}g
-            {session.starting_grind_setting ? ` · #${session.starting_grind_setting}` : ""}
+            {t("dialIn.baseline")}: {session.starting_dose_g ?? "—"} → {session.starting_yield_g ?? "—"} g
+            {session.starting_grind_setting ? ` · ${t("extractions.fields.grindSetting").toLowerCase()} ${session.starting_grind_setting}` : ""}
           </span>
         </div>
       </Card>
@@ -363,12 +376,12 @@ export function DialInSessionPage() {
               const rating = ext?.tasting?.overall_rating ?? null;
               const isRef = Boolean(ext && session.reference_extraction_id === ext.id);
               return (
-                <Card key={step.id} className="p-4 flex flex-col gap-3">
+                <Card key={step.id} className="flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone="neutral">#{step.step_number}</Badge>
-                      {step.variable_changed && (
-                        <Badge tone="warm">{step.variable_changed}</Badge>
+                      {step.variable_changed && step.variable_changed !== "baseline" && (
+                        <Badge tone="warm">{variableLabels[step.variable_changed] ?? step.variable_changed}</Badge>
                       )}
                       {isRef && (
                         <Badge tone="olive">
@@ -377,44 +390,27 @@ export function DialInSessionPage() {
                         </Badge>
                       )}
                     </div>
-                    {rating != null && (
-                      <Badge tone={rating >= 8 ? "olive" : "warm"}>
-                        <Star className="w-3 h-3 fill-current" />
-                        <span className="font-telemetry">{rating.toFixed(1)}/10</span>
-                      </Badge>
-                    )}
+                    {rating != null && <Rating value={rating} outOf />}
                   </div>
 
                   {step.change_notes && (
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                       {step.change_notes}
                     </p>
                   )}
 
                   {ext && (
                     <>
-                      <div className="font-telemetry text-xs flex flex-wrap gap-x-4 gap-y-1">
-                        <span>Dose: <strong>{ext.dose_g ?? "—"}g</strong></span>
-                        <span>Out: <strong>{ext.yield_g ?? "—"}g</strong></span>
-                        <span>Time: <strong>{ext.duration_s ?? "—"}s</strong></span>
-                        <span>Ratio: <strong>{formatBrewRatio(ext.brew_ratio)}</strong></span>
-                        <span>Grind: <strong>{ext.grind_setting ?? "—"}</strong></span>
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-x-4 gap-y-3">
+                        <Stat label={t("extractions.fields.dose").split(" ")[0]} value={ext.dose_g != null ? `${ext.dose_g} g` : "—"} />
+                        <Stat label={t("extractions.fields.yield").split(" ")[0]} value={ext.yield_g != null ? `${ext.yield_g} g` : "—"} />
+                        <Stat label={t("extractions.fields.duration").split(" ")[0]} value={ext.duration_s != null ? `${ext.duration_s} s` : "—"} />
+                        <Stat label={t("extractions.computed.ratio")} value={formatBrewRatio(ext.brew_ratio)} />
+                        <Stat label={t("extractions.fields.grindSetting")} value={ext.grind_setting ?? "—"} />
                       </div>
 
-                      {rating != null && (
-                        <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${Math.min(100, rating * 10)}%`,
-                              backgroundColor: rating >= 8 ? "var(--accent-primary)" : "var(--accent-warm)",
-                            }}
-                          />
-                        </div>
-                      )}
-
                       {!isRef && (
-                        <div className="flex justify-end pt-1">
+                        <div className="flex">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -444,13 +440,14 @@ export function DialInSessionPage() {
           size="sm"
           variant="ghost"
           onClick={() => {
-            if (window.confirm(t("app.confirmDelete"))) deleteSessionMutation.mutate();
+            askDelete(() => deleteSessionMutation.mutate());
           }}
         >
           <Trash2 className="w-4 h-4" />
           {t("app.delete")}
         </Button>
       </div>
+      {confirmDialog}
     </div>
   );
 }

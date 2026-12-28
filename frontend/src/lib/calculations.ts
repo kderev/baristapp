@@ -12,10 +12,16 @@ export function computeBrewRatio(doseG: number | null | undefined, yieldG: numbe
   return Math.round((yieldG / doseG) * 100) / 100;
 }
 
-export function formatBrewRatio(ratio: number | null | undefined): string {
+/** Up to two decimals, with the decimal mark of the language. */
+export function formatNumber(value: number | null | undefined, locale = "fr"): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", { maximumFractionDigits: 2 }).format(value);
+}
+
+export function formatBrewRatio(ratio: number | null | undefined, locale = "en"): string {
   if (ratio == null || !Number.isFinite(ratio) || ratio <= 0) return "—";
   const rounded = Number.isInteger(ratio) ? ratio.toFixed(0) : ratio.toFixed(1).replace(/\.0$/, "");
-  return `1:${rounded}`;
+  return `1:${locale === "en" ? rounded : rounded.replace(".", ",")}`;
 }
 
 export function computeAvgFlowRate(yieldG: number | null | undefined, durationS: number | null | undefined): number | null {

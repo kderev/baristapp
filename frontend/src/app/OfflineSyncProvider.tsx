@@ -10,6 +10,7 @@ import {
   type QueuedExtraction,
 } from "@/lib/offlineDb";
 import { useAuth } from "@/app/AuthProvider";
+import { countLabel } from "@/lib/plural";
 import { useI18n } from "@/i18n";
 
 interface OfflineSyncContextValue {
@@ -160,8 +161,8 @@ export function OfflineSyncProvider({ children }: { children: React.ReactNode })
           {userPending.length > 0 && (
             <span className="font-telemetry">
               {isFr
-                ? `${userPending.length} extraction(s) non synchronisée(s)`
-                : `${userPending.length} unsynced extraction(s)`}
+                ? countLabel(true, userPending.length, ["extraction non synchronisée", "extractions non synchronisées"], ["", ""])
+                : countLabel(false, userPending.length, ["", ""], ["unsynced extraction", "unsynced extractions"])}
             </span>
           )}
           {firstFailed?.lastError && (

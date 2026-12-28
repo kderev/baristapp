@@ -5,14 +5,11 @@ import {
   AlertTriangle,
   Coffee,
   Download,
-  PiggyBank,
   Plus,
   RefreshCw,
   Scale,
   Sparkles,
-  Target,
   Trash2,
-  TrendingUp,
   Wallet,
 } from "lucide-react";
 import {
@@ -29,6 +26,7 @@ import {
 } from "recharts";
 import { api, getUploadUrl } from "@/lib/api";
 import { formatCurrency } from "@/lib/calculations";
+import { countLabel } from "@/lib/plural";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -42,6 +40,7 @@ import {
   Select,
   Skeleton,
   Textarea,
+  Tabs,
 } from "@/components/ui/Primitives";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 
@@ -49,7 +48,7 @@ type BudgetTab = "overview" | "expenses" | "cafe_roi" | "goals";
 type PeriodKey = "week" | "month" | "quarter" | "year" | "all" | "custom";
 
 const CATEGORY_COLORS: Record<string, string> = {
-  coffee_beans: "#B5612C",
+  coffee_beans: "var(--accent-warm)",
   machine: "#1C1511",
   grinder: "#5C6B4D",
   accessory: "#DF9E64",
@@ -181,8 +180,8 @@ export function BudgetPage() {
       invalidateBudget();
       notify(
         isFr
-          ? `Synchronisation terminée : ${res.synced_bags} paquet(s) et ${res.synced_equipment} équipement(s) importés.`
-          : `Synced ${res.synced_bags} coffee bag(s) and ${res.synced_equipment} equipment item(s).`
+          ? `Synchronisation terminée : ${countLabel(true, res.synced_bags, ["paquet", "paquets"], ["", ""])}, ${countLabel(true, res.synced_equipment, ["équipement", "équipements"], ["", ""])}.`
+          : `Synced ${countLabel(false, res.synced_bags, ["", ""], ["coffee bag", "coffee bags"])} and ${countLabel(false, res.synced_equipment, ["", ""], ["equipment item", "equipment items"])}.`
       );
     },
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
@@ -330,14 +329,11 @@ export function BudgetPage() {
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="eyebrow" style={{ color: "var(--accent-sage)" }}>
-            {isFr ? "Gestion financière" : "Financial clarity"}
-          </p>
-          <h1 className="font-editorial text-3xl sm:text-4xl font-medium mt-1">Coffee Budget</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">Coffee Budget</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
             {isFr
-              ? "Suivez le coût réel de chaque tasse, vos achats et vos économies face aux coffee shops."
-              : "Track real cost per cup, purchases, equipment amortization, and coffee-shop savings."}
+              ? "Vos achats et le coût réel de chaque tasse."
+              : "Your purchases and the real cost of every cup."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -372,36 +368,21 @@ export function BudgetPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
-        {(
-          [
-            ["overview", isFr ? "Tableau de bord" : "Dashboard", TrendingUp],
-            ["expenses", isFr ? `Dépenses (${expenses.length})` : `Expenses (${expenses.length})`, Wallet],
-            ["cafe_roi", isFr ? "Coffee Shop & ROI" : "Coffee Shop & ROI", PiggyBank],
-            ["goals", isFr ? "Budget & Export" : "Budget & Export", Target],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer border"
-            style={{
-              backgroundColor: tab === key ? "var(--accent-primary)" : "var(--bg-surface)",
-              color: tab === key ? "var(--accent-primary-fg)" : "var(--text-secondary)",
-              borderColor: tab === key ? "var(--accent-primary)" : "var(--border-subtle)",
-            }}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+        ["overview", isFr ? "Tableau de bord" : "Dashboard"],
+        ["expenses", isFr ? `Dépenses (${expenses.length})` : `Expenses (${expenses.length})`],
+        ["cafe_roi", isFr ? "Coffee Shop & ROI" : "Coffee Shop & ROI"],
+        ["goals", isFr ? "Budget & Export" : "Budget & Export"],
+        ]}
+      />
 
       {/* Period & Amortization Controls on Dashboard */}
       {tab === "overview" && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="chip-row">
             {(
               [
                 ["week", isFr ? "Semaine" : "Week"],
@@ -416,7 +397,7 @@ export function BudgetPage() {
                 key={k}
                 type="button"
                 onClick={() => setPeriod(k)}
-                className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+                className="px-3.5 min-h-10 rounded-full text-sm font-medium border cursor-pointer"
                 style={{
                   backgroundColor: period === k ? "var(--accent-warm-soft)" : "var(--bg-surface)",
                   color: period === k ? "var(--accent-warm)" : "var(--text-secondary)",
@@ -502,14 +483,14 @@ export function BudgetPage() {
                     className={`px-4 sm:px-5 py-4 ${idx >= 2 ? "border-t lg:border-t-0" : ""} ${idx % 2 === 1 ? "border-l" : ""} ${idx > 0 ? "lg:border-l" : ""}`}
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
-                    <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                       {item.label}
                     </div>
                     <div className="font-telemetry text-xl sm:text-2xl font-semibold mt-1 tracking-tight">
                       {item.value}
                     </div>
                     {item.sub && (
-                      <div className="text-[11px] mt-1 font-telemetry" style={{ color: "var(--text-secondary)" }}>
+                      <div className="text-xs mt-1 font-telemetry" style={{ color: "var(--text-secondary)" }}>
                         {item.sub}
                       </div>
                     )}
@@ -573,17 +554,14 @@ export function BudgetPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Coffee className="w-4 h-4" style={{ color: "var(--accent-warm)" }} />
-                    <h2 className="font-editorial text-xl font-medium">
+                    <h2 className="font-editorial text-xl font-semibold">
                       {isFr ? "Prix & coût par café" : "Price & cost per coffee"}
                     </h2>
                   </div>
-                  <Badge tone="neutral" className="font-telemetry">
-                    {coffeePrices.length} {isFr ? "café(s) chiffré(s)" : "priced coffee(s)"}
-                  </Badge>
                 </div>
 
                 {coffeePrices.length === 0 ? (
-                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
                     {isFr
                       ? "Renseignez le prix et le poids de vos paquets dans Mes cafés pour comparer le prix au kilo et le coût par tasse de chaque café."
                       : "Enter bag prices and weights in My coffees to compare price per kg and cup cost across your beans."}
@@ -612,8 +590,8 @@ export function BudgetPage() {
                               {[
                                 c.roaster,
                                 c.origin,
-                                `${c.bags_count} ${isFr ? "lot(s)" : "bag(s)"}`,
-                                c.cups > 0 ? `${c.cups} ${isFr ? "tasse(s)" : "cup(s)"}` : null,
+                                countLabel(isFr, c.bags_count, ["paquet", "paquets"], ["bag", "bags"]),
+                                c.cups > 0 ? countLabel(isFr, c.cups, ["tasse", "tasses"], ["cup", "cups"]) : null,
                                 c.avg_rating != null ? `★ ${c.avg_rating}/10` : null,
                               ]
                                 .filter(Boolean)
@@ -626,27 +604,27 @@ export function BudgetPage() {
                               <div className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
                                 {formatCurrency(c.latest_bag_price, cCur, locale)}
                               </div>
-                              <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                                 {c.latest_bag_weight_g ? `${c.latest_bag_weight_g} g` : isFr ? "paquet" : "bag"}
                               </div>
                             </div>
                             <div className="sm:text-right">
-                              <div className="font-semibold text-sm" style={{ color: "var(--accent-warm)" }}>
+                              <div className="font-semibold text-sm">
                                 {c.price_per_kg != null
-                                  ? `${formatCurrency(c.price_per_kg, cCur, locale)}/kg`
+                                  ? `${formatCurrency(c.price_per_kg, cCur, locale)}`
                                   : "—"}
                               </div>
-                              <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                                 {isFr ? "au kilo" : "per kg"}
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="font-semibold text-sm" style={{ color: "var(--accent-sage)" }}>
+                              <div className="font-semibold text-sm">
                                 {cupValue != null
                                   ? `${isEstCup ? "~" : ""}${formatCurrency(cupValue, cCur, locale)}`
                                   : "—"}
                               </div>
-                              <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                                 {isEstCup
                                   ? isFr
                                     ? "est. 18 g"
@@ -668,13 +646,13 @@ export function BudgetPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <Card className="flex flex-col gap-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-editorial text-xl font-medium">
+                    <h2 className="font-editorial text-xl font-semibold">
                       {isFr ? "Évolution des dépenses" : "Spending trend"}
                     </h2>
                     <Badge tone="neutral">{formatCurrency(kpis.period_spend ?? 0, cur, locale)}</Badge>
                   </div>
                   {spendSeries.length === 0 ? (
-                    <p className="text-xs py-12 text-center" style={{ color: "var(--text-muted)" }}>
+                    <p className="text-sm py-12 text-center" style={{ color: "var(--text-muted)" }}>
                       {isFr
                         ? "Enregistrez un achat ou ajoutez le prix de vos paquets pour visualiser l'évolution."
                         : "Log an expense or coffee bag price to chart spending over time."}
@@ -684,8 +662,8 @@ export function BudgetPage() {
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={spendSeries}>
                           <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                          <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
-                          <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
+                          <XAxis dataKey="month" tick={{ fontSize: 13, fill: "var(--text-muted)" }} />
+                          <YAxis tick={{ fontSize: 13, fill: "var(--text-muted)" }} />
                           <Tooltip
                             cursor={{ fill: "rgba(181, 97, 44, 0.14)" }}
                             formatter={(value: unknown) => [
@@ -697,12 +675,12 @@ export function BudgetPage() {
                               borderColor: "var(--border-strong)",
                               color: "var(--text-primary)",
                               borderRadius: 12,
-                              fontSize: 12,
+                              fontSize: 14,
                             }}
                             labelStyle={{ color: "var(--text-secondary)" }}
                             itemStyle={{ color: "var(--text-primary)" }}
                           />
-                          <Bar dataKey="amount" fill="#B5612C" radius={[6, 6, 0, 0]} />
+                          <Bar dataKey="amount" maxBarSize={56} fill="var(--accent-warm)" radius={[6, 6, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -710,11 +688,11 @@ export function BudgetPage() {
                 </Card>
 
                 <Card className="flex flex-col gap-3">
-                  <h2 className="font-editorial text-xl font-medium">
+                  <h2 className="font-editorial text-xl font-semibold">
                     {isFr ? "Répartition par catégorie" : "Category breakdown"}
                   </h2>
                   {categoryBreakdown.length === 0 ? (
-                    <p className="text-xs py-12 text-center" style={{ color: "var(--text-muted)" }}>
+                    <p className="text-sm py-12 text-center" style={{ color: "var(--text-muted)" }}>
                       {isFr ? "Aucune dépense sur cette période." : "No expenses in this period."}
                     </p>
                   ) : (
@@ -747,7 +725,7 @@ export function BudgetPage() {
                                 borderColor: "var(--border-strong)",
                                 color: "var(--text-primary)",
                                 borderRadius: 12,
-                                fontSize: 12,
+                                fontSize: 14,
                               }}
                               itemStyle={{ color: "var(--text-primary)" }}
                             />
@@ -780,12 +758,12 @@ export function BudgetPage() {
                 <Card className="flex flex-col gap-3">
                   <div className="flex items-center gap-2">
                     <Scale className="w-4 h-4" style={{ color: "var(--accent-warm)" }} />
-                    <h2 className="font-editorial text-xl font-medium">
+                    <h2 className="font-editorial text-xl font-semibold">
                       {isFr ? "Meilleur rapport qualité-prix (cafés)" : "Best value coffees"}
                     </h2>
                   </div>
                   {bestCoffees.length === 0 ? (
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                       {isFr
                         ? "Notez vos extractions avec un paquet chiffré pour classer vos meilleurs rapports plaisir-prix."
                         : "Rate extractions from priced bags to rank your top value-for-money coffees."}
@@ -815,12 +793,12 @@ export function BudgetPage() {
                 <Card className="flex flex-col gap-3">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4" style={{ color: "var(--accent-sage)" }} />
-                    <h2 className="font-editorial text-xl font-medium">
+                    <h2 className="font-editorial text-xl font-semibold">
                       {isFr ? "Rapport qualité-prix par origine" : "Value by origin"}
                     </h2>
                   </div>
                   {bestOrigins.length === 0 ? (
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                       {isFr
                         ? "Renseignez le pays d'origine de vos cafés pour comparer le rapport qualité-prix entre terroirs."
                         : "Add origin countries on your coffees to compare value across producing regions."}
@@ -972,13 +950,13 @@ export function BudgetPage() {
               <section className="surface-hero rounded-3xl p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: "#DF9E64" }}>
+                    <span className="text-xs font-semibold" style={{ color: "#DF9E64" }}>
                       {isFr ? "Économies estimées à domicile" : "Estimated home brewing savings"}
                     </span>
                     <div className="font-telemetry text-3xl sm:text-4xl font-semibold mt-2">
                       {formatCurrency(cafe.all_time_savings ?? 0, cur, locale)}
                     </div>
-                    <p className="text-xs mt-1" style={{ color: "var(--text-on-espresso-muted)" }}>
+                    <p className="text-sm mt-1" style={{ color: "var(--text-on-espresso-muted)" }}>
                       {isFr
                         ? `Sur la période active : ${formatCurrency(cafe.savings_direct_period ?? 0, cur, locale)} économisés (${cafe.comparable_cups_period ?? 0} boissons chiffrées comparées à ${formatCurrency(cafe.cafe_equivalent_period ?? 0, cur, locale)} en coffee shop).`
                         : `Current period: ${formatCurrency(cafe.savings_direct_period ?? 0, cur, locale)} saved (${cafe.comparable_cups_period ?? 0} costed cups vs ${formatCurrency(cafe.cafe_equivalent_period ?? 0, cur, locale)} at cafés).`}
@@ -986,7 +964,7 @@ export function BudgetPage() {
                   </div>
                   {cafe.avg_saving_per_cup != null && (
                     <div className="rounded-2xl px-4 py-3 bg-white/8 border border-white/15">
-                      <div className="text-[11px]" style={{ color: "var(--text-on-espresso-muted)" }}>
+                      <div className="text-xs" style={{ color: "var(--text-on-espresso-muted)" }}>
                         {isFr ? "Économie moyenne / tasse" : "Avg saving / cup"}
                       </div>
                       <div className="font-telemetry text-xl font-semibold text-[#DF9E64]">
@@ -1022,10 +1000,10 @@ export function BudgetPage() {
               <Card className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-editorial text-xl font-medium">
+                    <h2 className="font-editorial text-xl font-semibold">
                       {isFr ? "Rentabilisation du matériel" : "Equipment break-even ROI"}
                     </h2>
-                    <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
                       {isFr
                         ? "Estimation du nombre de tasses nécessaires pour amortir chaque machine ou moulin."
                         : "Estimated cups required to break even on each espresso machine or grinder."}
@@ -1034,7 +1012,7 @@ export function BudgetPage() {
                 </div>
 
                 {equipmentRoi.length === 0 ? (
-                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                     {isFr
                       ? "Renseignez le prix d'achat de votre machine ou de votre moulin (dans Matériel ou dans Dépenses) pour suivre son amortissement."
                       : "Enter a purchase price on your machine or grinder (in Equipment or Expenses) to track break-even progress."}
@@ -1092,10 +1070,10 @@ export function BudgetPage() {
 
               {/* Customizable Coffee Shop Prices */}
               <Card>
-                <h2 className="font-editorial text-xl font-medium mb-1">
+                <h2 className="font-editorial text-xl font-semibold mb-1">
                   {isFr ? "Prix moyens en coffee shop" : "Coffee shop benchmark prices"}
                 </h2>
-                <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm mb-4" style={{ color: "var(--text-secondary)" }}>
                   {isFr
                     ? "Personnalisez le tarif habituel de vos boissons à l'extérieur (y compris vos boissons personnalisées)."
                     : "Customize typical café prices in your area, including your own custom drinks."}
@@ -1167,7 +1145,7 @@ export function BudgetPage() {
           {tab === "goals" && (
             <div className="flex flex-col gap-6">
               <Card>
-                <h2 className="font-editorial text-xl font-medium mb-4">
+                <h2 className="font-editorial text-xl font-semibold mb-4">
                   {isFr ? "Objectifs budgétaires & paramètres de calcul" : "Budget targets & cost settings"}
                 </h2>
                 <form onSubmit={handleSaveSettings} className="flex flex-col gap-4">
@@ -1273,10 +1251,10 @@ export function BudgetPage() {
               {/* CSV Exports */}
               <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="font-editorial text-xl font-medium">
+                  <h2 className="font-editorial text-xl font-semibold">
                     {isFr ? "Exporter vos données financières (CSV)" : "Export financial data (CSV)"}
                   </h2>
-                  <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+                  <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
                     {isFr
                       ? "Téléchargez le journal complet de vos dépenses ou le résumé statistique compatible Excel / LibreOffice."
                       : "Download your full expenses ledger or summary report ready for spreadsheets."}
@@ -1315,7 +1293,7 @@ export function BudgetPage() {
               {/* Budget History */}
               {budgetHistory.length > 0 && (
                 <Card className="flex flex-col gap-3">
-                  <h2 className="font-editorial text-xl font-medium">
+                  <h2 className="font-editorial text-xl font-semibold">
                     {isFr ? "Historique des budgets" : "Budget history"}
                   </h2>
                   <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>

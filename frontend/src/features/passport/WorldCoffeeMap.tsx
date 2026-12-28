@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/plural";
 import { useState } from "react";
 import { Star } from "lucide-react";
 
@@ -83,7 +84,7 @@ export function WorldCoffeeMap({
           ))}
         </div>
 
-        <div className="flex items-center gap-4 text-[11px]" style={{ color: "var(--text-secondary)" }}>
+        <div className="flex items-center gap-4 text-xs" style={{ color: "var(--text-secondary)" }}>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-full" style={{ backgroundColor: "var(--accent-warm)" }} />
             {isFr ? "Dégusté" : "Tasted"}
@@ -242,7 +243,7 @@ export function WorldCoffeeMap({
               </div>
               <div className="flex items-center gap-3 font-telemetry">
                 <span>
-                  {hovered.extraction_count} {isFr ? "dégustation(s)" : "tasting(s)"}
+                  {countLabel(isFr, hovered.extraction_count, ["dégustation", "dégustations"], ["tasting", "tastings"])}
                 </span>
                 {hovered.avg_rating != null && (
                   <span className="inline-flex items-center gap-1" style={{ color: "var(--accent-warm)" }}>

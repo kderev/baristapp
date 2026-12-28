@@ -3,21 +3,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Award,
-  BookOpen,
   Bot,
   CheckCircle2,
+  Circle,
   FlaskConical,
   Globe,
-  GraduationCap,
   Play,
   RotateCcw,
   Sparkles,
-  Trophy,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { countLabel } from "@/lib/plural";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Badge, Button, Card, Field, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/Primitives";
+import { Badge, Button, Card, Field, Input, Modal, Select, Skeleton, Textarea, Tabs } from "@/components/ui/Primitives";
 import { AcademyDiagram } from "./AcademyDiagrams";
 
 type AcademyTab = "curriculum" | "missions" | "certificates" | "tutor";
@@ -197,24 +196,21 @@ export function AcademyPage() {
       <section className="surface-hero rounded-3xl p-6 sm:p-7 flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: "#DF9E64" }}>
-              {isFr ? "Plateforme d'apprentissage barista" : "Interactive barista learning"}
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-4xl font-medium mt-1">Coffee Academy</h1>
-            <p className="text-xs sm:text-sm mt-1 max-w-xl" style={{ color: "var(--text-on-espresso-muted)" }}>
+            <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">Coffee Academy</h1>
+            <p className="text-sm mt-1 max-w-xl" style={{ color: "var(--text-on-espresso-muted)" }}>
               {isFr
-                ? "6 niveaux progressifs (40 cours détaillés), quiz variés, répétition espacée et missions pratiques reliées à votre journal d'extraction."
-                : "6 structured levels (40 in-depth lessons), multi-format quizzes, spaced repetition, and hands-on lab missions linked to your brew journal."}
+                ? "Des leçons courtes et des missions pratiques reliées à votre journal."
+                : "Short lessons and hands-on missions linked to your brew journal."}
             </p>
           </div>
-          <div className="rounded-2xl px-4 py-3 bg-white/8 border border-white/15 shrink-0">
-            <div className="text-[11px]" style={{ color: "var(--text-on-espresso-muted)" }}>
+          <div className="shrink-0 sm:text-right">
+            <div className="text-xs" style={{ color: "var(--text-on-espresso-muted)" }}>
               {rank.title || (isFr ? "Apprenti Barista" : "Barista Apprentice")}
             </div>
-            <div className="font-telemetry text-2xl font-semibold text-[#DF9E64]">
+            <div className="font-editorial text-3xl font-medium font-telemetry">
               {rank.total_xp ?? 0} XP
             </div>
-            <div className="text-[11px]" style={{ color: "var(--text-on-espresso-muted)" }}>
+            <div className="text-xs" style={{ color: "var(--text-on-espresso-muted)" }}>
               {d.completed_lessons ?? 0} / {d.total_lessons ?? 40} {isFr ? "leçons" : "lessons"} ({d.completion_pct ?? 0}%)
             </div>
           </div>
@@ -228,7 +224,7 @@ export function AcademyPage() {
               style={{ width: `${rank.progress_pct ?? 0}%`, backgroundColor: "#7EA988" }}
             />
           </div>
-          <div className="flex flex-wrap justify-between gap-2 text-[11px]" style={{ color: "var(--text-on-espresso-muted)" }}>
+          <div className="flex flex-wrap justify-between gap-2 text-xs" style={{ color: "var(--text-on-espresso-muted)" }}>
             <span>
               {rank.next_rank_title
                 ? isFr
@@ -255,16 +251,16 @@ export function AcademyPage() {
       {dueReviews.length > 0 && (
         <div
           className="surface-card rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          style={{ borderLeft: "3px solid var(--accent-warm)" }}
+          style={{ backgroundColor: "var(--accent-warm-soft)", borderColor: "transparent" }}
         >
           <div>
             <div className="eyebrow" style={{ color: "var(--accent-warm)" }}>
               {isFr ? "Répétition espacée — Révision conseillée" : "Spaced Repetition — Review Due"}
             </div>
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
               {isFr
-                ? `${dueReviews.length} notion(s) prête(s) à être consolidée(s) : ${dueReviews[0].title}`
-                : `${dueReviews.length} concept(s) ready for quick reinforcement: ${dueReviews[0].title}`}
+                ? `${countLabel(true, dueReviews.length, ["notion à consolider", "notions à consolider"], ["", ""])} : ${dueReviews[0].title}`
+                : `${countLabel(false, dueReviews.length, ["", ""], ["concept to refresh", "concepts to refresh"])}: ${dueReviews[0].title}`}
             </p>
           </div>
           <Button
@@ -282,31 +278,16 @@ export function AcademyPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
-        {(
-          [
-            ["curriculum", isFr ? "Parcours (6 niveaux)" : "Curriculum (6 levels)", GraduationCap],
-            ["missions", isFr ? `Missions pratiques (${missions.length})` : `Hands-on Labs (${missions.length})`, FlaskConical],
-            ["certificates", isFr ? "Succès & Certificats" : "Badges & Certificates", Trophy],
-            ["tutor", isFr ? "Tuteur pédagogique" : "Learning Coach", Bot],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer border"
-            style={{
-              backgroundColor: tab === key ? "var(--accent-primary)" : "var(--bg-surface)",
-              color: tab === key ? "var(--accent-primary-fg)" : "var(--text-secondary)",
-              borderColor: tab === key ? "var(--accent-primary)" : "var(--border-subtle)",
-            }}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+        ["curriculum", isFr ? "Parcours (6 niveaux)" : "Curriculum (6 levels)"],
+        ["missions", isFr ? `Missions pratiques (${missions.length})` : `Hands-on Labs (${missions.length})`],
+        ["certificates", isFr ? "Succès & Certificats" : "Badges & Certificates"],
+        ["tutor", isFr ? "Tuteur pédagogique" : "Learning Coach"],
+        ]}
+      />
 
       {isLoading ? (
         <Skeleton className="h-72 w-full" />
@@ -316,12 +297,12 @@ export function AcademyPage() {
           {tab === "curriculum" && (
             <div className="flex flex-col gap-6">
               {/* Level Filter Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="chip-row">
                   <button
                     type="button"
                     onClick={() => setSelectedLevel(0)}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+                    className="px-3.5 min-h-10 rounded-full text-sm font-medium border cursor-pointer"
                     style={{
                       backgroundColor: selectedLevel === 0 ? "var(--accent-warm-soft)" : "var(--bg-surface)",
                       color: selectedLevel === 0 ? "var(--accent-warm)" : "var(--text-secondary)",
@@ -335,7 +316,7 @@ export function AcademyPage() {
                       key={lvl.level}
                       type="button"
                       onClick={() => setSelectedLevel(lvl.level)}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+                      className="px-3.5 min-h-10 rounded-full text-sm font-medium border cursor-pointer"
                       style={{
                         backgroundColor: selectedLevel === lvl.level ? "var(--accent-warm-soft)" : "var(--bg-surface)",
                         color: selectedLevel === lvl.level ? "var(--accent-warm)" : "var(--text-secondary)",
@@ -353,7 +334,7 @@ export function AcademyPage() {
                   onChange={(e) =>
                     updateGoalMutation.mutate(e.target.value ? parseInt(e.target.value, 10) : null)
                   }
-                  className="w-auto min-h-9 py-1.5 text-xs"
+                  className="w-full sm:w-64"
                 >
                   <option value="">{isFr ? "Objectif hebdo : aucun" : "Weekly goal: none"}</option>
                   <option value="2">{isFr ? "2 leçons / semaine" : "2 lessons / week"}</option>
@@ -369,8 +350,8 @@ export function AcademyPage() {
                   <section key={lvl.level} className="flex flex-col gap-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <h2 className="font-editorial text-2xl font-medium">{lvl.title}</h2>
-                        <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                        <h2 className="font-editorial text-2xl font-semibold">{lvl.title}</h2>
+                        <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
                           {lvl.subtitle}
                         </p>
                       </div>
@@ -380,7 +361,7 @@ export function AcademyPage() {
                         </Badge>
                         <Button
                           size="sm"
-                          variant={lvl.exam_passed ? "secondary" : "warm"}
+                          variant="secondary"
                           onClick={() => setExamLevel(lvl.level)}
                         >
                           <Award className="w-3.5 h-3.5" />
@@ -405,61 +386,42 @@ export function AcademyPage() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div className="surface-card rounded-2xl divide-y overflow-hidden">
                       {lvlLessons.map((lesson) => (
-                        <Card
+                        <button
                           key={lesson.slug}
+                          type="button"
                           onClick={() => openLesson(lesson)}
-                          className="p-4 sm:p-5 flex flex-col gap-2.5"
+                          className="w-full text-left flex items-start gap-4 px-5 py-4 cursor-pointer hover:bg-[var(--bg-subtle)]/55"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge tone="neutral">{lesson.duration_min} min</Badge>
-                              {lesson.recommended_reason && (
-                                <Badge tone="warm">
-                                  <Sparkles className="w-3 h-3" />
-                                  {isFr ? "Suggéré" : "Suggested"}
-                                </Badge>
-                              )}
-                              {lesson.due_for_review && (
-                                <Badge tone="danger">
-                                  {isFr ? "À réviser" : "Review"}
-                                </Badge>
-                              )}
-                              {lesson.suggested_origin && !lesson.suggested_origin.discovered && (
-                                <Badge tone="olive">
-                                  {lesson.suggested_origin.flag} {lesson.suggested_origin.name}
-                                </Badge>
-                              )}
-                            </div>
-                            {lesson.completed && (
-                              <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: "var(--accent-sage)" }} />
+                          <span className="mt-0.5 shrink-0">
+                            {lesson.completed ? (
+                              <CheckCircle2 className="w-5 h-5" style={{ color: "var(--accent-sage)" }} />
+                            ) : (
+                              <Circle className="w-5 h-5" style={{ color: "var(--border-strong)" }} />
                             )}
-                          </div>
-                          <h3 className="font-editorial text-lg font-semibold leading-snug">
-                            {lesson.title}
-                          </h3>
-                          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                            {lesson.summary}
-                          </p>
-                          <div className="text-xs font-medium inline-flex items-center justify-between mt-auto pt-2" style={{ color: "var(--accent-warm)" }}>
-                            <span className="inline-flex items-center gap-1">
-                              <BookOpen className="w-3.5 h-3.5" />
-                              {lesson.completed
-                                ? isFr
-                                  ? "Relire ou refaire le quiz"
-                                  : "Review or retake quiz"
-                                : isFr
-                                  ? "Ouvrir la leçon"
-                                  : "Start lesson"}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold leading-snug">{lesson.title}</span>
+                            <span className="block text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                              {lesson.summary}
                             </span>
-                            {lesson.xp_earned > 0 && (
-                              <span className="font-telemetry text-[11px]" style={{ color: "var(--accent-sage)" }}>
-                                +{lesson.xp_earned} XP
+                            {(lesson.due_for_review || lesson.recommended_reason) && (
+                              <span className="block text-sm mt-1 font-semibold" style={{ color: "var(--accent-warm)" }}>
+                                {lesson.due_for_review
+                                  ? isFr
+                                    ? "À réviser"
+                                    : "Review"
+                                  : isFr
+                                    ? "Suggéré pour vous"
+                                    : "Suggested for you"}
                               </span>
                             )}
-                          </div>
-                        </Card>
+                          </span>
+                          <span className="shrink-0 text-sm font-telemetry" style={{ color: "var(--text-muted)" }}>
+                            {lesson.xp_earned > 0 ? `+${lesson.xp_earned} XP` : `${lesson.duration_min} min`}
+                          </span>
+                        </button>
                       ))}
                     </div>
                   </section>
@@ -471,7 +433,7 @@ export function AcademyPage() {
           {/* ==================== TAB 2: CONNECTED HANDS-ON LAB MISSIONS ==================== */}
           {tab === "missions" && (
             <div className="flex flex-col gap-4">
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {isFr
                   ? "Chaque mission se connecte directement à votre journal d'extraction BaristApp existant (zéro double saisie). Espacez librement vos essais au fil de vos cafés habituels."
                   : "Every lab mission connects directly to your real BaristApp extraction journal (zero duplicate logging). Space your pulls naturally across your regular coffee routine."}
@@ -501,7 +463,7 @@ export function AcademyPage() {
                             </Badge>
                           </div>
                           <h3 className="font-editorial text-xl font-semibold mt-2">{m.title}</h3>
-                          <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                          <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                             {m.goal}
                           </p>
                         </div>
@@ -640,7 +602,7 @@ export function AcademyPage() {
             <div className="flex flex-col gap-6">
               {/* Internal Completion Certificates */}
               <section className="flex flex-col gap-3">
-                <h2 className="font-editorial text-2xl font-medium">
+                <h2 className="font-editorial text-2xl font-semibold">
                   {isFr ? "Attestations internes de réussite" : "Internal Completion Certificates"}
                 </h2>
                 {certificates.length === 0 ? (
@@ -666,7 +628,7 @@ export function AcademyPage() {
                           </span>
                         </div>
                         <h3 className="font-editorial text-xl font-semibold">{cert.title}</h3>
-                        <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
                           {cert.disclaimer}
                         </p>
                       </Card>
@@ -677,7 +639,7 @@ export function AcademyPage() {
 
               {/* Academy Achievements */}
               <section className="flex flex-col gap-3">
-                <h2 className="font-editorial text-2xl font-medium">
+                <h2 className="font-editorial text-2xl font-semibold">
                   {isFr ? "Succès Academy" : "Academy Achievements"}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -704,7 +666,7 @@ export function AcademyPage() {
               {/* Learning History */}
               {learningHistory.length > 0 && (
                 <Card className="flex flex-col gap-3">
-                  <h2 className="font-editorial text-xl font-medium">
+                  <h2 className="font-editorial text-xl font-semibold">
                     {isFr ? "Historique des apprentissages" : "Learning History"}
                   </h2>
                   <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -712,7 +674,7 @@ export function AcademyPage() {
                       <div key={idx} className="py-2 flex items-center justify-between gap-3 text-xs">
                         <div className="min-w-0">
                           <span className="font-medium truncate block">{h.title}</span>
-                          <span className="font-telemetry text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          <span className="font-telemetry text-xs" style={{ color: "var(--text-muted)" }}>
                             {String(h.at).slice(0, 10)} · N{h.level}
                           </span>
                         </div>
@@ -731,10 +693,10 @@ export function AcademyPage() {
           {tab === "tutor" && (
             <Card className="flex flex-col gap-4">
               <div>
-                <h2 className="font-editorial text-2xl font-medium">
+                <h2 className="font-editorial text-2xl font-semibold">
                   {isFr ? "Coach pédagogique Coffee Academy" : "Coffee Academy Pedagogical Tutor"}
                 </h2>
-                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                   {isFr
                     ? "Adapte ses explications et exercices à votre matériel réel enregistré (ex. De'Longhi La Specialista Arte, Kingrinder K2…). Fonctionne 100 % sans IA et s'enrichit automatiquement si un fournisseur IA est configuré dans Paramètres."
                     : "Adapts explanations and drills to your real registered equipment (e.g., De'Longhi La Specialista Arte, Kingrinder K2…). Works 100% AI-free and upgrades automatically when an AI provider is enabled in Settings."}
@@ -801,7 +763,7 @@ export function AcademyPage() {
 
               {tutorReply && (
                 <div
-                  className="rounded-2xl p-4 border text-xs leading-relaxed whitespace-pre-wrap flex flex-col gap-2"
+                  className="rounded-2xl p-4 border text-sm leading-relaxed whitespace-pre-wrap flex flex-col gap-2"
                   style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -861,7 +823,7 @@ export function AcademyPage() {
             {(activeLesson.sections || []).map((sec: any, idx: number) => (
               <div key={idx}>
                 <h3 className="font-editorial text-lg font-semibold mb-1">{sec.heading}</h3>
-                <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                   {sec.body}
                 </p>
               </div>
@@ -1043,7 +1005,7 @@ export function AcademyPage() {
             )}
 
             {Array.isArray(activeLesson.sources) && activeLesson.sources.length > 0 && (
-              <div className="pt-2 border-t text-[11px]" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+              <div className="pt-2 border-t text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                 <strong>Sources:</strong> {activeLesson.sources.join(" · ")}
               </div>
             )}
@@ -1061,7 +1023,7 @@ export function AcademyPage() {
           <Skeleton className="h-56" />
         ) : (
           <div className="flex flex-col gap-4 text-sm">
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               {isFr
                 ? `Seuil de réussite : ${(examData as any).pass_threshold_pct} % (+${(examData as any).xp_reward} XP et attestation interne BaristApp). Vous pouvez repasser l'examen autant de fois que souhaité.`
                 : `Pass score: ${(examData as any).pass_threshold_pct}% (+${(examData as any).xp_reward} XP & internal BaristApp certificate). Retake anytime.`}
@@ -1125,7 +1087,7 @@ export function AcademyPage() {
                     {examResult.certificate_title} — {examResult.certificate_code}
                   </span>
                 )}
-                <span className="text-[11px] opacity-80">{examResult.certificate_disclaimer}</span>
+                <span className="text-xs opacity-80">{examResult.certificate_disclaimer}</span>
               </div>
             )}
 

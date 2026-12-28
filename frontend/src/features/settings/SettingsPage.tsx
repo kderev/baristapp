@@ -33,6 +33,26 @@ const WhatsNewModal = lazy(() =>
   import("@/components/whatsnew/WhatsNewModal").then((m) => ({ default: m.WhatsNewModal }))
 );
 
+/** "Safari · iPhone" instead of the raw user agent, kept in the tooltip. Unknown clients stay as sent. */
+export function describeDevice(userAgent: string | null | undefined): string {
+  if (!userAgent) return "";
+  const browser = [
+    ["Edge", /Edg(e|A|iOS)?\//],
+    ["Firefox", /(Firefox|FxiOS)\//],
+    ["Chrome", /(Chrome|CriOS|HeadlessChrome)\//],
+    ["Safari", /Safari\//],
+  ].find(([, pattern]) => (pattern as RegExp).test(userAgent))?.[0];
+  const system = [
+    ["iPhone", /iPhone/],
+    ["iPad", /iPad/],
+    ["Android", /Android/],
+    ["Mac", /Macintosh/],
+    ["Windows", /Windows/],
+    ["Linux", /Linux/],
+  ].find(([, pattern]) => (pattern as RegExp).test(userAgent))?.[0];
+  return browser && system ? `${browser} · ${system}` : userAgent;
+}
+
 export function SettingsPage() {
   const { session, logout, refreshAuth, setHasPasskeys } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -269,9 +289,9 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-end justify-between gap-3">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">{t("settings.title")}</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">{t("settings.title")}</h1>
           {session && (
             <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
               {session.user.email}
@@ -283,29 +303,6 @@ export function SettingsPage() {
           {t("auth.signOut")}
         </Button>
       </header>
-
-      {/* Mobile / Quick Navigation Hub for secondary sections */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:hidden">
-        {[
-          { to: "/budget", label: "Coffee Budget" },
-          { to: "/passport", label: "Coffee Passport" },
-          { to: "/academy", label: "Coffee Academy" },
-          { to: "/equipment", label: t("nav.equipment") },
-          { to: "/dial-in", label: t("dialIn.title") },
-          { to: "/history", label: t("nav.history") },
-          { to: "/stats", label: locale === "en" ? "Statistics" : "Statistiques" },
-          { to: "/recipes", label: locale === "en" ? "Recipes" : "Recettes" },
-          { to: "/discovery", label: locale === "en" ? "Discovery" : "Découverte" },
-          { to: "/maintenance", label: locale === "en" ? "Maintenance" : "Entretien" },
-          { to: "/integrations", label: locale === "en" ? "Data & Alerts" : "Export & Alertes" },
-        ].map((item) => (
-          <Link key={item.to} to={item.to}>
-            <Card className="p-3 text-center text-xs font-medium hover:border-[var(--accent-primary)]">
-              {item.label}
-            </Card>
-          </Link>
-        ))}
-      </div>
 
       {/* Profile settings */}
       <Card>
@@ -411,7 +408,7 @@ export function SettingsPage() {
                 value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </Field>
           </div>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             {isFr ? "Les autres appareils seront déconnectés." : "Your other devices will be signed out."}
           </p>
           <Button className="self-start" type="submit" disabled={changePassword.isPending}>
@@ -423,7 +420,7 @@ export function SettingsPage() {
         {sessions.map((row) => (
           <div key={row.id} className="flex items-center justify-between gap-3 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
             <div className="min-w-0 text-xs">
-              <p className="break-words">{row.user_agent || (isFr ? "Appareil inconnu" : "Unknown device")}</p>
+              <p className="text-sm font-medium" title={row.user_agent ?? undefined}>{describeDevice(row.user_agent) || (isFr ? "Appareil inconnu" : "Unknown device")}</p>
               <p style={{ color: "var(--text-muted)" }}>{isFr ? "Dernière activité" : "Last active"} · {new Date(row.last_seen_at).toLocaleString(locale)}</p>
             </div>
             {row.current ? <Badge tone="olive">{isFr ? "Ici" : "Current"}</Badge> : (
@@ -451,10 +448,10 @@ export function SettingsPage() {
               <Fingerprint className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-editorial text-xl font-medium">
+              <h2 className="font-editorial text-xl font-semibold">
                 {isFr ? "Connexion par Face ID / Passkey" : "Face ID / Passkey sign-in"}
               </h2>
-              <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {isFr
                   ? "Connectez-vous instantanément avec Face ID sur iPhone ou Touch ID sur Mac (nécessite HTTPS)."
                   : "Sign in instantly with Face ID on iPhone or Touch ID on Mac (requires HTTPS)."}
@@ -509,7 +506,7 @@ export function SettingsPage() {
               <Bot className="w-5 h-5 shrink-0" style={{ color: "var(--accent-primary)" }} />
               {t("aiSettings.title")}
             </h2>
-            <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
               {t("aiSettings.subtitle")}
             </p>
           </div>
@@ -661,10 +658,10 @@ export function SettingsPage() {
                 <HardDrive className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-editorial text-xl font-medium">
+                <h2 className="font-editorial text-xl font-semibold">
                   {isFr ? "Sauvegardes automatiques" : "Automated backups"}
                 </h2>
-                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                   {isFr
                     ? `Sauvegarde quotidienne à chaud SQLite WAL + photos dans /app/data/backups/ (rotation : ${backupsData?.retention_count ?? 7} archives).`
                     : `Daily online SQLite WAL + photos backup in /app/data/backups/ (retention: ${backupsData?.retention_count ?? 7} archives).`}
@@ -723,7 +720,7 @@ export function SettingsPage() {
               ))}
             </div>
           ) : (
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
               {isFr
                 ? "Aucune archive encore créée. Cliquez sur « Sauvegarder maintenant » ou attendez la prochaine sauvegarde quotidienne."
                 : "No archive yet. Click 'Backup now' or wait for the next daily scheduled backup."}
@@ -758,7 +755,7 @@ export function SettingsPage() {
         </div>
         <div className="flex flex-col gap-2">
           <h2 className="font-editorial text-lg font-semibold">{t("settings.roadmapSection")}</h2>
-          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {t("settings.roadmapNote")}
           </p>
           <ul className="text-xs list-disc pl-4 flex flex-col gap-1" style={{ color: "var(--text-secondary)" }}>
@@ -791,7 +788,7 @@ export function SettingsPage() {
         <h2 className="font-editorial text-lg font-semibold" style={{ color: "var(--danger)" }}>
           {t("settings.dangerSection")}
         </h2>
-        <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+        <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
           {t("settings.deleteAccountHint")}
         </p>
         <form onSubmit={handleDeleteAccount} className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">

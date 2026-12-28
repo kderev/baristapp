@@ -103,7 +103,7 @@ export function AuthPage() {
           </div>
 
           <div className="my-12 relative">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DF9E64]">
+            <p className="text-sm font-semibold text-[#DF9E64]">
               {isFr ? "Carnet de spécialité" : "Specialty Coffee Atelier"}
             </p>
             <h2 className="font-editorial text-4xl font-medium mt-3 leading-[1.1] tracking-[-0.03em]">
@@ -170,7 +170,7 @@ export function AuthPage() {
           </div>
 
           <div className="surface-card rounded-3xl p-6 sm:p-8">
-            <h1 className="font-editorial text-3xl font-medium tracking-[-0.025em]">
+            <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium tracking-[-0.025em]">
               {activeMode === "bootstrap"
                 ? t("auth.setupTitle")
                 : activeMode === "register"

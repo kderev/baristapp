@@ -52,7 +52,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.style.colorScheme = resolvedTheme;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", resolvedTheme === "dark" ? "#0F0D0B" : "#F4EFE7");
+      metaTheme.setAttribute("content", resolvedTheme === "dark" ? "#0F0D0B" : "#F8F4ED");
     }
   }, [resolvedTheme]);
 

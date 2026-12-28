@@ -83,7 +83,7 @@ export function AppShell() {
 
   const navGroups = [
     {
-      label: isFr ? "Rituel" : "Daily",
+      label: isFr ? "Au quotidien" : "Daily",
       items: [
         { to: "/", label: t("nav.today"), icon: Sun, end: true },
         { to: "/dial-in", label: t("dialIn.title"), icon: Sliders },
@@ -91,7 +91,7 @@ export function AppShell() {
       ],
     },
     {
-      label: isFr ? "Cave & Carnet" : "Cellar & Log",
+      label: isFr ? "Mon café" : "My coffee",
       items: [
         { to: "/coffees", label: t("nav.coffees"), icon: Coffee },
         { to: "/history", label: t("nav.history"), icon: BookOpen },
@@ -100,11 +100,11 @@ export function AppShell() {
       ],
     },
     {
-      label: isFr ? "Exploration & Maîtrise" : "Explore & Mastery",
+      label: isFr ? "Explorer" : "Explore",
       items: [
-        { to: "/budget", label: "Coffee Budget", icon: Wallet },
-        { to: "/passport", label: "Coffee Passport", icon: Globe },
-        { to: "/academy", label: "Coffee Academy", icon: GraduationCap },
+        { to: "/budget", label: "Budget", icon: Wallet },
+        { to: "/passport", label: isFr ? "Passeport" : "Passport", icon: Globe },
+        { to: "/academy", label: "Academy", icon: GraduationCap },
         { to: "/stats", label: isFr ? "Statistiques" : "Statistics", icon: BarChart3 },
         { to: "/discovery", label: isFr ? "Découverte" : "Discovery", icon: Compass },
         { to: "/maintenance", label: isFr ? "Entretien" : "Maintenance", icon: ShieldCheck },
@@ -130,11 +130,7 @@ export function AppShell() {
     <div className="min-h-dvh flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r px-4 py-6 justify-between overflow-y-auto"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
+        className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 surface-bar px-4 py-6 justify-between overflow-y-auto"
       >
         <div className="flex flex-col gap-5">
           {/* Brand Wordmark */}
@@ -144,7 +140,7 @@ export function AppShell() {
               <div className="font-editorial text-xl font-semibold leading-none tracking-[-0.03em]">
                 BaristApp
               </div>
-              <div className="text-[11px] italic mt-1 font-editorial" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs mt-1" style={{ color: "rgba(247, 242, 234, 0.62)" }}>
                 {t("app.slogan")}
               </div>
             </div>
@@ -153,11 +149,10 @@ export function AppShell() {
           {/* Primary Brew Trigger */}
           <NavLink
             to="/extract"
-            className="flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium active:scale-[0.98] hover:opacity-90"
+            className="flex items-center justify-center gap-2 rounded-full px-4 min-h-11 text-sm font-semibold active:scale-[0.98] hover:opacity-90"
             style={{
-              backgroundColor: "var(--accent-primary)",
-              color: "var(--accent-primary-fg)",
-              boxShadow: "0 6px 18px -6px rgba(28, 21, 17, 0.38)",
+              backgroundColor: "#DF9E64",
+              color: "#16110D",
             }}
           >
             <Plus className="w-4 h-4 stroke-[2.2]" />
@@ -168,7 +163,7 @@ export function AppShell() {
           <nav aria-label="Main navigation" className="flex flex-col gap-4">
             {navGroups.map((group) => (
               <div key={group.label} className="flex flex-col gap-0.5">
-                <div className="eyebrow px-3 mb-1 text-[10px]">{group.label}</div>
+                <div className="eyebrow px-3 mb-1 text-xs !text-[#F7F2EA]/55">{group.label}</div>
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -177,21 +172,28 @@ export function AppShell() {
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `group flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] ${
-                          isActive ? "font-semibold" : "font-medium hover:bg-[var(--bg-subtle)]/70"
+                        `group flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm ${
+                          isActive ? "font-semibold" : "font-medium hover:bg-white/8"
                         }`
                       }
                       style={({ isActive }) =>
                         isActive
                           ? {
-                              backgroundColor: "var(--accent-warm-soft)",
-                              color: "var(--accent-warm)",
+                              backgroundColor: "rgba(255, 244, 230, 0.12)",
+                              color: "#FFFAF3",
                             }
-                          : { color: "var(--text-secondary)" }
+                          : { color: "rgba(247, 242, 234, 0.78)" }
                       }
                     >
-                      <Icon className="w-4 h-4 shrink-0 opacity-85" />
-                      <span className="truncate">{item.label}</span>
+                      {({ isActive }) => (
+                        <>
+                          <Icon
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: isActive ? "#DF9E64" : "rgba(247, 242, 234, 0.55)" }}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -201,7 +203,7 @@ export function AppShell() {
         </div>
 
         {/* Quiet Footer Utilities & Colophon */}
-        <div className="pt-4 mt-4 border-t flex flex-col gap-1" style={{ borderColor: "var(--border-subtle)" }}>
+        <div className="pt-4 mt-4 border-t flex flex-col gap-1" style={{ borderColor: "rgba(255, 244, 230, 0.12)" }}>
           {utilityLinks.map((item) => {
             const Icon = item.icon;
             return (
@@ -209,17 +211,17 @@ export function AppShell() {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] ${
-                    isActive ? "font-semibold" : "font-medium hover:bg-[var(--bg-subtle)]/70"
+                  `flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm ${
+                    isActive ? "font-semibold" : "font-medium hover:bg-white/8"
                   }`
                 }
                 style={({ isActive }) =>
                   isActive
                     ? {
-                        backgroundColor: "var(--accent-warm-soft)",
-                        color: "var(--accent-warm)",
+                        backgroundColor: "rgba(255, 244, 230, 0.12)",
+                        color: "#FFFAF3",
                       }
-                    : { color: "var(--text-muted)" }
+                    : { color: "rgba(247, 242, 234, 0.78)" }
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -227,26 +229,24 @@ export function AppShell() {
               </NavLink>
             );
           })}
-          <div className="px-3 pt-2.5 flex items-center justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+          <div className="px-3 pt-2.5 flex items-center justify-between text-xs" style={{ color: "rgba(247, 242, 234, 0.62)" }}>
             <button
               type="button"
               onClick={() => setWhatsNewOpen(true)}
-              className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--accent-warm)] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 font-medium hover:text-[#DF9E64] cursor-pointer transition-colors"
               title={isFr ? "Voir les nouveautés" : "View release notes"}
             >
               <span>BaristApp v{CURRENT_RELEASE_VERSION}</span>
             </button>
-            <span>{isFr ? "Local" : "Local"}</span>
           </div>
         </div>
       </aside>
 
       {/* Mobile Compact Top Header — 1-tap access to full navigation drawer from any screen */}
       <header
-        className="lg:hidden sticky top-0 z-30 border-b safe-top backdrop-blur-xl"
+        className="lg:hidden sticky top-0 z-30 safe-top backdrop-blur-xl"
         style={{
-          backgroundColor: "color-mix(in srgb, var(--bg-canvas) 88%, transparent)",
-          borderColor: "var(--border-subtle)",
+          backgroundColor: "color-mix(in srgb, var(--bg-canvas) 82%, transparent)",
         }}
       >
         <div className="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between gap-3">
@@ -274,23 +274,22 @@ export function AppShell() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 lg:pl-64 pb-28 lg:pb-14">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 lg:pt-9" key={location.pathname}>
+      <main className="flex-1 lg:pl-64 pb-32 lg:pb-14">
+        <div className="animate-enter max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 lg:pt-9" key={location.pathname}>
           <Outlet />
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation Bar — Frosted Translucent iPhone Dock */}
+      {/* Mobile Bottom Navigation Bar — floating espresso dock */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t safe-bottom backdrop-blur-xl"
+        className="lg:hidden fixed inset-x-3 z-40 mx-auto max-w-md rounded-[1.75rem] surface-bar border border-white/10"
         style={{
-          backgroundColor: "color-mix(in srgb, var(--bg-surface) 88%, transparent)",
-          borderColor: "var(--border-subtle)",
-          boxShadow: "0 -8px 24px -12px rgba(20, 14, 10, 0.14)",
+          bottom: "max(0.75rem, calc(env(safe-area-inset-bottom, 0px) - 0.25rem))",
+          boxShadow: "0 18px 40px -12px rgba(20, 12, 8, 0.55)",
         }}
       >
-        <div className="grid grid-cols-5 items-center max-w-lg mx-auto px-2 pt-2 pb-1.5">
+        <div className="grid grid-cols-5 items-center px-2 py-1.5">
           {mobileLinks.map((item) => {
             const Icon = item.icon;
             if (item.featured) {
@@ -298,19 +297,18 @@ export function AppShell() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className="flex flex-col items-center justify-center gap-1 -mt-3"
+                  className="flex flex-col items-center justify-center gap-1 -mt-7"
                 >
                   <span
-                    className="w-12 h-12 rounded-full grid place-items-center active:scale-95"
+                    className="w-14 h-14 rounded-full grid place-items-center active:scale-90 ring-4 ring-[var(--bg-canvas)]"
                     style={{
-                      backgroundColor: "var(--accent-warm)",
-                      color: "#FFFFFF",
-                      boxShadow: "0 8px 20px -4px rgba(181, 97, 44, 0.55)",
+                      backgroundColor: "#DF9E64",
+                      color: "#16110D",
                     }}
                   >
-                    <Icon className="w-5 h-5 stroke-[2.4]" />
+                    <Icon className="w-6 h-6 stroke-[2.4]" />
                   </span>
-                  <span className="text-[10px] font-semibold" style={{ color: "var(--accent-warm)" }}>
+                  <span className="text-[11px] font-semibold" style={{ color: "#F0BE8C" }}>
                     {item.label}
                   </span>
                 </NavLink>
@@ -323,7 +321,7 @@ export function AppShell() {
                 end={item.end}
                 className="flex flex-col items-center justify-center gap-1 min-h-11 py-1 rounded-xl"
                 style={({ isActive }) => ({
-                  color: isActive ? "var(--accent-warm)" : "var(--text-muted)",
+                  color: isActive ? "#F0BE8C" : "rgba(247, 242, 234, 0.7)",
                 })}
               >
                 {({ isActive }) => (
@@ -331,12 +329,12 @@ export function AppShell() {
                     <span
                       className="px-3 py-1 rounded-full grid place-items-center"
                       style={{
-                        backgroundColor: isActive ? "var(--accent-warm-soft)" : "transparent",
+                        backgroundColor: isActive ? "rgba(223, 158, 100, 0.2)" : "transparent",
                       }}
                     >
                       <Icon className="w-[18px] h-[18px]" />
                     </span>
-                    <span className={`text-[10px] truncate max-w-full ${isActive ? "font-semibold" : "font-medium"}`}>
+                    <span className={`text-[11px] truncate max-w-full ${isActive ? "font-semibold" : "font-medium"}`}>
                       {item.label}
                     </span>
                   </>
@@ -392,7 +390,7 @@ export function AppShell() {
               <div className="flex flex-col gap-5">
                 {navGroups.map((group) => (
                   <div key={group.label} className="flex flex-col gap-2">
-                    <div className="eyebrow text-[10px] px-1">{group.label}</div>
+                    <div className="eyebrow px-1">{group.label}</div>
                     <div className="grid grid-cols-2 gap-2">
                       {group.items.map((item) => {
                         const Icon = item.icon;
@@ -402,7 +400,7 @@ export function AppShell() {
                             to={item.to}
                             end={item.end}
                             onClick={() => setMobileMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-medium border"
+                            className="flex items-center gap-2.5 px-3.5 min-h-12 rounded-xl text-sm font-medium border"
                             style={({ isActive }) =>
                               isActive
                                 ? {

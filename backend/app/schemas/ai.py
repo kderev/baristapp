@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.common_time import UtcDateTime
 
 AIProviderType = Literal[
     "none",
@@ -75,7 +76,7 @@ class CoachMessageResponse(BaseModel):
     model_used: str | None
     estimated_cost_usd: float | None
     structured_metadata: dict[str, Any] | None = None
-    created_at: datetime
+    created_at: UtcDateTime
 
 
 class CoachConversationSummary(BaseModel):
@@ -85,8 +86,8 @@ class CoachConversationSummary(BaseModel):
     title: str
     coffee_id: str | None
     message_count: int = 0
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class CoachConversationDetail(BaseModel):
@@ -96,8 +97,8 @@ class CoachConversationDetail(BaseModel):
     title: str
     coffee_id: str | None
     messages: list[CoachMessageResponse] = Field(default_factory=list)
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class BagScanResult(BaseModel):

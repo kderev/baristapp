@@ -82,7 +82,7 @@ export function MaintenancePage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">
             {isFr ? "Carnet d'entretien" : "Maintenance Log"}
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>

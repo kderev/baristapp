@@ -26,7 +26,7 @@ export function RatingPicker({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="eyebrow text-[11px]">{t("tasting.overallRating")}</span>
+        <span className="font-semibold">{t("tasting.overallRating")}</span>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => adjust(-0.5)} aria-label={t("tasting.decreaseRating")}
             disabled={value === 0} className={stepClass}>

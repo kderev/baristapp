@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
-import { CheckCircle2, ChevronDown, Compass, Info, Lock, Sliders } from "lucide-react";
+import { CheckCircle2, ChevronDown, Sliders } from "lucide-react";
 import type { BaristaRecommendation } from "@/lib/types";
 import { useI18n } from "@/i18n";
-import { Badge, Card } from "@/components/ui/Primitives";
+import { Card } from "@/components/ui/Primitives";
 
 export function RecommendationCard({
   recommendation,
@@ -13,56 +13,33 @@ export function RecommendationCard({
   title?: string;
   compact?: boolean;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
-  const { action, next_target: target } = recommendation;
+  // The engine writes figures with a dot; French readers expect a comma.
+  const localise = (text: string) => (locale === "en" ? text : text.replace(/(\d)\.(\d)/g, "$1,$2"));
+  const action = localise(recommendation.action);
+  const target = recommendation.next_target ? localise(recommendation.next_target) : recommendation.next_target;
   const targetIndex = target ? action.indexOf(target) : -1;
 
-  const tone =
-    recommendation.variable_to_change === "keep_recipe"
-      ? "olive"
-      : recommendation.variable_to_change === "log_tasting"
-        ? "neutral"
-        : "warm";
-
-  const accentColor = tone === "olive" ? "var(--accent-sage)" : "var(--accent-warm)";
+  const accentColor =
+    recommendation.variable_to_change === "keep_recipe" ? "var(--accent-sage)" : "var(--accent-warm)";
 
   return (
     <Card className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {recommendation.variable_to_change === "keep_recipe" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: accentColor }} />
-          ) : (
-            <Sliders className="w-4 h-4 shrink-0" style={{ color: accentColor }} />
-          )}
-          <span className="eyebrow" style={{ color: accentColor }}>
-            {title ?? t("recommendations.title")}
-          </span>
-          <span className="text-[11px] hidden sm:inline" style={{ color: "var(--text-muted)" }}>
-            · {t("recommendations.engineDeterministic")}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={tone}>{t(`recommendations.variables.${recommendation.variable_to_change}`)}</Badge>
-          <Badge tone="neutral">
-            {t(`recommendations.confidence.${recommendation.confidence}`)}
-          </Badge>
-        </div>
+      <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: accentColor }}>
+        {recommendation.variable_to_change === "keep_recipe" ? (
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        ) : (
+          <Sliders className="w-4 h-4 shrink-0" />
+        )}
+        <h2>{title ?? t("recommendations.title")}</h2>
       </div>
 
-      {/* Editorial left-ruled actionable guidance (no nested inner box!) */}
-      <blockquote
-        className="pl-4 py-0.5 text-[15px] sm:text-base font-medium leading-relaxed"
-        style={{
-          borderLeft: `2.5px solid ${accentColor}`,
-          color: "var(--text-primary)",
-        }}
-      >
+      {/* The advice itself is the only prominent text of the card */}
+      <div className="text-lg font-medium leading-relaxed max-w-prose">
         {target && (
-          <div className="eyebrow text-[10px] mb-1" style={{ color: "var(--text-secondary)" }}>
+          <div className="eyebrow mb-0.5">
             {t("recommendations.target")}
           </div>
         )}
@@ -78,7 +55,7 @@ export function RecommendationCard({
             {action}
           </>
         )}
-      </blockquote>
+      </div>
 
       {recommendation.context_note && (
         <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
@@ -86,19 +63,9 @@ export function RecommendationCard({
         </p>
       )}
 
-      {/* Structured explanation */}
-      <div
-        className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs leading-relaxed pt-1"
-      >
-        <div>
-          <div className="eyebrow text-[10px] mb-1">{t("recommendations.observed")}</div>
-          <p style={{ color: "var(--text-secondary)" }}>{recommendation.observed}</p>
-        </div>
-        <div>
-          <div className="eyebrow text-[10px] mb-1">{t("recommendations.why")}</div>
-          <p style={{ color: "var(--text-secondary)" }}>{recommendation.why}</p>
-        </div>
-      </div>
+      <p className="text-sm max-w-prose" style={{ color: "var(--text-secondary)" }}>
+        {recommendation.why}
+      </p>
 
       {compact && (
         <button
@@ -115,51 +82,42 @@ export function RecommendationCard({
       )}
       <div id={detailsId} hidden={compact && !expanded}>
         {(!compact || expanded) && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs leading-relaxed">
-            <div>
-              <div className="eyebrow text-[10px] mb-1 flex items-center gap-1">
-                <Compass className="w-3 h-3" />
-                {t("recommendations.expectedResult")}
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm pt-4 border-t border-[var(--border-subtle)]">
+            {[
+              { label: t("recommendations.observed"), value: recommendation.observed },
+              { label: t("recommendations.expectedResult"), value: recommendation.expected_result },
+              { label: t("recommendations.howToEvaluate"), value: recommendation.how_to_evaluate },
+            ].map((row) => (
+              <div key={row.label}>
+                <dt className="eyebrow mb-0.5">{row.label}</dt>
+                <dd>{row.value}</dd>
               </div>
-              <p style={{ color: "var(--text-secondary)" }}>{recommendation.expected_result}</p>
-            </div>
+            ))}
+            {recommendation.keep_constant.length > 0 && (
+              <div>
+                <dt className="eyebrow mb-0.5">{t("recommendations.keepConstant")}</dt>
+                <dd>
+                  <ul>
+                    {recommendation.keep_constant.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {recommendation.missing_info.length > 0 && (
+              <div>
+                <dt className="eyebrow mb-0.5">{t("recommendations.missingInfo")}</dt>
+                <dd>{recommendation.missing_info.join(", ")}</dd>
+              </div>
+            )}
             <div>
-              <div className="eyebrow text-[10px] mb-1">{t("recommendations.howToEvaluate")}</div>
-              <p style={{ color: "var(--text-secondary)" }}>{recommendation.how_to_evaluate}</p>
+              <dt className="eyebrow mb-0.5">{t("recommendations.engineDeterministic")}</dt>
+              <dd>{t(`recommendations.confidence.${recommendation.confidence}`)}</dd>
             </div>
-          </div>
+          </dl>
         )}
       </div>
-
-      {/* Keep constant strip */}
-      {recommendation.keep_constant.length > 0 && (
-        <div
-          className="flex flex-wrap items-center gap-1.5 pt-3 border-t"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <span
-            className="inline-flex items-center gap-1 text-[11px] font-medium mr-1"
-            style={{ color: "var(--text-muted)" }}
-          >
-            <Lock className="w-3 h-3" />
-            {t("recommendations.keepConstant")}:
-          </span>
-          {recommendation.keep_constant.map((item) => (
-            <Badge key={item} tone="neutral">
-              {item}
-            </Badge>
-          ))}
-        </div>
-      )}
-
-      {recommendation.missing_info.length > 0 && (
-        <div className="flex items-start gap-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-          <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          <span>
-            {t("recommendations.missingInfo")}: {recommendation.missing_info.join(", ")}
-          </span>
-        </div>
-      )}
     </Card>
   );
 }

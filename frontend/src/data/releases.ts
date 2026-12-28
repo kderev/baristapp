@@ -29,9 +29,65 @@ export interface ReleaseEntry {
   highlights: ReleaseHighlight[];
 }
 
-export const CURRENT_RELEASE_VERSION = "1.2.4";
+export const CURRENT_RELEASE_VERSION = "1.3.0";
 
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.3.0",
+    date: "2026-12-29",
+    headline: { fr: "Des couleurs, de l'élan", en: "More colour, more life" },
+    subtitle: {
+      fr: "Vos cafés prennent des couleurs, et l'accueil vous dit quand racheter.",
+      en: "Your coffees get their own colours, and home tells you when to restock.",
+    },
+    highlights: [
+      {
+        icon: "sparkles",
+        tone: "warm",
+        title: { fr: "Une couverture par café", en: "A cover for every coffee" },
+        description: {
+          fr: "Sans photo, chaque café reçoit un paysage coloré d'après ses arômes. Une photo ajoutée le remplace.",
+          en: "Without a photo, each coffee gets a landscape coloured by its flavour notes. Adding a photo replaces it.",
+        },
+      },
+      {
+        icon: "coffee",
+        tone: "espresso",
+        title: { fr: "Quand racheter du café", en: "When to buy more coffee" },
+        description: {
+          fr: "L'accueil estime la date de fin du paquet d'après votre rythme des 14 derniers jours, et montre vos tasses de la semaine.",
+          en: "Home estimates when the bag runs out from your last 14 days, and shows the week's cups.",
+        },
+      },
+      {
+        icon: "zap",
+        tone: "warm",
+        title: { fr: "Un repère dans le chronomètre", en: "A landmark in the timer" },
+        description: {
+          fr: "L'anneau se remplit jusqu'à la durée de votre extraction de référence, de la mieux notée ou de la dernière.",
+          en: "The ring fills up to the time of your reference shot, your best rated one or your latest.",
+        },
+      },
+      {
+        icon: "trending",
+        tone: "sage",
+        title: { fr: "Un journal où l'on retrouve tout", en: "A journal you can search" },
+        description: {
+          fr: "Cherchez un café, un arôme ou un commentaire, avec ou sans accents. Les extractions sont classées par jour, anciennes comprises.",
+          en: "Search a coffee, an aroma or a note, with or without accents. Shots are grouped by day, older ones included.",
+        },
+      },
+      {
+        icon: "shield",
+        tone: "espresso",
+        title: { fr: "Des heures justes", en: "Correct times" },
+        description: {
+          fr: "Les extractions s'affichaient en heure universelle. Elles suivent maintenant l'heure de votre appareil.",
+          en: "Shots were shown in universal time. They now follow your device's clock.",
+        },
+      },
+    ],
+  },
   {
     version: "1.2.4",
     date: "2026-12-24",
@@ -53,7 +109,7 @@ export const RELEASES: ReleaseEntry[] = [
     ],
   },
   {
-    version: CURRENT_RELEASE_VERSION,
+    version: "1.2.3",
     date: "2026-12-16",
     headline: {
       fr: "Votre journal reste disponible hors connexion",

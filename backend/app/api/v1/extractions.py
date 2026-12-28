@@ -5,14 +5,14 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
 from app.api.v1.uploads import commit_with_photo_cleanup
 from app.core.config import Settings, get_settings
-from app.core.database import get_db
+from app.core.database import get_db, matches_text
 from app.models.coffee import Coffee, CoffeeBag
 from app.models.equipment import Accessory, Grinder, Machine
 from app.models.extraction import (
@@ -354,6 +354,7 @@ def list_extractions(
     method: str | None = Query(default=None),
     favorite_only: bool = Query(default=False),
     reference_only: bool = Query(default=False),
+    q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
@@ -378,8 +379,27 @@ def list_extractions(
         stmt = stmt.where(Extraction.is_favorite.is_(True))
     if reference_only:
         stmt = stmt.where(Extraction.is_reference.is_(True))
+    if q and (term := q.strip()):
+        stmt = stmt.where(
+            or_(
+                matches_text(
+                    term,
+                    Extraction.coffee_name_snapshot,
+                    Extraction.notes,
+                    Extraction.grinder_name_snapshot,
+                ),
+                Extraction.tasting.has(
+                    or_(
+                        matches_text(term, TastingEvaluation.tasting_notes),
+                        TastingEvaluation.aromas.any(matches_text(term, TastingAroma.descriptor)),
+                    )
+                ),
+            )
+        )
 
-    stmt = stmt.order_by(Extraction.extracted_at.desc()).offset(offset).limit(limit)
+    stmt = stmt.order_by(
+        Extraction.extracted_at.desc(), Extraction.created_at.desc(), Extraction.id.desc()
+    ).offset(offset).limit(limit)
     rows = list(db.scalars(stmt))
     return [serialize_extraction(r) for r in rows]
 

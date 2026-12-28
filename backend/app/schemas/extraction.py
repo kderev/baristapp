@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.common_time import UtcDateTime
 
 BrewMethod = Literal[
     "espresso",
@@ -96,7 +97,7 @@ class TastingEvaluationResponse(BaseModel):
 
 class ExtractionCreate(BaseModel):
     client_id: str | None = Field(default=None, min_length=1, max_length=128)
-    extracted_at: datetime | None = None
+    extracted_at: UtcDateTime | None = None
     coffee_id: str | None = Field(default=None, max_length=36)
     coffee_bag_id: str | None = Field(default=None, max_length=36)
     machine_id: str | None = Field(default=None, max_length=36)
@@ -126,7 +127,7 @@ class ExtractionCreate(BaseModel):
 
 
 class ExtractionUpdate(BaseModel):
-    extracted_at: datetime | None = None
+    extracted_at: UtcDateTime | None = None
     coffee_id: str | None = Field(default=None, max_length=36)
     coffee_bag_id: str | None = Field(default=None, max_length=36)
     machine_id: str | None = Field(default=None, max_length=36)
@@ -164,7 +165,7 @@ class ExtractionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    extracted_at: datetime
+    extracted_at: UtcDateTime
     coffee_id: str | None
     coffee_bag_id: str | None
     machine_id: str | None
@@ -201,8 +202,8 @@ class ExtractionResponse(BaseModel):
     academy_exercise_id: str | None = None
     accessories: list[ExtractionAccessoryResponse] = Field(default_factory=list)
     tasting: TastingEvaluationResponse | None = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class ExtractionPrefillResponse(BaseModel):

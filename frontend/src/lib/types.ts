@@ -323,6 +323,7 @@ export interface ActiveCoffeeSummary {
   roaster: string | null;
   origin_country: string | null;
   photo_id: string | null;
+  advertised_notes?: string[];
   active_bag_id: string | null;
   roast_date: string | null;
   days_since_roast: number | null;

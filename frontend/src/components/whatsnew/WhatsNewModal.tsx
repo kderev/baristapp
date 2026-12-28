@@ -123,7 +123,7 @@ export function WhatsNewModal({
           <div className="flex items-center justify-between gap-3 relative">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full"
                 style={{ backgroundColor: "rgba(223, 158, 100, 0.2)", color: "#F5CA9B" }}
               >
                 <Sparkles className="w-3 h-3" />
@@ -131,7 +131,7 @@ export function WhatsNewModal({
                 <span className="opacity-60">·</span>
                 <span className="font-telemetry">v{latest.version}</span>
               </span>
-              <span className="text-[11px] text-[#FAF5EE]/65">
+              <span className="text-xs text-[#FAF5EE]/65">
                 {formatReleaseDate(latest.date, lang)}
               </span>
             </div>
@@ -149,7 +149,7 @@ export function WhatsNewModal({
           <h2 className="font-editorial text-2xl sm:text-[1.75rem] font-medium mt-3.5 leading-tight tracking-[-0.025em] relative">
             {latest.headline[lang]}
           </h2>
-          <p className="text-xs sm:text-sm mt-2 leading-relaxed text-[#FAF5EE]/72 relative">
+          <p className="text-sm mt-2 leading-relaxed text-[#FAF5EE]/72 relative">
             {latest.subtitle[lang]}
           </p>
         </div>
@@ -171,7 +171,7 @@ export function WhatsNewModal({
                     <div className="text-sm font-semibold leading-snug" style={{ color: "var(--text-primary)" }}>
                       {item.title[lang]}
                     </div>
-                    <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                       {item.description[lang]}
                     </p>
                   </div>
@@ -207,7 +207,7 @@ export function WhatsNewModal({
                         <span className="font-telemetry text-xs font-semibold" style={{ color: "var(--accent-warm)" }}>
                           v{rel.version}
                         </span>
-                        <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                           {formatReleaseDate(rel.date, lang)}
                         </span>
                       </div>

@@ -38,16 +38,16 @@ export function CoffeeEvolutionChart({ extractions }: { extractions: Extraction[
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="font-editorial text-xl font-medium">
+          <h2 className="font-editorial text-xl font-semibold">
             {isFr ? "Évolution du dial-in" : "Dial-in evolution"}
           </h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+          <p className="text-sm mt-0.5" style={{ color: "var(--text-muted)" }}>
             {isFr
               ? "Durée d'extraction (s) et note gustative (/10) au fil des tasses."
               : "Brew time (s) and taste rating (/10) across chronological shots."}
           </p>
         </div>
-        <div className="flex items-center gap-3 text-[11px]" style={{ color: "var(--text-secondary)" }}>
+        <div className="flex items-center gap-3 text-xs" style={{ color: "var(--text-secondary)" }}>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-0.5 rounded-full" style={{ backgroundColor: "var(--accent-warm)" }} />
             {isFr ? "Note /10" : "Rating /10"}
@@ -65,21 +65,21 @@ export function CoffeeEvolutionChart({ extractions }: { extractions: Extraction[
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
             <XAxis
               dataKey="shot"
-              tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+              tick={{ fontSize: 13, fill: "var(--text-muted)" }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               yAxisId="rating"
               domain={[0, 10]}
-              tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+              tick={{ fontSize: 13, fill: "var(--text-muted)" }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               yAxisId="duration"
               orientation="right"
-              tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+              tick={{ fontSize: 13, fill: "var(--text-muted)" }}
               axisLine={false}
               tickLine={false}
             />
@@ -89,7 +89,7 @@ export function CoffeeEvolutionChart({ extractions }: { extractions: Extraction[
                 borderColor: "var(--border-strong)",
                 color: "var(--text-primary)",
                 borderRadius: "12px",
-                fontSize: "12px",
+                fontSize: "14px",
               }}
               labelStyle={{ color: "var(--text-secondary)" }}
               itemStyle={{ color: "var(--text-primary)" }}

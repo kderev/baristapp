@@ -15,9 +15,11 @@ import {
 import {
   computeElapsedMs,
   elapsedMsToSeconds,
+  formatNumber,
   formatTimerSeconds,
   type TimerState,
 } from "@/lib/calculations";
+import type { TimerTarget } from "@/lib/insights";
 import type { TimerConvention } from "@/lib/types";
 import { useI18n } from "@/i18n";
 
@@ -81,12 +83,15 @@ export function ExtractionTimer({
   onApplyDuration,
   onApplyFirstDrop,
   initialFullscreen = false,
+  target = null,
 }: {
   convention: TimerConvention;
   onConventionChange: (next: TimerConvention) => void;
   onApplyDuration?: (seconds: number) => void;
   onApplyFirstDrop?: (seconds: number) => void;
   initialFullscreen?: boolean;
+  /** Duration of one of the user's own shots. Shown as a landmark, never as a rule. */
+  target?: TimerTarget | null;
 }) {
   const { locale, t } = useI18n();
   const isFr = locale !== "en";
@@ -102,6 +107,17 @@ export function ExtractionTimer({
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
 
   const isRunning = timerState.startedAtMs !== null;
+  const targetMs = target && target.seconds > 0 ? target.seconds * 1000 : null;
+  const pastTarget = targetMs !== null && displayMs >= targetMs;
+  const signalledRef = useRef(false);
+
+  // One discreet signal when the landmark is reached.
+  useEffect(() => {
+    if (!isRunning || !pastTarget || signalledRef.current) return;
+    signalledRef.current = true;
+    vibrate([20, 40, 20]);
+    if (soundEnabled) playChime(990, 160);
+  }, [isRunning, pastTarget, soundEnabled]);
 
   const acquireWakeLock = useCallback(async () => {
     try {
@@ -236,16 +252,27 @@ export function ExtractionTimer({
     setTimerState({ accumulatedMs: 0, startedAtMs: null });
     setDisplayMs(0);
     setFirstDropMs(null);
+    signalledRef.current = false;
     void releaseWakeLock();
   };
 
   const secondsValue = elapsedMsToSeconds(displayMs);
 
+  // Without a landmark the ring simply turns once a minute.
+  const ringShare = targetMs !== null ? Math.min(1, displayMs / targetMs) : (displayMs % 60_000) / 60_000;
+  const targetLabel = target
+    ? {
+        reference: isFr ? "votre référence" : "your reference",
+        best: isFr ? "votre meilleure note" : "your best rating",
+        last: isFr ? "votre dernière extraction" : "your last shot",
+      }[target.kind]
+    : "";
+
   const content = (
     <div
       className={
         fullscreen
-          ? "fixed inset-0 z-[65] flex flex-col justify-between p-6 safe-top safe-bottom surface-instrument"
+          ? "fixed inset-0 z-[65] flex flex-col justify-between px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] surface-instrument"
           : "surface-instrument rounded-3xl p-5 sm:p-6"
       }
     >
@@ -256,11 +283,11 @@ export function ExtractionTimer({
             style={{ backgroundColor: isRunning ? "#DF9E64" : "rgba(247, 242, 234, 0.25)" }}
           />
           <div>
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FAF5EE]/75">
+            <h2 className="text-xs font-semibold text-[#FAF5EE]/75">
               {t("timer.title")}
             </h2>
             {wakeLockActive && (
-              <span className="text-[10px] text-[#DF9E64]">{t("timer.wakeLockActive")}</span>
+              <span className="text-xs text-[#DF9E64]">{t("timer.wakeLockActive")}</span>
             )}
           </div>
         </div>
@@ -288,15 +315,52 @@ export function ExtractionTimer({
       {/* Precision Instrument Digital Readout */}
       <div className={`text-center ${fullscreen ? "my-auto py-8" : "py-6"}`}>
         <div
-          data-testid="timer-display"
-          className={`font-telemetry font-medium tracking-[-0.04em] select-none leading-none ${
-            fullscreen ? "text-7xl sm:text-9xl" : "text-6xl sm:text-7xl"
+          className={`relative mx-auto grid place-items-center aspect-square ${
+            fullscreen ? "w-[min(80vw,24rem)]" : "w-60 sm:w-64"
           }`}
-          style={{ color: isRunning ? "#E8AE78" : "#FAF5EE" }}
         >
-          {formatTimerSeconds(displayMs)}
-          <span className="text-xl sm:text-2xl font-normal ml-1.5 text-[#FAF5EE]/45">s</span>
+          <svg aria-hidden="true" viewBox="0 0 200 200" className="absolute inset-0 -rotate-90">
+            <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(255, 244, 230, 0.09)" strokeWidth="7" />
+            {ringShare > 0 && (
+              <circle
+                cx="100"
+                cy="100"
+                r="92"
+                fill="none"
+                stroke={pastTarget ? "#A9CFB1" : "#DF9E64"}
+                strokeWidth="7"
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${ringShare * 100} 100`}
+              />
+            )}
+          </svg>
+          <div className="relative">
+            <div
+              data-testid="timer-display"
+              className={`font-telemetry font-semibold tracking-[-0.04em] select-none leading-none ${
+                fullscreen ? "text-7xl sm:text-8xl" : "text-6xl"
+              }`}
+              style={{ color: isRunning ? "#E8AE78" : "#FAF5EE" }}
+            >
+              {formatTimerSeconds(displayMs)}
+              <span className="text-xl font-normal ml-1 text-[#FAF5EE]/55">s</span>
+            </div>
+            {target && targetMs !== null && (
+              <p className="mt-3 text-sm font-telemetry text-[#FAF5EE]/80" data-testid="timer-target">
+                {pastTarget
+                  ? `+${formatNumber(elapsedMsToSeconds(displayMs - targetMs), locale)} s`
+                  : `${isFr ? "Repère" : "Landmark"} ${formatNumber(target.seconds, locale)} s`}
+              </p>
+            )}
+          </div>
         </div>
+        {target && targetMs !== null && (
+          <p className="mt-4 text-sm text-[#FAF5EE]/65">
+            {isFr ? "Comparé à" : "Compared with"} {targetLabel}
+            {pastTarget && ` (${formatNumber(target.seconds, locale)} s)`}
+          </p>
+        )}
 
         {firstDropMs != null && (
           <div className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-telemetry bg-white/10 text-[#F3C395]">
@@ -312,7 +376,7 @@ export function ExtractionTimer({
             aria-label={t("extractions.fields.timerConvention")}
             value={convention}
             onChange={(e) => onConventionChange(e.target.value as TimerConvention)}
-            className="w-full min-h-9 rounded-full px-4 py-1.5 text-xs text-center border border-white/12 bg-white/[0.06] text-[#FAF5EE]/85 focus:outline-none focus:border-[#DF9E64]"
+            className="select-field w-full min-h-10 rounded-full pl-4 py-1.5 text-sm border border-white/12 bg-white/[0.06] text-[#FAF5EE]/85 focus:outline-none focus:border-[#DF9E64]"
           >
             <option value="pump_start" className="bg-[#1c1511] text-[#faf5ee]">
               {t("timer.conventions.pump_start")}

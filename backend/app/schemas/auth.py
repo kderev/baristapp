@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.schemas.common_time import UtcDateTime
 
 
 class AuthStatusResponse(BaseModel):
@@ -40,7 +40,7 @@ class UserSummary(BaseModel):
     email: str
     role: str
     is_active: bool
-    created_at: datetime
+    created_at: UtcDateTime
 
 
 class AuthSessionResponse(BaseModel):
@@ -66,7 +66,7 @@ class ChangePasswordRequest(BaseModel):
 class ActiveSession(BaseModel):
     id: str
     user_agent: str | None
-    created_at: datetime
-    last_seen_at: datetime
-    expires_at: datetime
+    created_at: UtcDateTime
+    last_seen_at: UtcDateTime
+    expires_at: UtcDateTime
     current: bool

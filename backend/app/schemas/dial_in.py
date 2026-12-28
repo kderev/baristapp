@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.common_time import UtcDateTime
 from app.schemas.extraction import BrewMethod, ExtractionCreate, ExtractionResponse
 
 RecommendationConfidence = Literal["low", "medium", "high"]
@@ -78,7 +78,7 @@ class DialInStepResponse(BaseModel):
     change_notes: str | None
     extraction: ExtractionResponse | None = None
     recommendation: BaristaRecommendation | None = None
-    created_at: datetime
+    created_at: UtcDateTime
 
 
 class DialInSessionResponse(BaseModel):
@@ -97,9 +97,9 @@ class DialInSessionResponse(BaseModel):
     starting_yield_g: float | None
     starting_grind_setting: str | None
     reference_extraction_id: str | None
-    started_at: datetime
-    completed_at: datetime | None
+    started_at: UtcDateTime
+    completed_at: UtcDateTime | None
     steps: list[DialInStepResponse] = Field(default_factory=list)
     latest_recommendation: BaristaRecommendation | None = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime

@@ -9,7 +9,9 @@ import {
   computeCupCost,
   formatBrewRatio,
   formatCurrency,
+  formatNumber,
 } from "@/lib/calculations";
+import { isPersonalBest, pickTimerTarget } from "@/lib/insights";
 import { useI18n } from "@/i18n";
 import { useOfflineSync } from "@/app/OfflineSyncProvider";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -85,6 +87,14 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
     enabled: online,
     queryFn: () => api.listAccessories(false),
   });
+
+  // The user's own shots of this coffee give the stopwatch its landmark.
+  const { data: coffeeShots = [] } = useQuery({
+    queryKey: ["extractions", "timer-target", coffeeId],
+    enabled: online && Boolean(coffeeId),
+    queryFn: () => api.listExtractions({ coffee_id: coffeeId, limit: 200 }),
+  });
+  const timerTarget = coffeeId ? pickTimerTarget(coffeeShots, method, timerConvention) : null;
 
   // Reproduce mode
   const { data: sourceExtraction } = useQuery({
@@ -199,13 +209,24 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.createExtraction(payload),
     onSuccess: () => {
+      const record = isPersonalBest(tasting.overall_rating, selectedCoffee?.best_rating);
       void queryClient.invalidateQueries({ queryKey: ["extractions"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-today"] });
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
       void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
       void queryClient.invalidateQueries({ queryKey: ["academy-overview"] });
-      notify(t("extractions.saveExtraction"));
+      if (record && tasting.overall_rating != null) {
+        notify(
+          t("extractions.newRecord", {
+            coffee: selectedCoffee?.name ?? "",
+            rating: formatNumber(tasting.overall_rating, locale),
+          }),
+          "record"
+        );
+      } else {
+        notify(t("extractions.saved"));
+      }
       navigate(academyExerciseId ? "/academy" : "/");
     },
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
@@ -269,7 +290,7 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">{t("extractions.newTitle")}</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">{t("extractions.newTitle")}</h1>
         </div>
         <div
           className="inline-flex rounded-full p-1 border text-xs font-medium"
@@ -316,27 +337,21 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
       )}
 
       {prefillBanner && (
-        <div
-          className="rounded-xl px-4 py-2.5 text-xs font-medium border"
-          style={{
-            backgroundColor: "var(--accent-primary-soft)",
-            borderColor: "transparent",
-            color: "var(--accent-primary)",
-          }}
-        >
+        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
           {prefillBanner}
-        </div>
+        </p>
       )}
 
       {/* Integrated Extraction Stopwatch */}
       <details open={startInTimerMode || localDraft || advancedMode}>
-        <summary className="cursor-pointer py-2 text-sm font-medium">{t("tasting.timerLabel")}</summary>
+        <summary className="disclosure">{t("tasting.timerLabel")}</summary>
         <ExtractionTimer
           convention={timerConvention}
           onConventionChange={setTimerConvention}
           onApplyDuration={(sec) => setDurationS(String(sec))}
           onApplyFirstDrop={(sec) => setPreinfusionS(String(sec))}
           initialFullscreen={startInTimerMode}
+          target={timerTarget}
         />
       </details>
 
@@ -365,9 +380,9 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
                   {selectedCoffee.bags.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.roast_date
-                        ? `${isFr ? "Torréfié" : "Roasted"} ${b.roast_date}`
+                        ? `${isFr ? "Torréfié le" : "Roasted"} ${new Date(`${b.roast_date}T00:00:00`).toLocaleDateString(isFr ? "fr-FR" : "en-US", { day: "numeric", month: "long" })}`
                         : t(`coffees.bagStatuses.${b.status}`)}
-                      {b.remaining_weight_g != null ? ` · ${b.remaining_weight_g} g` : ""}
+                      {b.remaining_weight_g != null ? ` · ${formatNumber(b.remaining_weight_g, locale)} g` : ""}
                       {b.price != null ? ` · ${formatCurrency(b.price, b.currency, locale)}` : ""}
                     </option>
                   ))}
@@ -388,10 +403,10 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
           </div>
 
           <details open={advancedMode || localDraft || Boolean(reproduceFromId || academyExerciseId)}>
-            <summary className="cursor-pointer py-2 text-sm font-medium">
+            <summary className="disclosure">
               {t("tasting.recipe")}
-              <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
-                {[doseG && doseG + " g", yieldG && "→ " + yieldG + " g", durationS && durationS + " s"].filter(Boolean).join(" · ")}
+              <span className="text-sm font-normal text-[var(--text-secondary)]">
+                {[doseG && doseG + " g", yieldG && "→ " + yieldG + " g", durationS && durationS + " s"].filter(Boolean).join(" ")}
               </span>
             </summary>
             <div className="flex flex-col gap-4 pt-3">
@@ -471,26 +486,26 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
 
               {/* Live computed metrics bar */}
               <div
-                className="grid grid-cols-3 divide-x py-3 border-y text-center"
-                style={{ borderColor: "var(--border-subtle)" }}
+                className="grid grid-cols-3 gap-4 rounded-xl p-4"
+                style={{ backgroundColor: "var(--bg-subtle)" }}
               >
-                <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="flex flex-col-reverse justify-end">
                   <div className="font-telemetry text-lg font-semibold" data-testid="live-ratio">
-                    {formatBrewRatio(liveRatio)}
+                    {formatBrewRatio(liveRatio, locale)}
                   </div>
-                  <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.ratio")}</div>
+                  <div className="stat-label">{t("extractions.computed.ratio")}</div>
                 </div>
-                <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="flex flex-col-reverse justify-end">
                   <div className="font-telemetry text-lg font-semibold">
-                    {liveFlow != null ? `${liveFlow} g/s` : "—"}
+                    {liveFlow != null ? `${formatNumber(liveFlow, locale)} g/s` : "—"}
                   </div>
-                  <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.flow")}</div>
+                  <div className="stat-label">{t("extractions.computed.flow")}</div>
                 </div>
-                <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
-                  <div className="font-telemetry text-lg font-semibold" style={{ color: liveCost != null ? "var(--accent-sage)" : undefined }}>
+                <div className="flex flex-col-reverse justify-end">
+                  <div className="font-telemetry text-lg font-semibold">
                     {liveCost != null ? formatCurrency(liveCost, selectedBag?.currency ?? "EUR", locale) : "—"}
                   </div>
-                  <div className="eyebrow text-[10px] mt-0.5">{t("extractions.computed.cost")}</div>
+                  <div className="stat-label">{t("extractions.computed.cost")}</div>
                 </div>
               </div>
 
@@ -569,10 +584,10 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
                               key={preset}
                               type="button"
                               onClick={() => setWaterType(active ? "" : preset)}
-                              className="px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
+                              className="px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer"
                               style={{
                                 backgroundColor: active ? "var(--accent-warm)" : "var(--bg-canvas)",
-                                color: active ? "#FFFFFF" : "var(--text-secondary)",
+                                color: active ? "var(--accent-warm-fg)" : "var(--text-secondary)",
                                 borderColor: active ? "var(--accent-warm)" : "var(--border-subtle)",
                               }}
                             >
@@ -625,7 +640,7 @@ export function NewExtractionPage({ localDraft = false }: { localDraft?: boolean
 
                   {accessories.length > 0 && (
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                      <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                         {t("extractions.fields.accessories")}
                       </span>
                       <div className="flex flex-wrap gap-2">

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Compass, Heart, Sparkles } from "lucide-react";
+import { Heart } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Badge, Button, Card, Skeleton } from "@/components/ui/Primitives";
+import { Button, Card, Skeleton, Tabs } from "@/components/ui/Primitives";
 
 export function DiscoveryPage() {
   const { locale, t } = useI18n();
@@ -33,7 +33,7 @@ export function DiscoveryPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">
             {isFr ? "Découverte de cafés" : "Coffee Discovery"}
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
@@ -41,36 +41,16 @@ export function DiscoveryPage() {
           </p>
         </div>
 
-        <div
-          className="inline-flex rounded-xl p-1 border text-xs font-medium"
-          style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-        >
-          <button
-            type="button"
-            onClick={() => setMode("match")}
-            className="px-3 py-1.5 rounded-lg cursor-pointer"
-            style={
-              mode === "match"
-                ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
-                : { color: "var(--text-secondary)" }
-            }
-          >
-            {isFr ? "Selon mon profil" : "Match my palate"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("explore")}
-            className="px-3 py-1.5 rounded-lg cursor-pointer"
-            style={
-              mode === "explore"
-                ? { backgroundColor: "var(--accent-warm)", color: "#FFFFFF" }
-                : { color: "var(--text-secondary)" }
-            }
-          >
-            {isFr ? "Sortir de mes habitudes" : "Explore new territory"}
-          </button>
-        </div>
       </header>
+
+      <Tabs
+        value={mode}
+        onChange={setMode}
+        tabs={[
+          ["match", isFr ? "Selon mon profil" : "Match my palate"],
+          ["explore", isFr ? "Sortir de mes habitudes" : "Explore new territory"],
+        ]}
+      />
 
       {isLoading ? (
         <Skeleton className="h-48" />
@@ -78,34 +58,29 @@ export function DiscoveryPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {recs.map((item) => (
             <Card key={item.id} className="flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                    <Badge tone="neutral">
-                      <Compass className="w-3 h-3" />
-                      {isFr ? "Profil générique" : "Generic origin profile"}
-                    </Badge>
-                    <Badge tone="olive">{t(`coffees.roastLevels.${item.roast_level}`)}</Badge>
-                  </div>
-                  <h2 className="font-editorial text-xl font-semibold">{item.title}</h2>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-                    {item.varietal} · {item.process}
-                  </p>
-                </div>
-                <Sparkles className="w-4 h-4 shrink-0" style={{ color: "var(--accent-warm)" }} />
+              <div>
+                <h2 className="font-editorial text-xl font-semibold">{item.title}</h2>
+                <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+                  {[
+                    isFr ? "Profil générique" : "Generic profile",
+                    item.varietal,
+                    item.process,
+                    t(`coffees.roastLevels.${item.roast_level}`),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
               </div>
 
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {(item.typical_notes || []).length > 0 && (
+                <p style={{ color: "var(--accent-warm)" }}>{item.typical_notes.join(", ")}</p>
+              )}
+
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {item.why}
               </p>
 
-              <div className="flex flex-wrap gap-1.5">
-                {(item.typical_notes || []).map((n: string) => (
-                  <Badge key={n} tone="warm">{n}</Badge>
-                ))}
-              </div>
-
-              <div className="flex justify-end pt-2 mt-auto border-t" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="flex pt-1 mt-auto">
                 <Button
                   size="sm"
                   variant="secondary"

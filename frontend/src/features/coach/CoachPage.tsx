@@ -84,18 +84,18 @@ export function CoachPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">{t("coach.title")}</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">{t("coach.title")}</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
             {t("coach.subtitle")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Badge tone={aiActive ? "olive" : "neutral"}>
             {aiActive ? `${aiConfig?.provider} · ${aiConfig?.model_name || "default"}` : t("coach.modeDeterministic")}
           </Badge>
           <Link
             to="/settings"
-            className="inline-flex items-center justify-center gap-2 min-h-9 px-3.5 text-xs font-medium rounded-full border hover:opacity-90"
+            className="inline-flex items-center justify-center gap-2 min-h-10 px-4 text-sm font-semibold whitespace-nowrap rounded-full border hover:opacity-90"
             style={{
               backgroundColor: "var(--bg-surface)",
               color: "var(--text-primary)",
@@ -122,7 +122,7 @@ export function CoachPage() {
           </Button>
 
           {conversations.length === 0 ? (
-            <p className="text-xs px-2 py-3" style={{ color: "var(--text-muted)" }}>
+            <p className="text-sm px-2 py-3" style={{ color: "var(--text-muted)" }}>
               {t("coach.noConversations")}
             </p>
           ) : (
@@ -171,7 +171,7 @@ export function CoachPage() {
               </div>
               <div className="max-w-md">
                 <h2 className="font-editorial text-xl font-semibold">{t("coach.emptyTitle")}</h2>
-                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                   {aiActive ? t("coach.emptyHintAI") : t("coach.emptyHintNoAI")}
                 </p>
               </div>
@@ -230,7 +230,7 @@ export function CoachPage() {
                     )}
                   </div>
                   {msg.role === "assistant" && (
-                    <div className="flex items-center gap-2 text-[10px] px-1" style={{ color: "var(--text-muted)" }}>
+                    <div className="flex items-center gap-2 text-xs px-1" style={{ color: "var(--text-muted)" }}>
                       <Bot className="w-3 h-3" />
                       <span>{msg.provider_used || "coach"}</span>
                       {msg.model_used && <span>· {msg.model_used}</span>}

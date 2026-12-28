@@ -2,17 +2,33 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Generator
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import ColumnElement, Engine, create_engine, event, func, or_
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
 
 
+def fold_text(value: str | None) -> str | None:
+    """Lowercase and strip accents so that "ethiopie" matches "Éthiopie"."""
+    if value is None:
+        return None
+    decomposed = unicodedata.normalize("NFD", str(value))
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+
+
+def matches_text(term: str, *columns: Any) -> ColumnElement[bool]:
+    """Case- and accent-insensitive search; "%" and "_" in the term are literal."""
+    folded = fold_text(term) or ""
+    return or_(*(func.fold_text(column).contains(folded, autoescape=True) for column in columns))
+
+
 def _configure_sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
     """Enforce WAL mode, foreign keys, and reasonable busy timeout on every SQLite connection."""
+    dbapi_connection.create_function("fold_text", 1, fold_text, deterministic=True)
     cursor = dbapi_connection.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys=ON;")

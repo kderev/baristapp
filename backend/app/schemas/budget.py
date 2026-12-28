@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.common_time import UtcDateTime
 
 ExpenseCategory = Literal[
     "coffee_beans",
@@ -70,8 +72,8 @@ class BudgetExpenseResponse(BaseModel):
     grinder_id: str | None
     accessory_id: str | None
     amortization_shots: int | None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class BudgetSettingsUpdate(BaseModel):
@@ -102,7 +104,7 @@ class BudgetSettingsResponse(BaseModel):
     default_milk_cost: float
     default_consumable_cost: float
     cafe_prices: dict[str, float]
-    updated_at: datetime
+    updated_at: UtcDateTime
 
 
 class BudgetHistoryItem(BaseModel):
@@ -113,4 +115,4 @@ class BudgetHistoryItem(BaseModel):
     period_key: str
     budget_amount: float
     currency: str
-    created_at: datetime
+    created_at: UtcDateTime

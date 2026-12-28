@@ -3,6 +3,24 @@
 Toutes les modifications notables de **BaristApp** sont documentées dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [1.3.0] — 2026-12-29 (Couleurs, repères et lisibilité)
+
+- **Couvertures** — Chaque café sans photo reçoit une illustration stable, colorée d'après ses arômes. Elle apparaît sur l'accueil, dans Mes cafés, sur la fiche et dans le journal.
+- **Navigation** — Barre latérale et barre mobile espresso, bouton Extraire mis en avant.
+- **Aujourd'hui** — Tasses des 7 derniers jours. Date de fin du paquet estimée d'après les 14 derniers jours, à partir de trois extractions pesées réparties sur au moins trois jours.
+- **Chronomètre** — Anneau de progression avec pour repère la durée de l'extraction de référence, de la mieux notée ou de la dernière, à méthode et convention de mesure égales. Signal unique au passage du repère.
+- **Journal** — Recherche par café, arôme, commentaire ou moulin, sans tenir compte des accents. Regroupement par jour. Les extractions au-delà des 100 premières sont accessibles.
+- **Record** — Un message signale une note supérieure à toutes les précédentes pour un café.
+- **Corrigé** — L'API indique le fuseau des horodatages. Les heures s'affichaient en UTC. Une date envoyée avec un autre fuseau est convertie avant l'enregistrement.
+- **Corrigé** — La recherche de cafés ignore les accents et traite « % » et « _ » comme du texte.
+- Les suppressions utilisent la fenêtre de confirmation de l'application. Les nombres suivent la langue (18,5 g en français).
+- Textes agrandis, contrastes renforcés, chiffres dans la même police que le texte. La palette crème et espresso et les titres Fraunces sont conservés.
+- **Aujourd'hui** — Accueil allégé : le conseil du jour montre l'action et sa raison, le reste s'ouvre avec « Voir le détail ». Budget, Passeport et Academy tiennent dans une seule liste.
+- **Mes cafés, fiche café et journal** — Moins de pastilles et de cadres imbriqués. Les actions secondaires d'une extraction sont regroupées dans le bouton « … ».
+- **Academy, Passeport, Recettes et Découverte** — Leçons et pays en listes, ingrédients en lignes, filtres sur une seule ligne défilante sur mobile.
+- **Paramètres** — Les raccourcis mobiles, déjà présents dans le menu, sont retirés. Les sessions actives affichent le navigateur et l'appareil.
+- Navigation renommée : Budget, Passeport et Academy. Les pluriels sont accordés.
+
 ## [1.2.4] — 2026-12-24 (Notation simplifiée)
 
 - La note sur 10 est accessible directement. Les réglages de recette et les détails de dégustation se déplient à la demande.

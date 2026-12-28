@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, Zap } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatNumber } from "@/lib/calculations";
+import { isPersonalBest } from "@/lib/insights";
 import { useI18n } from "@/i18n";
 import { useOfflineSync } from "@/app/OfflineSyncProvider";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -33,7 +35,7 @@ export function QuickLogDrawer({
   onClose: () => void;
   dashboard: DashboardToday;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { online, queueExtraction } = useOfflineSync();
   const { notify } = useToast();
   const queryClient = useQueryClient();
@@ -69,7 +71,18 @@ export function QuickLogDrawer({
       void queryClient.invalidateQueries({ queryKey: ["coffees"] });
       void queryClient.invalidateQueries({ queryKey: ["budget-dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["passport-overview"] });
-      notify(t("quickLog.saved"));
+      const previousBest = dashboard.best_extraction_for_active_coffee?.tasting?.overall_rating;
+      if (dashboard.active_coffee && rating !== null && isPersonalBest(rating, previousBest)) {
+        notify(
+          t("extractions.newRecord", {
+            coffee: dashboard.active_coffee.name,
+            rating: formatNumber(rating, locale),
+          }),
+          "record"
+        );
+      } else {
+        notify(t("quickLog.saved"));
+      }
       onClose();
     },
     onError: (err) => notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error"),
@@ -143,7 +156,7 @@ export function QuickLogDrawer({
         <RatingPicker value={rating} onChange={setRating} />
 
         <details>
-          <summary className="cursor-pointer py-2 text-sm font-medium">
+          <summary className="disclosure">
             {t("tasting.recipe")}
             <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
               {[doseG && doseG + " g", yieldG && "→ " + yieldG + " g", durationS && durationS + " s"].filter(Boolean).join(" · ")}
@@ -153,7 +166,7 @@ export function QuickLogDrawer({
             {/* Dose / Yield / Grind quick row */}
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label htmlFor="quick-doseG" className="eyebrow text-[10px] block mb-1">{t("extractions.fields.dose")}</label>
+                <label htmlFor="quick-doseG" className="eyebrow block mb-1">{t("extractions.fields.dose")}</label>
                 <Input
                   type="number"
                   min="0"
@@ -166,7 +179,7 @@ export function QuickLogDrawer({
                 />
               </div>
               <div>
-                <label htmlFor="quick-yieldG" className="eyebrow text-[10px] block mb-1">{t("quickLog.yield")}</label>
+                <label htmlFor="quick-yieldG" className="eyebrow block mb-1">{t("quickLog.yield")}</label>
                 <Input
                   type="number"
                   min="0"
@@ -179,7 +192,7 @@ export function QuickLogDrawer({
                 />
               </div>
               <div>
-                <label htmlFor="quick-grindSetting" className="eyebrow text-[10px] block mb-1">{t("quickLog.grind")}</label>
+                <label htmlFor="quick-grindSetting" className="eyebrow block mb-1">{t("quickLog.grind")}</label>
                 <Input
                   className="font-telemetry text-base sm:text-sm"
                   id="quick-grindSetting"
@@ -192,7 +205,7 @@ export function QuickLogDrawer({
 
             {/* Duration with -1s / +1s tactile steppers */}
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="quick-durationS" className="eyebrow text-[10px]">{t("extractions.fields.duration")}</label>
+              <label htmlFor="quick-durationS" className="eyebrow">{t("extractions.fields.duration")}</label>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => adjustDuration(-1)} aria-label={t("quickLog.minusSecond")}>
                   <Minus className="w-4 h-4" />
@@ -215,7 +228,7 @@ export function QuickLogDrawer({
           </div>
         </details>
         <fieldset className="min-w-0">
-          <legend className="eyebrow text-[10px] mb-2">{t("quickLog.taste")}</legend>
+          <legend className="eyebrow mb-2">{t("quickLog.taste")}</legend>
           <div className="grid grid-cols-6 gap-1.5">
             {(Object.keys(sensoryOptions) as ExpressTaste[]).map((key) => {
               const active = taste === key;

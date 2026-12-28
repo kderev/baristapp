@@ -23,6 +23,8 @@ import {
   Modal,
   Select,
   Textarea,
+  Tabs,
+  useConfirm,
 } from "@/components/ui/Primitives";
 import { GrinderTransitionModal } from "./GrinderTransitionModal";
 
@@ -30,6 +32,7 @@ export function EquipmentPage() {
   const { locale, t } = useI18n();
   const isFr = locale !== "en";
   const { notify } = useToast();
+  const [askDelete, confirmDialog] = useConfirm();
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<"machines" | "grinders" | "accessories">("machines");
@@ -205,7 +208,7 @@ export function EquipmentPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">{t("equipment.title")}</h1>
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">{t("equipment.title")}</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
             {t("equipment.subtitle")}
           </p>
@@ -230,26 +233,11 @@ export function EquipmentPage() {
 
       {/* Tabs + archived filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex rounded-xl p-1 border text-sm font-medium"
-          style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-        >
-          {(["machines", "grinders", "accessories"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className="px-3.5 py-2 rounded-lg cursor-pointer"
-              style={
-                tab === key
-                  ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
-                  : { color: "var(--text-secondary)" }
-              }
-            >
-              {t(`equipment.${key}`)}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={(["machines", "grinders", "accessories"] as const).map((key) => [key, t(`equipment.${key}`)] as const)}
+        />
 
         <label className="inline-flex items-center gap-2 text-xs cursor-pointer" style={{ color: "var(--text-secondary)" }}>
           <input
@@ -282,7 +270,7 @@ export function EquipmentPage() {
               <Card key={m.id} className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-1.5 mb-1">
+                    <div className="flex items-center gap-1.5 mb-2">
                       <Badge>{t(`equipment.machineTypes.${m.machine_type}`)}</Badge>
                       {m.is_default && <Badge tone="olive">{t("app.default")}</Badge>}
                       {m.is_archived && <Badge tone="danger">{t("app.archive")}</Badge>}
@@ -293,17 +281,17 @@ export function EquipmentPage() {
                   </div>
                 </div>
 
-                <div className="text-xs flex flex-wrap gap-2 font-telemetry" style={{ color: "var(--text-secondary)" }}>
-                  {m.portafilter_diameter_mm && <span>Porte-filtre {m.portafilter_diameter_mm} mm</span>}
+                <div className="text-sm flex flex-wrap gap-2 font-telemetry" style={{ color: "var(--text-secondary)" }}>
+                  {m.portafilter_diameter_mm && <span>{isFr ? "Porte-filtre" : "Portafilter"} {m.portafilter_diameter_mm} mm</span>}
                   {m.has_preinfusion && <span>· {isFr ? "Préinfusion" : "Pre-infusion"}</span>}
                   {m.purchase_price != null && (
-                    <span style={{ color: "var(--accent-warm)" }}>
+                    <span>
                       · {formatCurrency(m.purchase_price, m.purchase_currency || "EUR", locale)}
                     </span>
                   )}
                 </div>
                 {m.technical_notes && (
-                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                     {m.technical_notes}
                   </p>
                 )}
@@ -344,15 +332,16 @@ export function EquipmentPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={async () => {
-                      if (!window.confirm(t("app.confirmDelete"))) return;
-                      try {
-                        await api.deleteMachine(m.id);
-                        invalidateAll();
-                      } catch (err) {
-                        notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
-                      }
-                    }}
+                    onClick={() =>
+                      askDelete(async () => {
+                        try {
+                          await api.deleteMachine(m.id);
+                          invalidateAll();
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                        }
+                      })
+                    }
                     aria-label={t("app.delete")}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -401,7 +390,7 @@ export function EquipmentPage() {
               {grinders.map((g) => (
                 <Card key={g.id} className="flex flex-col gap-3">
                   <div>
-                    <div className="flex items-center gap-1.5 mb-1">
+                    <div className="flex items-center gap-1.5 mb-2">
                       <Badge>{t(`equipment.grinderTypes.${g.grinder_type}`)}</Badge>
                       {g.is_default && <Badge tone="olive">{t("app.default")}</Badge>}
                       {g.is_archived && <Badge tone="danger">{t("app.archive")}</Badge>}
@@ -411,7 +400,7 @@ export function EquipmentPage() {
                     </h2>
                   </div>
 
-                  <div className="text-xs flex flex-wrap gap-2 font-telemetry" style={{ color: "var(--text-secondary)" }}>
+                  <div className="text-sm flex flex-wrap gap-2 font-telemetry" style={{ color: "var(--text-secondary)" }}>
                     {g.burr_type && <span>{t(`equipment.burrTypes.${g.burr_type}`)}</span>}
                     {g.burr_diameter_mm && <span>{g.burr_diameter_mm} mm</span>}
                     {g.adjustment_unit && <span>· {g.adjustment_unit}</span>}
@@ -465,15 +454,16 @@ export function EquipmentPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={async () => {
-                        if (!window.confirm(t("app.confirmDelete"))) return;
-                        try {
-                          await api.deleteGrinder(g.id);
-                          invalidateAll();
-                        } catch (err) {
-                          notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
-                        }
-                      }}
+                      onClick={() =>
+                        askDelete(async () => {
+                          try {
+                            await api.deleteGrinder(g.id);
+                            invalidateAll();
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                          }
+                        })
+                      }
                       aria-label={t("app.delete")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -522,15 +512,16 @@ export function EquipmentPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={async () => {
-                    if (!window.confirm(t("app.confirmDelete"))) return;
-                    try {
-                      await api.deleteAccessory(a.id);
-                      invalidateAll();
-                    } catch (err) {
-                      notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
-                    }
-                  }}
+                  onClick={() =>
+                    askDelete(async () => {
+                      try {
+                        await api.deleteAccessory(a.id);
+                        invalidateAll();
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : t("app.errorGeneric"), "error");
+                      }
+                    })
+                  }
                   aria-label={t("app.delete")}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -733,6 +724,7 @@ export function EquipmentPage() {
         activeGrinders={grinders.filter((g) => !g.is_archived)}
         onCompleted={invalidateAll}
       />
+      {confirmDialog}
     </div>
   );
 }

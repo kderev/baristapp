@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.common_time import UtcDateTime
 
 ExperienceLevel = Literal["beginner", "amateur", "enthusiast", "experienced"]
 LocaleCode = Literal["fr", "en"]
@@ -29,7 +30,7 @@ class ProfileResponse(BaseModel):
     default_timer_convention: str
     onboarding_completed: bool
     last_seen_release: str | None = None
-    updated_at: datetime
+    updated_at: UtcDateTime
 
 
 class ProfileUpdate(BaseModel):

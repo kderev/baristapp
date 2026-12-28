@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.common_time import UtcDateTime
 
 CoffeeStatus = Literal["in_stock", "active", "finished", "wishlist"]
 BagStatus = Literal["unopened", "active", "finished"]
@@ -64,8 +66,8 @@ class CoffeeBagResponse(BaseModel):
     days_since_roast: int | None = None
     estimated_remaining_cost: float | None = None
     extraction_count: int = 0
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class CoffeeCreate(BaseModel):
@@ -149,5 +151,5 @@ class CoffeeResponse(BaseModel):
     avg_rating: float | None = None
     best_rating: float | None = None
     total_remaining_g: float | None = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime

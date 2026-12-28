@@ -250,6 +250,7 @@ def build_today_dashboard(db: Session, user_id: str) -> DashboardTodayResponse:
             roaster=active_coffee_obj.roaster,
             origin_country=active_coffee_obj.origin_country,
             photo_id=active_coffee_obj.photo_id,
+            advertised_notes=active_coffee_obj.advertised_notes or [],
             active_bag_id=active_bag.id if active_bag else None,
             roast_date=active_bag.roast_date if active_bag else None,
             days_since_roast=compute_days_since_roast(active_bag.roast_date)

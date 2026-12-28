@@ -96,7 +96,7 @@ export function AcademyDiagram({ diagramKey, isFr }: { diagramKey: string; isFr:
             <div className="font-semibold" style={{ color: "var(--accent-warm)" }}>
               {isFr ? "Sous-extrait" : "Under-extracted"}
             </div>
-            <div className="text-[11px] mt-1" style={{ color: "var(--text-secondary)" }}>
+            <div className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
               {isFr ? "Acide piquant, court, salé" : "Sharp sour, hollow, salty"}
             </div>
           </div>
@@ -104,7 +104,7 @@ export function AcademyDiagram({ diagramKey, isFr }: { diagramKey: string; isFr:
             <div className="font-semibold" style={{ color: "var(--accent-sage)" }}>
               {isFr ? "Équilibré" : "Balanced"}
             </div>
-            <div className="text-[11px] mt-1" style={{ color: "var(--text-primary)" }}>
+            <div className="text-xs mt-1" style={{ color: "var(--text-primary)" }}>
               {isFr ? "Sucré, mûr, finale propre" : "Sweet, ripe, clean finish"}
             </div>
           </div>
@@ -112,7 +112,7 @@ export function AcademyDiagram({ diagramKey, isFr }: { diagramKey: string; isFr:
             <div className="font-semibold" style={{ color: "var(--danger)" }}>
               {isFr ? "Surextrait" : "Over-extracted"}
             </div>
-            <div className="text-[11px] mt-1" style={{ color: "var(--text-secondary)" }}>
+            <div className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
               {isFr ? "Amer âpre, sec, astringent" : "Harsh bitter, dry, chalky"}
             </div>
           </div>
@@ -133,7 +133,7 @@ export function AcademyDiagram({ diagramKey, isFr }: { diagramKey: string; isFr:
         <div className="grid grid-cols-3 gap-2 text-center text-xs font-telemetry">
           <div className="rounded-xl p-3 border" style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}>
             <div className="font-semibold">4 °C → 37 °C</div>
-            <div className="font-sans text-[11px] mt-1" style={{ color: "var(--text-secondary)" }}>
+            <div className="font-sans text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
               {isFr ? "Phase 1 : Étirement (air)" : "Phase 1: Stretch (aerate)"}
             </div>
           </div>
@@ -141,7 +141,7 @@ export function AcademyDiagram({ diagramKey, isFr }: { diagramKey: string; isFr:
             <div className="font-semibold" style={{ color: "var(--accent-sage)" }}>
               37 °C → 60 °C
             </div>
-            <div className="font-sans text-[11px] mt-1" style={{ color: "var(--text-primary)" }}>
+            <div className="font-sans text-xs mt-1" style={{ color: "var(--text-primary)" }}>
               {isFr ? "Phase 2 : Vortex brillant" : "Phase 2: Glossy vortex"}
             </div>
           </div>
@@ -149,7 +149,7 @@ export function AcademyDiagram({ diagramKey, isFr }: { diagramKey: string; isFr:
             <div className="font-semibold" style={{ color: "var(--danger)" }}>
               &gt; 70 °C
             </div>
-            <div className="font-sans text-[11px] mt-1" style={{ color: "var(--text-secondary)" }}>
+            <div className="font-sans text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
               {isFr ? "Protéines brûlées" : "Scalded proteins"}
             </div>
           </div>

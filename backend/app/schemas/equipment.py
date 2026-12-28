@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.common_time import UtcDateTime
 
 MachineType = Literal["espresso_semi_auto", "espresso_manual", "espresso_auto", "filter", "other"]
 GrinderType = Literal["manual", "electric_single_dose", "electric_hopper", "integrated"]
@@ -104,8 +106,8 @@ class MachineResponse(BaseModel):
     technical_notes: str | None
     is_default: bool
     is_archived: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class GrinderCreate(BaseModel):
@@ -165,8 +167,8 @@ class GrinderResponse(BaseModel):
     notes: str | None
     is_default: bool
     is_archived: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class AccessoryCreate(BaseModel):
@@ -208,5 +210,5 @@ class AccessoryResponse(BaseModel):
     purchase_currency: str = "EUR"
     amortization_shots: int | None = None
     is_archived: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime

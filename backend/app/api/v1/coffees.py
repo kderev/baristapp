@@ -5,13 +5,13 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
 from app.api.v1.uploads import commit_with_photo_cleanup
 from app.core.config import Settings, get_settings
-from app.core.database import get_db
+from app.core.database import get_db, matches_text
 from app.models.coffee import Coffee, CoffeeBag
 from app.models.extraction import Extraction, TastingEvaluation
 from app.models.upload import UploadedFile
@@ -175,15 +175,15 @@ def list_coffees(
     stmt = select(Coffee).options(selectinload(Coffee.bags)).where(Coffee.user_id == user.id)
 
     if search and search.strip():
-        pattern = f"%{search.strip()}%"
         stmt = stmt.where(
-            or_(
-                Coffee.name.ilike(pattern),
-                Coffee.roaster.ilike(pattern),
-                Coffee.origin_country.ilike(pattern),
-                Coffee.region.ilike(pattern),
-                Coffee.varietal.ilike(pattern),
-                Coffee.process.ilike(pattern),
+            matches_text(
+                search.strip(),
+                Coffee.name,
+                Coffee.roaster,
+                Coffee.origin_country,
+                Coffee.region,
+                Coffee.varietal,
+                Coffee.process,
             )
         )
     if status_filter:

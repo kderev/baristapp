@@ -44,7 +44,7 @@ export function FreshnessBadge({
     }[phase];
     return (
       <span
-        className="inline-flex items-center gap-1.5 font-telemetry text-[11px] px-2.5 py-0.5 rounded-full"
+        className="inline-flex items-center gap-1.5 font-telemetry text-xs px-2.5 py-0.5 rounded-full"
         style={{ backgroundColor: colorMap.bg, color: colorMap.fg }}
       >
         <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: colorMap.dot }} />
@@ -61,7 +61,7 @@ export function FreshnessBadge({
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 font-telemetry text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+      className="inline-flex items-center gap-1.5 font-telemetry text-xs font-medium px-2.5 py-0.5 rounded-full"
       style={{ backgroundColor: surfaceColors.bg, color: surfaceColors.fg }}
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: surfaceColors.fg }} />

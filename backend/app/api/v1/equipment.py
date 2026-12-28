@@ -14,6 +14,7 @@ from app.models.equipment import Accessory, Grinder, Machine
 from app.models.extraction import Extraction
 from app.models.upload import UploadedFile
 from app.models.user import User
+from app.schemas.common_time import as_utc
 from app.schemas.equipment import (
     AccessoryCreate,
     AccessoryResponse,
@@ -294,7 +295,7 @@ def get_grinder_settings_history(
     return [
         {
             "extraction_id": r.id,
-            "extracted_at": r.extracted_at.isoformat(),
+            "extracted_at": as_utc(r.extracted_at).isoformat(),
             "coffee_name": r.coffee_name_snapshot,
             "method": r.method,
             "grind_setting": r.grind_setting,

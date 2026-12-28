@@ -16,8 +16,9 @@ import {
 import { Award, BarChart3, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/calculations";
+import { countLabel } from "@/lib/plural";
 import { useI18n } from "@/i18n";
-import { Badge, Card, EmptyState, Select, Skeleton } from "@/components/ui/Primitives";
+import { Badge, Card, EmptyState, Select, Skeleton, Tabs } from "@/components/ui/Primitives";
 
 export function StatsPage() {
   const { locale, t } = useI18n();
@@ -52,7 +53,7 @@ export function StatsPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-semibold">
+          <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">
             {isFr ? "Statistiques & Profil gustatif" : "Statistics & Taste Profile"}
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
@@ -61,33 +62,17 @@ export function StatsPage() {
               : "100% computed from your real logged extractions, with transparent sample sizes."}
           </p>
         </div>
-        <div
-          className="inline-flex rounded-xl p-1 border text-xs font-medium"
-          style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-        >
-          {(
-            [
-              ["overview", isFr ? "Statistiques" : "Stats"],
-              ["taste", isFr ? "Profil gustatif" : "Taste Profile"],
-              ["wrapped", `Wrapped ${year}`],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className="px-3.5 py-1.5 rounded-full cursor-pointer"
-              style={
-                tab === key
-                  ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-primary-fg)" }
-                  : { color: "var(--text-secondary)" }
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </header>
+
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          ["overview", isFr ? "Statistiques" : "Stats"],
+          ["taste", isFr ? "Profil gustatif" : "Taste profile"],
+          ["wrapped", `Wrapped ${year}`],
+        ]}
+      />
 
       {tab === "overview" && (
         <>
@@ -125,47 +110,47 @@ export function StatsPage() {
               {/* Unified Horizontal KPI Ledger Ribbon */}
               <div className="surface-card rounded-2xl grid grid-cols-2 sm:grid-cols-4 overflow-hidden">
                 <div className="px-4 sm:px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
-                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Extractions" : "Extractions"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">{o.total_extractions}</div>
-                  <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                     {o.total_grams_brewed} g
                   </div>
                 </div>
                 <div className="px-4 sm:px-5 py-4 border-l" style={{ borderColor: "var(--border-subtle)" }}>
-                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Note moyenne" : "Avg rating"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
                     {o.avg_rating != null ? `${o.avg_rating}/10` : "—"}
                   </div>
                   {o.rating_consistency_stddev != null && (
-                    <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    <div className="text-xs font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                       σ = {o.rating_consistency_stddev}
                     </div>
                   )}
                 </div>
                 <div className="px-4 sm:px-5 py-4 border-t sm:border-t-0 sm:border-l" style={{ borderColor: "var(--border-subtle)" }}>
-                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Coût moyen / tasse" : "Avg cost / cup"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
                     {o.avg_cup_cost != null ? formatCurrency(o.avg_cup_cost, "EUR", locale) : "—"}
                   </div>
-                  <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Mois" : "Month"}:{" "}
                     {o.monthly_spend != null ? formatCurrency(o.monthly_spend, "EUR", locale) : "—"}
                   </div>
                 </div>
                 <div className="px-4 sm:px-5 py-4 border-t border-l sm:border-t-0" style={{ borderColor: "var(--border-subtle)" }}>
-                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Ratio / Durée moy." : "Avg Ratio / Time"}
                   </div>
                   <div className="font-telemetry text-2xl font-semibold mt-1">
                     {o.avg_ratio != null ? `1:${o.avg_ratio}` : "—"}
                   </div>
-                  <div className="text-[11px] font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-telemetry mt-0.5" style={{ color: "var(--text-muted)" }}>
                     {o.avg_duration_s != null ? `${o.avg_duration_s} s` : "—"}
                   </div>
                 </div>
@@ -174,15 +159,15 @@ export function StatsPage() {
               {/* Monthly Volume Chart */}
               {Array.isArray(o.monthly_series) && o.monthly_series.length > 0 && (
                 <Card>
-                  <h2 className="font-editorial text-xl font-medium mb-4">
+                  <h2 className="font-editorial text-xl font-semibold mb-4">
                     {isFr ? "Consommation mensuelle (extractions)" : "Monthly brews"}
                   </h2>
                   <div className="h-56 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={o.monthly_series}>
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 13, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} />
                         <Tooltip
                           cursor={{ fill: "rgba(181, 97, 44, 0.14)" }}
                           contentStyle={{
@@ -190,7 +175,7 @@ export function StatsPage() {
                             borderColor: "var(--border-strong)",
                             color: "var(--text-primary)",
                             borderRadius: 12,
-                            fontSize: 12,
+                            fontSize: 14,
                           }}
                           labelStyle={{ color: "var(--text-secondary)" }}
                           itemStyle={{ color: "var(--text-primary)" }}
@@ -220,7 +205,7 @@ export function StatsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>—</p>
+                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>—</p>
                   )}
                 </Card>
 
@@ -237,7 +222,7 @@ export function StatsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>—</p>
+                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>—</p>
                   )}
                 </Card>
               </div>
@@ -254,10 +239,10 @@ export function StatsPage() {
                 <h2 className="font-editorial text-xl font-semibold">
                   {isFr ? "Radar gustatif personnel" : "Personal Taste Radar"}
                 </h2>
-                <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
                   {isFr
-                    ? `Établi à partir de n = ${tp.sample_size ?? 0} extraction(s) notée(s). Une corrélation n'implique pas une causalité.`
-                    : `Built from n = ${tp.sample_size ?? 0} rated extraction(s). Correlation does not imply causation.`}
+                    ? `Établi à partir de ${countLabel(true, tp.sample_size ?? 0, ["extraction notée", "extractions notées"], ["", ""])}. Une corrélation n'implique pas une causalité.`
+                    : `Built from ${countLabel(false, tp.sample_size ?? 0, ["", ""], ["rated extraction", "rated extractions"])}. Correlation does not imply causation.`}
                 </p>
               </div>
               <Badge tone={tp.sufficient_data ? "olive" : "neutral"}>
@@ -274,7 +259,7 @@ export function StatsPage() {
                     <PolarGrid stroke="var(--border-subtle)" />
                     <PolarAngleAxis
                       dataKey="axis"
-                      tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                      tick={{ fontSize: 14, fill: "var(--text-secondary)" }}
                     />
                     <Radar
                       name="Profil"
@@ -289,7 +274,7 @@ export function StatsPage() {
                         borderColor: "var(--border-strong)",
                         color: "var(--text-primary)",
                         borderRadius: 12,
-                        fontSize: 12,
+                        fontSize: 14,
                       }}
                       labelStyle={{ color: "var(--text-secondary)" }}
                       itemStyle={{ color: "var(--text-primary)" }}
@@ -302,7 +287,7 @@ export function StatsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Card>
-              <div className="text-xs font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                 {isFr ? "Origines préférées" : "Preferred origins"}
               </div>
               <div className="mt-2 flex flex-col gap-1.5 text-sm">
@@ -322,7 +307,7 @@ export function StatsPage() {
             </Card>
 
             <Card>
-              <div className="text-xs font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                 {isFr ? "Procédés préférés" : "Preferred processes"}
               </div>
               <div className="mt-2 flex flex-col gap-1.5 text-sm">
@@ -342,7 +327,7 @@ export function StatsPage() {
             </Card>
 
             <Card>
-              <div className="text-xs font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                 {isFr ? "Ratio le mieux noté" : "Best-rated ratio"}
               </div>
               <div className="font-telemetry text-2xl font-semibold mt-2">
@@ -383,7 +368,7 @@ export function StatsPage() {
                   <Award className="w-6 h-6" />
                 </div>
                 <div>
-                  <div className="text-xs uppercase font-semibold tracking-wider" style={{ color: "var(--accent-warm)" }}>
+                  <div className="text-xs font-semibold" style={{ color: "var(--accent-warm)" }}>
                     BaristApp Wrapped
                   </div>
                   <h2 className="font-editorial text-2xl font-semibold">
@@ -394,25 +379,25 @@ export function StatsPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-telemetry">
                 <div className="rounded-xl p-3.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div className="text-[11px] font-sans" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-sans" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Tasses préparées" : "Cups brewed"}
                   </div>
                   <div className="text-2xl font-semibold mt-1">{wr.total_extractions}</div>
                 </div>
                 <div className="rounded-xl p-3.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div className="text-[11px] font-sans" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-sans" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Café moulu" : "Coffee ground"}
                   </div>
                   <div className="text-2xl font-semibold mt-1">{wr.total_grams_brewed} g</div>
                 </div>
                 <div className="rounded-xl p-3.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div className="text-[11px] font-sans" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-sans" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Cafés explorés" : "Coffees explored"}
                   </div>
                   <div className="text-2xl font-semibold mt-1">{wr.unique_coffees}</div>
                 </div>
                 <div className="rounded-xl p-3.5" style={{ backgroundColor: "var(--bg-subtle)" }}>
-                  <div className="text-[11px] font-sans" style={{ color: "var(--text-muted)" }}>
+                  <div className="text-xs font-sans" style={{ color: "var(--text-muted)" }}>
                     {isFr ? "Jours actifs" : "Active days"}
                   </div>
                   <div className="text-2xl font-semibold mt-1">{wr.active_brew_days}</div>

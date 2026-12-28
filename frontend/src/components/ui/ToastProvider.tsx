@@ -1,14 +1,16 @@
 import React, { createContext, useCallback, useContext, useState } from "react";
-import { CheckCircle2, AlertCircle, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Trophy, X } from "lucide-react";
+
+type ToastTone = "success" | "error" | "record";
 
 interface ToastItem {
   id: number;
   message: string;
-  tone: "success" | "error";
+  tone: ToastTone;
 }
 
 interface ToastContextValue {
-  notify: (message: string, tone?: "success" | "error") => void;
+  notify: (message: string, tone?: ToastTone) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -16,12 +18,12 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
-  const notify = useCallback((message: string, tone: "success" | "error" = "success") => {
+  const notify = useCallback((message: string, tone: ToastTone = "success") => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setItems((prev) => [...prev, { id, message, tone }]);
     window.setTimeout(() => {
       setItems((prev) => prev.filter((item) => item.id !== id));
-    }, 3800);
+    }, tone === "record" ? 6000 : 3800);
   }, []);
 
   return (
@@ -29,20 +31,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-24 left-4 right-4 z-[65] flex flex-col items-center gap-2 pointer-events-none safe-bottom lg:bottom-6 lg:left-auto lg:right-6 lg:items-end"
+        className="fixed bottom-28 left-4 right-4 z-[65] flex flex-col items-center gap-2 pointer-events-none safe-bottom lg:bottom-6 lg:left-auto lg:right-6 lg:items-end"
       >
         {items.map((item) => (
           <div
             key={item.id}
-            className="pointer-events-auto animate-enter flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border max-w-md w-full lg:w-auto"
+            className={`pointer-events-auto ${item.tone === "record" ? "record-pop" : "animate-enter"} flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border max-w-md w-full lg:w-auto`}
             style={{
-              backgroundColor: "var(--bg-surface)",
+              backgroundColor: item.tone === "record" ? "#DF9E64" : "var(--bg-surface)",
               borderColor: item.tone === "error" ? "var(--danger)" : "var(--border-strong)",
-              color: "var(--text-primary)",
+              color: item.tone === "record" ? "#16110D" : "var(--text-primary)",
             }}
           >
             {item.tone === "error" ? (
               <AlertCircle className="w-4 h-4 shrink-0" style={{ color: "var(--danger)" }} />
+            ) : item.tone === "record" ? (
+              <Trophy className="w-5 h-5 shrink-0" />
             ) : (
               <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: "var(--accent-primary)" }} />
             )}

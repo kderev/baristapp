@@ -3,19 +3,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   BookOpen,
-  Globe,
   Heart,
   MapPin,
   Sparkles,
   Stamp,
-  Star,
   TrendingUp,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/calculations";
+import { countLabel } from "@/lib/plural";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Badge, Button, Card, EmptyState, Input, Modal, Skeleton } from "@/components/ui/Primitives";
+import { Badge, Button, Card, EmptyState, Input, Modal, Skeleton, Rating, Tabs } from "@/components/ui/Primitives";
 import { WorldCoffeeMap, type MapCountryPoint } from "./WorldCoffeeMap";
 
 type PassportTab = "map" | "stamps" | "achievements" | "recommendations";
@@ -109,24 +108,21 @@ export function PassportPage() {
       <section className="surface-hero rounded-3xl p-6 sm:p-7 flex flex-col gap-4 relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: "#DF9E64" }}>
-              {isFr ? "Carnet de voyage café" : "Specialty coffee travelogue"}
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-4xl font-medium mt-1">Coffee Passport</h1>
-            <p className="text-xs sm:text-sm mt-1.5 max-w-xl" style={{ color: "var(--text-on-espresso-muted)" }}>
+            <h1 className="font-editorial text-[2rem] sm:text-4xl leading-tight font-medium">Coffee Passport</h1>
+            <p className="text-sm mt-1.5 max-w-xl" style={{ color: "var(--text-on-espresso-muted)" }}>
               {isFr
-                ? "Chaque nouvelle origine réellement dégustée dans votre journal débloque un tampon officiel dans votre passeport."
-                : "Every new producing country you actually brew and taste unlocks an official stamp in your passport."}
+                ? "Chaque nouvelle origine dégustée débloque un tampon."
+                : "Every new origin you taste unlocks a stamp."}
             </p>
           </div>
 
           <div className="flex items-center gap-4 shrink-0">
-            <div className="text-right">
-              <div className="font-telemetry text-3xl font-semibold text-[#FAF5EE]">
+            <div className="sm:text-right">
+              <div className="font-editorial text-3xl font-medium font-telemetry">
                 {d.discovered_count ?? 0}
                 <span className="text-base font-normal opacity-60"> / {d.total_countries ?? 25}</span>
               </div>
-              <div className="text-[11px]" style={{ color: "var(--text-on-espresso-muted)" }}>
+              <div className="text-xs" style={{ color: "var(--text-on-espresso-muted)" }}>
                 {isFr ? "Origines dégustées" : "Origins tasted"} ({d.global_progress_pct ?? 0}%)
               </div>
             </div>
@@ -155,31 +151,16 @@ export function PassportPage() {
       </section>
 
       {/* Module Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
-        {(
-          [
-            ["map", isFr ? "Carte & Pays" : "World Map", Globe],
-            ["stamps", isFr ? `Tampons (${stamps.length})` : `Stamps (${stamps.length})`, Stamp],
-            ["achievements", isFr ? "Succès & Stats" : "Badges & Stats", Award],
-            ["recommendations", isFr ? "Recommandations" : "Recommendations", Sparkles],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer border"
-            style={{
-              backgroundColor: tab === key ? "var(--accent-primary)" : "var(--bg-surface)",
-              color: tab === key ? "var(--accent-primary-fg)" : "var(--text-secondary)",
-              borderColor: tab === key ? "var(--accent-primary)" : "var(--border-subtle)",
-            }}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+        ["map", isFr ? "Carte & Pays" : "World Map"],
+        ["stamps", isFr ? `Tampons (${stamps.length})` : `Stamps (${stamps.length})`],
+        ["achievements", isFr ? "Succès & Stats" : "Badges & Stats"],
+        ["recommendations", isFr ? "Recommandations" : "Recommendations"],
+        ]}
+      />
 
       {isLoading ? (
         <Skeleton className="h-72 w-full" />
@@ -195,7 +176,7 @@ export function PassportPage() {
               />
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h2 className="font-editorial text-2xl font-medium">
+                <h2 className="font-editorial text-2xl font-semibold">
                   {isFr ? "Atlas des 25 pays producteurs" : "Atlas of 25 Producing Countries"}
                 </h2>
                 <Input
@@ -206,38 +187,25 @@ export function PassportPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
                 {filteredCountries.map((c) => (
-                  <Card
+                  <button
                     key={c.code}
+                    type="button"
                     onClick={() => setSelectedCode(c.code)}
-                    className="p-4 flex items-center justify-between gap-3"
+                    className="flex items-center gap-3.5 py-3.5 border-b text-left cursor-pointer hover:bg-[var(--bg-subtle)]/55"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-2xl shrink-0">{c.flag}</span>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-sm truncate">{c.name}</div>
-                        <div className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
-                          {c.continent_label}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      <Badge tone={c.status === "tasted" ? "warm" : "neutral"}>
+                    <span className={`text-2xl shrink-0 ${c.status === "tasted" ? "" : "opacity-60"}`}>{c.flag}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block ${c.status === "tasted" ? "font-semibold" : "font-medium"}`}>{c.name}</span>
+                      <span className="block text-sm" style={{ color: "var(--text-muted)" }}>
                         {c.status === "tasted"
-                          ? `${c.extraction_count} ${isFr ? "tasse(s)" : "brew(s)"}`
-                          : isFr
-                            ? "À découvrir"
-                            : "Explore"}
-                      </Badge>
-                      {c.avg_rating != null && (
-                        <span className="font-telemetry text-[11px] inline-flex items-center gap-0.5" style={{ color: "var(--accent-warm)" }}>
-                          <Star className="w-3 h-3 fill-current" />
-                          {c.avg_rating}
-                        </span>
-                      )}
-                    </div>
-                  </Card>
+                          ? countLabel(isFr, c.extraction_count, ["tasse", "tasses"], ["brew", "brews"])
+                          : c.continent_label}
+                      </span>
+                    </span>
+                    {c.avg_rating != null && <Rating value={c.avg_rating} />}
+                  </button>
                 ))}
               </div>
             </div>
@@ -274,19 +242,19 @@ export function PassportPage() {
                               {s.country_name}
                             </h3>
                           </div>
-                          <span className="font-telemetry text-[11px] px-2 py-0.5 rounded-full" style={{ backgroundColor: "var(--accent-warm-soft)", color: "var(--accent-warm)" }}>
+                          <span className="font-telemetry text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "var(--accent-warm-soft)", color: "var(--accent-warm)" }}>
                             {s.code}
                           </span>
                         </div>
-                        <p className="text-xs mt-1 truncate" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-sm mt-1 truncate" style={{ color: "var(--text-secondary)" }}>
                           {isFr ? "Premier café" : "First coffee"} : <strong>{s.first_coffee_name}</strong>
                         </p>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-telemetry" style={{ color: "var(--text-muted)" }}>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs font-telemetry" style={{ color: "var(--text-muted)" }}>
                           <span>
                             {isFr ? "Débloqué le" : "Stamped"} {String(s.first_tasted_at).slice(0, 10)}
                           </span>
                           <span>
-                            · {s.extraction_count} {isFr ? "dégustation(s)" : "tasting(s)"}
+                            · {countLabel(isFr, s.extraction_count, ["dégustation", "dégustations"], ["tasting", "tastings"])}
                           </span>
                           {s.avg_rating != null && (
                             <span style={{ color: "var(--accent-warm)" }}>· ★ {s.avg_rating}/10</span>
@@ -328,7 +296,7 @@ export function PassportPage() {
                   },
                 ].map((k) => (
                   <div key={k.label} className="px-5 py-4" style={{ borderColor: "var(--border-subtle)" }}>
-                    <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                       {k.label}
                     </div>
                     <div className="font-editorial text-lg sm:text-xl font-semibold mt-1 truncate">
@@ -340,7 +308,7 @@ export function PassportPage() {
 
               {/* Achievements Grid */}
               <section className="flex flex-col gap-3">
-                <h2 className="font-editorial text-2xl font-medium">
+                <h2 className="font-editorial text-2xl font-semibold">
                   {isFr ? "Succès & Objectifs de découverte" : "Discovery Achievements"}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -365,7 +333,7 @@ export function PassportPage() {
                           {a.current}/{a.target}
                         </Badge>
                       </div>
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                         {a.criteria}
                       </p>
                       <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
@@ -385,7 +353,7 @@ export function PassportPage() {
               {/* Varietals, Processes, Roasting Countries & Value-for-Money */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <Card className="flex flex-col gap-3">
-                  <h3 className="font-editorial text-xl font-medium">
+                  <h3 className="font-editorial text-xl font-semibold">
                     {isFr ? "Variétés & Traitements favoris" : "Favorite Varietals & Processes"}
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
@@ -400,7 +368,7 @@ export function PassportPage() {
                       </Badge>
                     ))}
                     {!(stats.top_varietals?.length || stats.top_processes?.length) && (
-                      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                      <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                         {isFr
                           ? "Renseignez variété et traitement sur vos cafés pour enrichir ces statistiques."
                           : "Fill in varietal and process on your coffees to unlock these stats."}
@@ -428,7 +396,7 @@ export function PassportPage() {
                 <Card className="flex flex-col gap-3">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4" style={{ color: "var(--accent-sage)" }} />
-                    <h3 className="font-editorial text-xl font-medium">
+                    <h3 className="font-editorial text-xl font-semibold">
                       {isFr ? "Origines : qualité vs coût / tasse" : "Origins: Rating vs. Cup Cost"}
                     </h3>
                   </div>
@@ -446,7 +414,7 @@ export function PassportPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                       {isFr
                         ? "Croisement automatique avec Coffee Budget dès que vos paquets ont un prix et des notes."
                         : "Automatically linked with Coffee Budget once your bags have prices and ratings."}
@@ -458,7 +426,7 @@ export function PassportPage() {
               {/* Chronological Discovery Timeline */}
               {Array.isArray(stats.discovery_timeline) && stats.discovery_timeline.length > 0 && (
                 <Card className="flex flex-col gap-3">
-                  <h3 className="font-editorial text-xl font-medium">
+                  <h3 className="font-editorial text-xl font-semibold">
                     {isFr ? "Historique chronologique des découvertes" : "Chronological Discovery Timeline"}
                   </h3>
                   <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -487,10 +455,10 @@ export function PassportPage() {
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-editorial text-2xl font-medium">
+                  <h2 className="font-editorial text-2xl font-semibold">
                     {isFr ? "Prochaines origines suggérées" : "Recommended Next Origins"}
                   </h2>
-                  <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+                  <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
                     {recs.disclaimer}
                   </p>
                 </div>
@@ -516,7 +484,7 @@ export function PassportPage() {
                             <span className="text-2xl">{r.flag}</span>
                             <div>
                               <h3 className="font-editorial text-xl font-semibold">{r.country_name}</h3>
-                              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                                 {r.continent_label}
                               </div>
                             </div>
@@ -528,10 +496,10 @@ export function PassportPage() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs leading-relaxed" style={{ color: "var(--text-primary)" }}>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--text-primary)" }}>
                           <strong>{isFr ? "Pourquoi cette origine ?" : "Why this origin?"}</strong> {r.why}
                         </p>
-                        <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                           {r.aromatic_tendencies}
                         </p>
                         <div className="flex flex-wrap gap-1.5 pt-1">
@@ -583,8 +551,8 @@ export function PassportPage() {
                 <Badge tone={detail.tasted ? "warm" : "neutral"}>
                   {detail.tasted
                     ? isFr
-                      ? `Tamponné · ${detail.extraction_count} dégustation(s)`
-                      : `Stamped · ${detail.extraction_count} tasting(s)`
+                      ? `Tamponné · ${countLabel(true, detail.extraction_count, ["dégustation", "dégustations"], ["tasting", "tastings"])}`
+                      : `Stamped · ${countLabel(false, detail.extraction_count, ["dégustation", "dégustations"], ["tasting", "tastings"])}`
                     : isFr
                       ? "Pas encore dégusté"
                       : "Not tasted yet"}
@@ -603,14 +571,14 @@ export function PassportPage() {
 
             <div>
               <h3 className="eyebrow mb-1">{isFr ? "Culture café" : "Coffee culture"}</h3>
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {detail.culture}
               </p>
             </div>
 
             <div>
               <h3 className="eyebrow mb-1">{isFr ? "Histoire locale" : "Local history"}</h3>
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {detail.history}
               </p>
             </div>
@@ -632,7 +600,7 @@ export function PassportPage() {
 
             <div>
               <h3 className="eyebrow mb-1">{isFr ? "Terroir & particularités" : "Terroir"}</h3>
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 {detail.terroir}
               </p>
             </div>
@@ -661,7 +629,7 @@ export function PassportPage() {
               </div>
             )}
 
-            <div className="pt-2 border-t text-[11px]" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+            <div className="pt-2 border-t text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
               <strong>{isFr ? "Sources documentées" : "Sources"}:</strong> {(detail.sources || []).join(" · ")}
             </div>
           </div>

@@ -86,7 +86,7 @@ export function ImageUpload({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="eyebrow text-[11px]" style={{ color: "var(--text-secondary)" }}>
+      <span className="eyebrow" style={{ color: "var(--text-secondary)" }}>
         {label}
       </span>
 

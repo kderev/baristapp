@@ -163,7 +163,7 @@ export function OnboardingPage() {
               </Field>
 
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.levelLabel")}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -191,7 +191,7 @@ export function OnboardingPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.goalsLabel")}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -287,7 +287,7 @@ export function OnboardingPage() {
               </div>
 
               <div className="pt-3 border-t flex flex-col gap-2" style={{ borderColor: "var(--border-subtle)" }}>
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.accessoriesLabel")}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -324,7 +324,7 @@ export function OnboardingPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.methodsLabel")}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -350,7 +350,7 @@ export function OnboardingPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.drinksLabel")}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -376,7 +376,7 @@ export function OnboardingPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.aromasLabel")}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -402,7 +402,7 @@ export function OnboardingPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("onboarding.roastLabel")}
                 </span>
                 <div className="flex flex-wrap gap-2">
